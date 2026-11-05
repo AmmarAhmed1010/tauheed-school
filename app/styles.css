@@ -1698,10 +1698,9 @@ select:focus-visible {
 }
 .management .row {
   font-size: 12px;
-  grid-template-columns: minmax(190px, 1.4fr) minmax(130px, 1fr) minmax(
-      105px,
-      0.7fr
-    ) 20px;
+  grid-template-columns:
+    minmax(190px, 1.4fr) minmax(130px, 1fr) minmax(105px, 0.7fr)
+    20px;
 }
 .management .row b {
   font-size: 12px;
@@ -1796,10 +1795,9 @@ select:focus-visible {
   min-height: 40px;
 }
 .management .tablehead {
-  grid-template-columns: minmax(190px, 1.4fr) minmax(130px, 1fr) minmax(
-      105px,
-      0.7fr
-    ) 20px;
+  grid-template-columns:
+    minmax(190px, 1.4fr) minmax(130px, 1fr) minmax(105px, 0.7fr)
+    20px;
 }
 .management-summary {
   display: flex;
@@ -2435,5 +2433,218 @@ select:focus-visible {
     margin-top: 30px;
     border-top: 1px solid #ddd;
     padding-top: 12px;
+  }
+}
+/* Shared Teacher and Student task views. */
+.portal-loading {
+  padding: 40px;
+  color: #728096;
+  font-size: 14px;
+}
+.weekday-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: #798699;
+  margin: 0 0 18px;
+}
+.weekday-select select {
+  min-height: 42px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 35px 8px 12px;
+  font-size: 12px;
+  color: #544b90;
+}
+.portal-response {
+  border: 1px solid #e6e4f0;
+  background: #fbfaff;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+}
+.portal-response > strong {
+  display: block;
+  font-size: 13px;
+  color: #514775;
+}
+.portal-response small {
+  display: block;
+  font-size: 10px;
+  color: #8b8b9c;
+  margin-top: 5px;
+}
+.response-text {
+  font-size: 12px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #657086;
+}
+.portal-response .response-text {
+  margin: 13px 0;
+}
+.portal-feedback {
+  background: #f0f6f1;
+  border: 1px solid #dce9e0;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 14px 0 0;
+}
+.portal-feedback > b {
+  font-size: 13px;
+  color: #548163;
+}
+.portal-feedback .response-text {
+  margin: 8px 0;
+  color: #678474;
+}
+.portal-mark {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  flex-wrap: wrap;
+}
+.portal-mark > span {
+  flex: 1;
+  min-width: 150px;
+}
+.portal-mark b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.portal-mark small {
+  display: block;
+  color: #8d98a9;
+  font-size: 10px;
+  margin-top: 4px;
+}
+.portal-mark > strong {
+  font-size: 12px;
+  white-space: nowrap;
+  color: #776494;
+}
+.portal-mark .secondary {
+  min-height: 40px;
+  font-size: 11px;
+}
+.portal .tablehead,
+.portal .row {
+  grid-template-columns: minmax(170px, 1.5fr) minmax(130px, 1fr) minmax(
+      110px,
+      0.7fr
+    ) 20px;
+}
+.portal .row .extra {
+  font-size: 11px;
+}
+.portal .row-title b {
+  overflow-wrap: anywhere;
+}
+.portal .row > .row-title small {
+  white-space: normal;
+}
+.portal .pagehead p {
+  max-width: 760px;
+}
+.portal .management-dialog .field textarea {
+  line-height: 1.8;
+}
+.portal .welcome p {
+  font-size: 12px;
+}
+.portal .stats .stat-note {
+  font-size: 10px;
+}
+.portal .management-detail dl > div dd {
+  line-height: 1.8;
+}
+.portal .management-detail h3 {
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .portal .tablehead,
+  .portal .row {
+    grid-template-columns: minmax(160px, 1.5fr) minmax(100px, 1fr) 105px 18px;
+  }
+}
+@media (max-width: 760px) {
+  .portal .portal-crumb-root,
+  .portal .crumb > svg {
+    display: none;
+  }
+  .portal .crumb {
+    margin-left: 4px;
+  }
+  .portal .crumb b {
+    max-width: 120px;
+  }
+  .portal .topbar {
+    padding: 0 12px;
+  }
+  .portal .role-switch select {
+    max-width: 90px;
+  }
+  .portal .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .portal .row .row-title {
+    grid-column: 1/-1;
+  }
+  .portal .row > .extra {
+    grid-column: 1;
+    display: block;
+  }
+  .portal .row > span:nth-child(3) {
+    grid-column: 2;
+  }
+  .portal-mark {
+    gap: 12px;
+  }
+  .portal-mark > span {
+    min-width: 130px;
+  }
+  .portal-mark .secondary {
+    width: 100%;
+    min-height: 44px;
+  }
+  .portal-response {
+    padding: 13px;
+  }
+  .portal-response .primary {
+    font-size: 12px;
+    min-height: 44px;
+  }
+  .weekday-select select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .portal .stat {
+    min-height: 154px;
+  }
+  .portal .stat > b {
+    font-size: 19px;
+  }
+  .portal .stat-note {
+    overflow-wrap: anywhere;
+  }
+  .portal .portal-feedback .response-text {
+    font-size: 12px;
+  }
+  .portal .management-summary > span {
+    min-width: 120px;
+  }
+}
+@media print {
+  .portal-response {
+    break-inside: avoid;
+  }
+  .portal .management-detail .scope-note {
+    font-size: 10px;
   }
 }

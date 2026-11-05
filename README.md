@@ -31,7 +31,19 @@ Management uses linked records and actual totals rather than the original static
 - Create calendar events and draft notices, then publish notices explicitly.
 - Search, status filters, CSV downloads, full record details and JSON backups are available. Browser back/forward and refresh retain the current management page and campus.
 
-Management data is saved under `school-pk-management-v1`. The earlier generic preview rows remain under their original storage key, and a copy is included in the management backup as `legacySnapshot`; it is also separately downloadable from Workspace guide. Those older rows were not converted into invented individual payment/admission records. Teacher and Student retain their earlier, separate preview screens; this update verifies the Management experience, not a connected multi-role backend.
+Shared school data is saved under `school-pk-management-v1`. Management, Teacher and Student use this same dataset. The earlier generic preview rows remain under their original storage key, and a copy is included in the management backup as `legacySnapshot`; it is also separately downloadable from Workspace guide. Existing admissions, payments, registers and other management records are preserved when academic demo records are added for the first time. Older named leave requests are linked to a person only when that name is unambiguous.
+
+## Teacher and Student workflows
+
+- Use **Preview as** to change roles. Teacher and Student also have a **Preview person** selector to demonstrate different existing school records. The role, page and person are retained in the URL for reload and browser history. This is a frontend preview, not authenticated access control.
+- A teacher sees classes assigned through class-teacher or subject assignments, their students and registers, their own homework/exams, and their own requests/profile. Registers update Management and the corresponding students' attendance records.
+- Teachers set homework with instructions, a due date and maximum marks. Students in that class submit or update a text response until it is reviewed. Teachers grade their own submissions with feedback; reviewed work appears in the student's homework and academic record. Late submissions are accepted and labelled. This demo uses text submissions, with no file-upload backend.
+- Teachers schedule exams and enter marks for active students in the assigned class. Draft scores remain hidden from students. All active students must have marks before publication; published results are locked. Each student sees only their own released score and feedback. Future exams cannot be marked or published early.
+- Teacher leave and book requests, and student leave requests, go to the Management approval center. The applicant sees the saved decision and note. Applicants cannot approve their own requests. A book-request approval does not issue a physical copy; Management handles library loans separately.
+- Students see only their own fee vouchers, payment history, attendance, academic records and library loans. Fee vouchers can be printed; students cannot record payments, issue library books, edit marks or change registers. Management-recorded payments and loans are reflected in the Student view.
+- Timetables use actual weekly lesson records for the student's class. Calendar events are shared school-wide. Notice boards show only published, current announcements for the role's audience; staff-only and draft notices are not displayed to students.
+- Teacher contact edits update that teacher's record. Student identity/class/guardian changes are handled by Management. Profile screens always use the selected person's record.
+- Existing management records are never reset by role switching or academic upgrades. Cross-tab storage updates refresh the shared records on the same browser origin.
 
 ## Checks
 
@@ -40,4 +52,4 @@ npm run check
 npm run build
 ```
 
-The workflow checks cover campus and class relationships, admissions and roll uniqueness, attendance persistence and updates, fee generation and partial/full collection, duplicate/overpayment prevention, expense totals, library issue/return, request decisions, notice publication, events, campus summaries, immutable updates and preserved original preview data.
+The workflow checks cover Management operations plus Teacher/Student class scope, homework submission and review, score bounds, zero marks, draft/result publication, request ownership, shared Management decisions/payments, notice audiences, own-profile updates, migration and persistence. The demo has no real payment processing or server-side authorization.

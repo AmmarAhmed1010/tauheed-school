@@ -117,7 +117,7 @@ function csv(name: string, rows: (string | number)[][]) {
     "text/csv;charset=utf-8",
   );
 }
-function Modal({
+export function Modal({
   title,
   children,
   onClose,
@@ -471,8 +471,30 @@ export function ManagementWorkspace({
       window.scrollTo({ top: 0, behavior: "instant" });
     }
     hash();
+    function shared(e: StorageEvent) {
+      if (e.key !== KEY || !e.newValue) return;
+      try {
+        const next = JSON.parse(e.newValue) as M.ManagementData;
+        if (
+          next.version !== 1 ||
+          !Array.isArray(next.students) ||
+          !Array.isArray(next.registers)
+        )
+          throw Error("Invalid shared records");
+        setData(next);
+        setLoadError("");
+      } catch {
+        setLoadError(
+          "Updated school data could not be read. Existing records were left untouched.",
+        );
+      }
+    }
     window.addEventListener("hashchange", hash);
-    return () => window.removeEventListener("hashchange", hash);
+    window.addEventListener("storage", shared);
+    return () => {
+      window.removeEventListener("hashchange", hash);
+      window.removeEventListener("storage", shared);
+    };
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -784,7 +806,12 @@ export function ManagementWorkspace({
                   onChange={(e) => setFilter(e.target.value)}
                 >
                   <option>All</option>
-                  {[...new Set([...rows.map((r) => r.status), ...(filter !== "All" ? [filter] : [])])].map((s) => (
+                  {[
+                    ...new Set([
+                      ...rows.map((r) => r.status),
+                      ...(filter !== "All" ? [filter] : []),
+                    ]),
+                  ].map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
@@ -1140,16 +1167,27 @@ function ManagementDashboard({
     </>
   );
 }
-function Attendance({
+export function Attendance({
   data,
   campus,
   commit,
+  allowedClassIds,
+  saveRegister,
 }: {
   data: M.ManagementData;
   campus: string;
   commit: Commit;
+  allowedClassIds?: string[];
+  saveRegister?: (
+    d: M.ManagementData,
+    classId: string,
+    date: string,
+    marks: Record<string, M.Mark>,
+  ) => M.ManagementData;
 }) {
-  const classes = M.scope(data, campus).classes;
+  const classes = M.scope(data, campus).classes.filter(
+    (c) => !allowedClassIds || allowedClassIds.includes(c.id),
+  );
   const [classId, setClassId] = useState(classes[0]?.id || ""),
     [day, setDay] = useState(M.today());
   return (
@@ -1182,6 +1220,7 @@ function Attendance({
           classId={classId}
           day={day}
           commit={commit}
+          saveRegister={saveRegister}
         />
       ) : (
         <Empty text="Create a class and admit students before taking attendance." />
@@ -1194,11 +1233,18 @@ function Register({
   classId,
   day,
   commit,
+  saveRegister,
 }: {
   data: M.ManagementData;
   classId: string;
   day: string;
   commit: Commit;
+  saveRegister?: (
+    d: M.ManagementData,
+    classId: string,
+    date: string,
+    marks: Record<string, M.Mark>,
+  ) => M.ManagementData;
 }) {
   const students = data.students.filter(
       (s) => s.classId === classId && s.status === "Active",
@@ -1270,7 +1316,10 @@ function Register({
           onClick={() => {
             if (
               commit(
-                (d) => M.saveRegister(d, classId, day, marks),
+                (d) =>
+                  saveRegister
+                    ? saveRegister(d, classId, day, marks)
+                    : M.saveRegister(d, classId, day, marks),
                 "Attendance register saved.",
               )
             )

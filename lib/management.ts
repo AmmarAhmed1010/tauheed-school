@@ -86,6 +86,9 @@ export type Request = {
   status: "Pending" | "Approved" | "Declined";
   decisionNote: string;
   decidedOn?: string;
+  requesterRole?: "Teacher" | "Student";
+  requesterId?: string;
+  classId?: string;
 };
 export type Notice = {
   id: string;
@@ -119,6 +122,7 @@ export type ManagementData = {
   notices: Notice[];
   events: Event[];
   legacySnapshot?: unknown;
+  academic?: import("./academic").AcademicData;
 };
 export const id = () => crypto.randomUUID();
 export const today = () =>
