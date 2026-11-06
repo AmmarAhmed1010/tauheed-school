@@ -6042,3 +6042,527 @@ button[class*="sv-"]:focus-visible {
     font-size: 22px;
   }
 }
+/* A printable academic report, kept separate from workspace controls. */
+.rc-controls {
+  display: flex;
+  gap: 15px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  background: white;
+  border: 1px solid #e7e2ed;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+.rc-controls label {
+  display: grid;
+  gap: 9px;
+  font-size: 11px;
+  color: #8c7c97;
+  flex: 1;
+  min-width: 160px;
+}
+.rc-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #e6deee;
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #725782;
+}
+.rc-controls label:last-child {
+  flex: 1.5;
+}
+.rc-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin: 20px 0;
+}
+.rc-toolbar p {
+  font-size: 11px;
+  color: #9a87a7;
+  line-height: 1.7;
+  margin: 0;
+}
+.rc-toolbar > div {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.rc-toolbar button {
+  font-size: 11px;
+  min-height: 43px;
+}
+.rc-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rc-paper {
+  max-width: 900px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #e6e1ec;
+  border-radius: 14px;
+  padding: 38px 40px 24px;
+  box-shadow: 0 7px 24px #3b2f4b05;
+  color: #5c4868;
+}
+.rc-school {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid #a384bd;
+}
+.rc-school-icon {
+  width: 57px;
+  height: 57px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: #f0e9f7;
+  color: #8b6aaa;
+  flex-shrink: 0;
+}
+.rc-school h2 {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+  color: #5c3f70;
+  margin: 0 0 7px;
+}
+.rc-school p {
+  font-size: 12px;
+  color: #8c749a;
+  margin: 0 0 6px;
+}
+.rc-school small {
+  font-size: 10px;
+  color: #a38bb0;
+  line-height: 1.6;
+}
+.rc-document-label {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  line-height: 1.9;
+  color: #a186b4;
+  text-align: right;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.rc-title {
+  text-align: center;
+  padding: 27px 0 24px;
+}
+.rc-title h3 {
+  font-size: 20px;
+  color: #6d4d7f;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.rc-title p {
+  font-size: 11px;
+  color: #a38ab1;
+  margin: 0;
+}
+.rc-student-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 30px;
+  margin: 0 0 27px;
+  padding: 22px;
+  background: #fbf9fd;
+  border-radius: 9px;
+  border: 1px solid #f0eaf6;
+}
+.rc-student-info > div {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.rc-student-info dt {
+  font-size: 10px;
+  color: #a38bb3;
+}
+.rc-student-info dd {
+  font-size: 13px;
+  color: #765587;
+  font-weight: 500;
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rc-table-wrap {
+  overflow: auto;
+}
+.rc-table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: center;
+}
+.rc-table th,
+.rc-table td {
+  padding: 16px 12px;
+  border-bottom: 1px solid #eee7f4;
+  font-size: 12px;
+  color: #8d719f;
+}
+.rc-table thead th {
+  background: #f6f1fa;
+  color: #9c80af;
+  font-size: 10px;
+  font-weight: 500;
+}
+.rc-table thead th:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.rc-table thead th:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.rc-table th:first-child {
+  text-align: left;
+  width: 35%;
+}
+.rc-table tbody th {
+  font-size: 12px;
+  font-weight: 500;
+  color: #7e5a91;
+}
+.rc-table td:nth-child(2) {
+  font-weight: 600;
+  color: #795487;
+}
+.rc-status {
+  display: inline-flex;
+  justify-content: center;
+  padding: 5px 9px;
+  border-radius: 5px;
+  min-width: 50px;
+  font-size: 10px;
+  font-weight: 500;
+}
+.rc-status.pass {
+  background: #ecf6ef;
+  color: #628d73;
+}
+.rc-status.fail {
+  background: #fbeef0;
+  color: #b4717d;
+}
+.rc-status.pending {
+  background: #f7f2e7;
+  color: #a38a50;
+}
+.rc-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 25px 0 16px;
+  padding: 21px;
+  background: #f8f5fc;
+  border-radius: 9px;
+  gap: 18px;
+}
+.rc-summary > div {
+  display: grid;
+  gap: 11px;
+}
+.rc-summary small {
+  font-size: 10px;
+  color: #a389b3;
+}
+.rc-summary strong {
+  font-size: 23px;
+  font-weight: 600;
+  color: #785187;
+  letter-spacing: -0.5px;
+}
+.rc-summary .rc-overall.pass {
+  color: #5d8a71;
+}
+.rc-summary .rc-overall.fail {
+  color: #b06b7a;
+}
+.rc-summary .rc-overall.pending {
+  color: #ad9055;
+  font-size: 20px;
+}
+.rc-note {
+  font-size: 10px;
+  line-height: 1.8;
+  color: #a48bb1;
+  margin: 0 0 18px;
+}
+.rc-signatures {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 52px 0 25px;
+}
+.rc-signatures span {
+  width: 195px;
+  text-align: center;
+  border-top: 1px solid #dfd1e9;
+  padding-top: 12px;
+  font-size: 10px;
+  color: #ae94bd;
+}
+.rc-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  border-top: 1px solid #eee6f4;
+  padding-top: 17px;
+  font-size: 9px;
+  color: #b29ac0;
+  line-height: 1.7;
+}
+.rc-print-copy {
+  display: none;
+}
+.rc-controls label,
+.rc-toolbar p,
+.rc-school p,
+.rc-school small,
+.rc-student-info dt,
+.rc-table thead th,
+.rc-note,
+.rc-signatures span,
+.rc-footer {
+  color: #887193;
+}
+@media (max-width: 900px) {
+  .rc-paper {
+    padding: 28px;
+  }
+  .rc-school h2 {
+    font-size: 22px;
+  }
+  .rc-summary {
+    gap: 14px;
+  }
+  .rc-summary strong {
+    font-size: 21px;
+  }
+}
+@media (max-width: 600px) {
+  .rc-controls {
+    padding: 18px;
+    gap: 17px;
+  }
+  .rc-controls label {
+    min-width: 100%;
+  }
+  .rc-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .rc-toolbar > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rc-toolbar button {
+    justify-content: center;
+  }
+  .rc-paper {
+    padding: 22px 16px 18px;
+    border-radius: 10px;
+  }
+  .rc-school {
+    gap: 11px;
+    flex-wrap: wrap;
+    padding-bottom: 20px;
+  }
+  .rc-school-icon {
+    width: 43px;
+    height: 43px;
+    border-radius: 10px;
+  }
+  .rc-school-icon svg {
+    width: 25px;
+  }
+  .rc-school h2 {
+    font-size: 19px;
+  }
+  .rc-school p {
+    font-size: 10px;
+  }
+  .rc-school small {
+    font-size: 9px;
+  }
+  .rc-document-label {
+    width: 100%;
+    text-align: left;
+    margin-left: 54px;
+    font-size: 8px;
+    letter-spacing: 1.2px;
+  }
+  .rc-document-label br {
+    display: none;
+  }
+  .rc-title {
+    padding: 22px 0;
+  }
+  .rc-title h3 {
+    font-size: 17px;
+  }
+  .rc-title p {
+    font-size: 10px;
+  }
+  .rc-student-info {
+    padding: 16px;
+    gap: 18px;
+    font-size: 11px;
+  }
+  .rc-student-info dt {
+    font-size: 9px;
+  }
+  .rc-student-info dd {
+    font-size: 11px;
+  }
+  .rc-table th,
+  .rc-table td {
+    padding: 13px 5px;
+    font-size: 10px;
+  }
+  .rc-table thead th {
+    font-size: 8px;
+  }
+  .rc-table tbody th {
+    font-size: 10px;
+  }
+  .rc-table th:first-child {
+    width: 32%;
+  }
+  .rc-status {
+    font-size: 8px;
+    min-width: 37px;
+    padding: 5px;
+  }
+  .rc-summary {
+    grid-template-columns: 1fr 1fr;
+    padding: 17px;
+    gap: 20px;
+  }
+  .rc-summary small {
+    font-size: 9px;
+  }
+  .rc-summary strong {
+    font-size: 23px;
+  }
+  .rc-signatures {
+    gap: 25px;
+    padding-top: 42px;
+  }
+  .rc-signatures span {
+    font-size: 8px;
+    width: 140px;
+  }
+  .rc-footer {
+    font-size: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media print {
+  @page result-card {
+    size: A4;
+    margin: 14mm;
+  }
+  body.printing-result-card {
+    background: white !important;
+  }
+  body.printing-result-card > * {
+    display: none !important;
+  }
+  body.printing-result-card > .rc-print-copy {
+    display: block !important;
+    page: result-card;
+  }
+  .rc-print-copy .rc-paper {
+    max-width: none;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    font-family: Arial, sans-serif;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .rc-print-copy .rc-school {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 14px;
+    padding-bottom: 14px;
+  }
+  .rc-print-copy .rc-school-icon {
+    width: 45px;
+    height: 45px;
+    flex: 0 0 45px;
+  }
+  .rc-print-copy .rc-school h2 {
+    font-size: 21px;
+  }
+  .rc-print-copy .rc-document-label {
+    width: auto;
+    margin-left: auto;
+    text-align: right;
+    font-size: 10px;
+  }
+  .rc-print-copy .rc-document-label br {
+    display: block;
+  }
+  .rc-print-copy .rc-student-info {
+    grid-template-columns: 1fr 1fr;
+    padding: 14px;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .rc-print-copy .rc-title {
+    padding: 16px 0;
+  }
+  .rc-print-copy .rc-summary {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .rc-print-copy .rc-table-wrap {
+    overflow: visible;
+  }
+  .rc-print-copy .rc-table tr {
+    break-inside: avoid;
+  }
+  .rc-print-copy .rc-summary,
+  .rc-print-copy .rc-signatures {
+    break-inside: avoid;
+  }
+  .rc-print-copy .rc-table th,
+  .rc-print-copy .rc-table td {
+    font-size: 10px;
+    padding: 10px 8px;
+  }
+  .rc-print-copy .rc-table thead {
+    display: table-header-group;
+  }
+  .rc-print-copy .rc-signatures {
+    padding: 32px 0 18px;
+  }
+  .rc-print-copy .rc-summary {
+    padding: 14px;
+    gap: 8px;
+    margin: 18px 0;
+  }
+  .rc-print-copy .rc-summary strong {
+    font-size: 20px;
+  }
+  .rc-print-copy .rc-note {
+    font-size: 9px;
+    margin-bottom: 12px;
+  }
+  .rc-print-copy .rc-footer {
+    font-size: 8px;
+    padding-top: 12px;
+  }
+}

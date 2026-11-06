@@ -39,6 +39,7 @@ import {
   ResultsChart,
 } from "./SchoolVisuals";
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
+import { ResultCardsWorkspace } from "./ResultCards";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "My classes", icon: BookMarked },
@@ -46,6 +47,7 @@ const teacherPages = [
   { name: "Attendance", icon: ClipboardCheck },
   { name: "Homework", icon: BookOpen },
   { name: "Exam management", icon: FileText },
+  { name: "Result cards", icon: BookMarked },
   { name: "Reports", icon: Users },
   { name: "Books", icon: Library },
   { name: "Leave requests", icon: CalendarDays },
@@ -62,7 +64,7 @@ const studentPages = [
   { name: "Leave", icon: FileText },
   { name: "Attendance", icon: ClipboardCheck },
   { name: "Exams", icon: GraduationCap },
-  { name: "Academic record", icon: BookMarked },
+  { name: "Result card", icon: BookMarked },
   { name: "Fees", icon: Wallet },
   { name: "Calendar", icon: CalendarDays },
   { name: "Notice board", icon: Bell },
@@ -604,7 +606,9 @@ export function PortalWorkspace({
             "",
         );
         setPage(
-          menu.find((p) => slug(p.name) === path.split("/")[1])?.name ||
+          (role === "Student" && path.split("/")[1] === "academic-record"
+            ? "Result card"
+            : menu.find((p) => slug(p.name) === path.split("/")[1])?.name) ||
             "Dashboard",
         );
         setSearch("");
@@ -937,6 +941,8 @@ export function PortalWorkspace({
               id={selected.id}
               onBack={() => go("My classes")}
             />
+          ) : page === "Result card" || page === "Result cards" ? (
+            <ResultCardsWorkspace data={data} actor={actor} />
           ) : page === "Dashboard" ? (
             <PortalDashboard data={data} actor={actor} go={go} />
           ) : page === "My profile" ? (

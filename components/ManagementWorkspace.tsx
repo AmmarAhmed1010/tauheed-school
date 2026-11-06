@@ -40,12 +40,14 @@ import { DashboardCharts, SchoolRecords, ExpenseChart } from "./SchoolVisuals";
 import { ClassDetail, BranchDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { populateDemo } from "@/lib/demo-population";
+import { ResultCardsWorkspace } from "./ResultCards";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "Calendar", icon: CalendarDays },
   { name: "Teachers", icon: Users },
   { name: "Students", icon: GraduationCap },
+  { name: "Result cards", icon: BookMarked },
   { name: "Classes", icon: BookMarked },
   { name: "Attendance", icon: ClipboardCheck },
   { name: "Library", icon: Library },
@@ -78,6 +80,8 @@ const descriptions: Record<string, string> = {
   Calendar: "School events and dates, in chronological order.",
   Teachers: "Teaching staff, campus assignments and contact details.",
   Students: "Admissions, class placement and guardian contacts.",
+  "Result cards":
+    "Published subject results, student report cards and PDF downloads.",
   Classes: "Class teachers and enrolment across your campuses.",
   "Subjects & books": "Subjects, assigned teachers and reading lists.",
   Attendance: "Mark and save a dated register for each class.",
@@ -403,6 +407,7 @@ export function ManagementWorkspace({
 }) {
   const [data, setData] = useState<M.ManagementData | null>(null),
     [page, setPage] = useState("Dashboard"),
+    [resultStudentId, setResultStudentId] = useState(""),
     [campus, setCampus] = useState(""),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All"),
@@ -469,6 +474,7 @@ export function ManagementWorkspace({
           : pages.find((p) => getSlug(p.name) === slug)?.name || "Dashboard",
       );
       setCampus(new URLSearchParams(q).get("campus") || "");
+      setResultStudentId(new URLSearchParams(q).get("student") || "");
       setSearch("");
       setFilter("All");
       setDetail(new URLSearchParams(q).get("record"));
@@ -568,6 +574,14 @@ export function ManagementWorkspace({
     setError("");
   }
   function open(t: Target) {
+    if (t.page === "Result cards") {
+      const q = new URLSearchParams();
+      if (campus) q.set("campus", campus);
+      if (t.id) q.set("student", t.id);
+      window.location.hash = `management/result-cards?${q}`;
+      return;
+    }
+
     if (page !== "Classes" && page !== "Branches") setDetail(null);
     setError("");
     setForm(t);
@@ -752,6 +766,13 @@ export function ManagementWorkspace({
                 onClass={(id) => openRecord(id, "Classes", selected.id)}
               />
             )
+          ) : page === "Result cards" ? (
+            <ResultCardsWorkspace
+              key={campus + resultStudentId}
+              data={data}
+              campus={campus}
+              initialStudentId={resultStudentId}
+            />
           ) : page === "Dashboard" ? (
             <ManagementDashboard data={data} campus={campus} go={go} />
           ) : page === "Attendance" ? (
@@ -2100,6 +2121,17 @@ function RecordDetail({
               }
             >
               {notice.status === "Draft" ? "Publish notice" : "Move to draft"}
+            </button>
+          </div>
+        )}
+        {page === "Students" && (
+          <div className="dialog-actions">
+            <button
+              className="primary"
+              onClick={() => open({ page: "Result cards", id: row.id })}
+            >
+              View result card
+              <ArrowRight size={15} />
             </button>
           </div>
         )}

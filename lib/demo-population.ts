@@ -76,7 +76,7 @@ const subjects = [
 ];
 /** Idempotent demo expansion: retains IDs, payments, decisions and user-entered records. */
 export function populateDemo(base: M.ManagementData): A.SchoolData {
-  if (base.demoEdition === 5) return A.ensureAcademic(base);
+  if (base.demoEdition === 6) return A.ensureAcademic(base);
   const d = A.ensureAcademic(base);
   for (const subject of d.subjects) {
     if (subject.id === "sub1" && subject.books === "Mathematics for Year 7")
@@ -391,6 +391,52 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
         });
       }
     }
-  d.demoEdition = 5;
+  for (const classroom of d.classes.filter((c) => /^c([1-9]|10)$/.test(c.id))) {
+    const date = new Date(`${M.today()}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - 10);
+    const roster = d.students.filter(
+      (s) => s.classId === classroom.id && s.status === "Active",
+    );
+    for (const [si, subject] of d.subjects
+      .filter((s) => s.classId === classroom.id)
+      .entries()) {
+      const examId = `demo-term-result-${subject.id}`;
+      let exam = d.academic.exams.find((e) => e.id === examId);
+      if (!exam) {
+        exam = {
+          id: examId,
+          sessionId: `demo-term-${classroom.id}`,
+          title: "First term examination",
+          classId: classroom.id,
+          teacherId: subject.teacherId,
+          createdBy: classroom.teacherId,
+          subjectId: subject.id,
+          subject: subject.name,
+          date: date.toISOString().slice(0, 10),
+          location: "Main examination hall",
+          maxMarks: 100,
+          passingMarks: 40,
+          published: true,
+        };
+        d.academic.exams.push(exam);
+      }
+      for (const [index, student] of roster.entries())
+        if (
+          !d.academic.marks.some(
+            (mark) => mark.examId === examId && mark.studentId === student.id,
+          )
+        )
+          d.academic.marks.push({
+            examId,
+            studentId: student.id,
+            score:
+              index % 9 === 5 && si === 3
+                ? 28
+                : 65 + ((index * 7 + si * 11) % 32),
+            feedback: "Published demo term result.",
+          });
+    }
+  }
+  d.demoEdition = 6;
   return d;
 }
