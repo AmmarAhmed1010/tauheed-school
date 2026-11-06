@@ -9,7 +9,9 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Next.js (normally `http://localhost:3000`). Use **Preview as** in the top bar to switch between Management, Teacher, and Student navigation.
+Open the local URL printed by Next.js (normally `http://localhost:3000`). Choose **Teacher**, **Student**, or **Management** on the login screen and use the shared demo password **`demo1234`**.
+
+The selected role is remembered for the current browser tab using sessionStorage; the password is not stored. **Sign out** returns to the login screen. **Switch role** also returns to login with the requested role selected. Workspace links cannot switch the signed-in role directly. Existing school data remains saved independently in localStorage. This is a frontend demo login, not server-side authentication.
 
 ## Notes
 
@@ -35,7 +37,7 @@ Shared school data is saved under `school-pk-management-v1`. Management, Teacher
 
 ## Teacher and Student workflows
 
-- Use **Preview as** to change roles. Teacher and Student also have a **Preview person** selector to demonstrate different existing school records. The role, page and person are retained in the URL for reload and browser history. This is a frontend preview, not authenticated access control.
+- Use **Switch role** to sign in to a different role with `demo1234`. Teacher and Student also have a **Preview person** selector to demonstrate different existing school records. The page and person are retained in the URL for reload and browser history within the signed-in role. This is a frontend preview, not server-side access control.
 - A teacher sees classes assigned through class-teacher or subject assignments, their students and registers, their own homework/exams, and their own requests/profile. Registers update Management and the corresponding students' attendance records.
 - Teachers set homework with instructions, a due date and maximum marks. Students in that class submit or update a text response until it is reviewed. Teachers grade their own submissions with feedback; reviewed work appears in the student's homework and academic record. Late submissions are accepted and labelled. This demo uses text submissions, with no file-upload backend.
 - Teachers schedule exams and enter marks for active students in the assigned class. Draft scores remain hidden from students. All active students must have marks before publication; published results are locked. Each student sees only their own released score and feedback. Future exams cannot be marked or published early.

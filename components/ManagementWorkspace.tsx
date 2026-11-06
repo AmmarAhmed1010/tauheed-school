@@ -1,4 +1,6 @@
 "use client";
+import { Badge } from "./SchoolBadge";
+export { Badge } from "./SchoolBadge";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -26,8 +28,10 @@ import {
   Wallet,
   X,
   CircleHelp,
+  LogOut,
 } from "lucide-react";
 import * as M from "@/lib/management";
+import { DashboardCharts, SchoolRecords, ExpenseChart } from "./SchoolVisuals";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -163,26 +167,6 @@ export function Modal({
       </div>
       {children}
     </dialog>
-  );
-}
-export function Badge({ text }: { text: string }) {
-  const c =
-    /unpaid|pending|late|leave|draft|partial|part paid|short|no copies/i.test(
-      text,
-    )
-      ? "amber"
-      : /declined|absent|inactive|overdue/i.test(text)
-        ? "red"
-        : /active|available|paid|approved|present|published|returned|saved/i.test(
-              text,
-            )
-          ? "green"
-          : "blue";
-  return (
-    <span className={`status ${c}`}>
-      <i />
-      {text}
-    </span>
   );
 }
 function ErrorMessage({ text }: { text: string }) {
@@ -398,8 +382,10 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
 }
 export function ManagementWorkspace({
   onRoleChange,
+  onLogout,
 }: {
   onRoleChange: (r: "Management" | "Teacher" | "Student") => void;
+  onLogout: () => void;
 }) {
   const [data, setData] = useState<M.ManagementData | null>(null),
     [page, setPage] = useState("Dashboard"),
@@ -653,9 +639,9 @@ export function ManagementWorkspace({
           </div>
           <div className="top-right">
             <label className="role-switch">
-              <span>Preview as</span>
+              <span>Switch role</span>
               <select
-                aria-label="Preview as"
+                aria-label="Switch role"
                 value="Management"
                 onChange={(e) =>
                   onRoleChange(e.target.value as "Teacher" | "Student")
@@ -672,6 +658,14 @@ export function ManagementWorkspace({
               onClick={() => go("Notice board")}
             >
               <Bell size={18} />
+            </button>
+            <button
+              className="icon"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={onLogout}
+            >
+              <LogOut size={18} />
             </button>
           </div>
         </header>
@@ -833,49 +827,18 @@ export function ManagementWorkspace({
                   Export CSV
                 </button>
               </div>
-              <section className="table" aria-label={`${page} records`}>
-                <div className="tablehead">
-                  <span>NAME / DETAILS</span>
-                  <span>ADDITIONAL INFORMATION</span>
-                  <span>STATUS</span>
-                  <span />
-                </div>
-                {filtered.length ? (
-                  filtered.map((r) => (
-                    <button
-                      className="row"
-                      key={r.id}
-                      onClick={() => {
-                        setDetail(r.id);
-                        setError("");
-                      }}
-                    >
-                      <span className="row-title">
-                        <span className="row-icon">
-                          <FileText size={17} />
-                        </span>
-                        <span>
-                          <b>{r.name}</b>
-                          <small>{r.info}</small>
-                        </span>
-                      </span>
-                      <span className="extra">{r.extra}</span>
-                      <span>
-                        <Badge text={r.status} />
-                      </span>
-                      <ChevronRight size={17} />
-                    </button>
-                  ))
-                ) : (
-                  <Empty
-                    text={
-                      search || filter !== "All"
-                        ? "Try another search or status."
-                        : "Use the add button to create your first record."
-                    }
-                  />
-                )}
-              </section>
+              {page === "Expenses" && (
+                <ExpenseChart expenses={M.scope(data, campus).expenses} />
+              )}
+              <SchoolRecords
+                page={page}
+                rows={filtered.map((r) => ({ ...r, title: r.name }))}
+                data={data}
+                onOpen={(id) => {
+                  setDetail(id);
+                  setError("");
+                }}
+              />
               <div className="tablefoot">
                 <span>
                   Showing {filtered.length} of {rows.length} records
@@ -1094,6 +1057,7 @@ function ManagementDashboard({
           </article>
         ))}
       </section>
+      <DashboardCharts data={data} campus={campus} />
       <div className="dash-grid">
         <section className="dash-card">
           <div className="card-head">
@@ -1282,6 +1246,23 @@ function Register({
         >
           Mark all present
         </button>
+      </div>
+      <div className="sv-register-counts" aria-live="polite">
+        <span className="sv-register-label">
+          {dirty ? "Unsaved register" : "Register overview"}
+        </span>
+        {["Present", "Late", "Absent", "Excused", "Unmarked"].map((mark) => (
+          <span key={mark}>
+            <b>
+              {
+                students.filter((s) =>
+                  mark === "Unmarked" ? !marks[s.id] : marks[s.id] === mark,
+                ).length
+              }
+            </b>
+            {mark}
+          </span>
+        ))}
       </div>
       {students.map((s) => (
         <div className="attendance-student" key={s.id}>

@@ -16,6 +16,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Library,
+  LogOut,
   Menu,
   Plus,
   Printer,
@@ -27,6 +28,13 @@ import {
 } from "lucide-react";
 import * as M from "@/lib/management";
 import * as A from "@/lib/academic";
+import {
+  DashboardCharts,
+  SchoolRecords,
+  WeekTimetable,
+  AttendanceChart,
+  ResultsChart,
+} from "./SchoolVisuals";
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -329,6 +337,7 @@ function portalRows(
         extra: "Exam result",
         status: `${mark!.score} / ${e.maxMarks}`,
         fields: [
+          ["Date", M.dateLabel(e.date)],
           ["Marks", `${mark!.score} / ${e.maxMarks}`],
           ["Feedback", mark!.feedback || "—"],
         ] as [string, string][],
@@ -350,6 +359,7 @@ function portalRows(
               extra: "Homework result",
               status: `${s.score} / ${h.maxMarks}`,
               fields: [
+                ["Date", M.dateLabel(s.gradedOn || s.submittedOn)],
                 ["Marks", `${s.score} / ${h.maxMarks}`],
                 ["Feedback", s.feedback],
               ] as [string, string][],
@@ -448,7 +458,7 @@ function portalRows(
     }));
   if (page === "Timetable")
     return d.academic.lessons
-      .filter((l) => l.classId === student?.classId && l.weekday === weekday)
+      .filter((l) => l.classId === student?.classId)
       .sort((a, b) => a.start.localeCompare(b.start))
       .map((l) => ({
         id: l.id,
@@ -460,6 +470,18 @@ function portalRows(
         fields: [
           ["Class", cl(l.classId)],
           ["Teacher", staff(l.teacherId)],
+          [
+            "Day",
+            [
+              "Sunday",
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+            ][l.weekday],
+          ],
           ["Room", l.room],
           ["Start", l.start],
           ["End", l.end],
@@ -530,9 +552,11 @@ function portalRows(
 export function PortalWorkspace({
   role,
   onRoleChange,
+  onLogout,
 }: {
   role: ActorRole;
   onRoleChange: (r: Role) => void;
+  onLogout: () => void;
 }) {
   const menu = role === "Teacher" ? teacherPages : studentPages;
   const [data, setData] = useState<A.SchoolData | null>(null),
@@ -788,9 +812,9 @@ export function PortalWorkspace({
           </div>
           <div className="top-right">
             <label className="role-switch">
-              <span>Preview as</span>
+              <span>Switch role</span>
               <select
-                aria-label="Preview as"
+                aria-label="Switch role"
                 value={role}
                 onChange={(e) => onRoleChange(e.target.value as Role)}
               >
@@ -805,6 +829,14 @@ export function PortalWorkspace({
               onClick={() => go("Notice board")}
             >
               <Bell size={18} />
+            </button>
+            <button
+              className="icon"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={onLogout}
+            >
+              <LogOut size={18} />
             </button>
           </div>
         </header>
@@ -893,29 +925,6 @@ export function PortalWorkspace({
             />
           ) : (
             <>
-              {page === "Timetable" && (
-                <label className="weekday-select">
-                  Day
-                  <select
-                    value={weekday}
-                    onChange={(e) => setWeekday(Number(e.target.value))}
-                  >
-                    {[
-                      "Sunday",
-                      "Monday",
-                      "Tuesday",
-                      "Wednesday",
-                      "Thursday",
-                      "Friday",
-                      "Saturday",
-                    ].map((day, i) => (
-                      <option value={i} key={day}>
-                        {day}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
               {page === "Fees" && (
                 <div className="management-summary">
                   <span>
@@ -1010,51 +1019,36 @@ export function PortalWorkspace({
                   Export CSV
                 </button>
               </div>
-              <section className="table" aria-label={`${page} records`}>
-                <div className="tablehead">
-                  <span>TITLE / DETAILS</span>
-                  <span>INFORMATION</span>
-                  <span>STATUS</span>
-                  <span />
-                </div>
-                {filtered.length ? (
-                  filtered.map((r) => (
-                    <button
-                      className="row"
-                      key={r.id}
-                      onClick={() => {
-                        setDetail(r.id);
-                        setError("");
-                      }}
-                    >
-                      <span className="row-title">
-                        <span className="row-icon">
-                          <FileText size={17} />
-                        </span>
-                        <span>
-                          <b>{r.title}</b>
-                          <small>{r.info}</small>
-                        </span>
-                      </span>
-                      <span className="extra">{r.extra}</span>
-                      <span>
-                        <Badge text={r.status} />
-                      </span>
-                      <ChevronRight size={17} />
-                    </button>
-                  ))
-                ) : (
-                  <Empty>
-                    {page === "Timetable"
-                      ? "No lessons scheduled on this day."
-                      : search || filter !== "All"
-                        ? "Try a different search or status."
-                        : page === "Notice board"
-                          ? "There are no published notices for your audience."
-                          : "No records are available for this person yet."}
-                  </Empty>
-                )}
-              </section>
+              {role === "Student" && page === "Attendance" && (
+                <AttendanceChart data={data} studentId={actor.id} />
+              )}
+              {role === "Student" && page === "Academic record" && (
+                <ResultsChart data={data} studentId={actor.id} />
+              )}
+              {page === "Timetable" ? (
+                <WeekTimetable
+                  data={data}
+                  lessons={data.academic.lessons.filter((l) =>
+                    filtered.some((r) => r.id === l.id),
+                  )}
+                  onOpen={(id) => {
+                    setDetail(id);
+                    setError("");
+                  }}
+                />
+              ) : (
+                <SchoolRecords
+                  page={page}
+                  rows={filtered}
+                  data={data}
+                  role={role}
+                  actorId={actor.id}
+                  onOpen={(id) => {
+                    setDetail(id);
+                    setError("");
+                  }}
+                />
+              )}
               <div className="tablefoot">
                 <span>
                   Showing {filtered.length} of {rows.length} records
@@ -1262,6 +1256,7 @@ function PortalDashboard({
           </article>
         ))}
       </div>
+      <DashboardCharts data={d} actor={a} />
       <div className="dash-grid">
         <section className="dash-card">
           <div className="card-head">
@@ -1306,20 +1301,37 @@ function PortalDashboard({
         <section className="dash-card">
           <div className="card-head">
             <div>
-              <h3>How this preview works</h3>
-              <p>Teacher, Student and Management use the same records.</p>
+              <h3>Coming up at school</h3>
+              <p>Upcoming events and important dates</p>
             </div>
           </div>
-          <p className="scope-note">
-            {teacher
-              ? "Saved attendance appears in Management and the student's record. Marks and feedback appear after review; exam marks stay private until published. Requests are decided by Management."
-              : "Your teacher receives submitted homework. Management reviews your leave requests and records fee payments. Student views cannot approve requests or mark fees paid."}
-          </p>
-          <p className="scope-note">
-            Use Preview as to follow a task across roles. The person selector is
-            for demonstration; this frontend does not provide authenticated
-            accounts.
-          </p>
+          <div className="sv-dashboard-events">
+            {d.events
+              .filter((e) => e.date >= M.today())
+              .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+              .slice(0, 3)
+              .map((e) => (
+                <button key={e.id} onClick={() => go("Calendar")}>
+                  <CalendarDays size={19} />
+                  <span>
+                    <b>{e.title}</b>
+                    <small>
+                      {M.dateLabel(e.date)} · {e.time} · {e.location}
+                    </small>
+                  </span>
+                  <ArrowRight size={16} />
+                </button>
+              ))}
+            {!d.events.some((e) => e.date >= M.today()) && (
+              <p className="scope-note">
+                No upcoming events scheduled. Check the calendar for past school
+                events.
+              </p>
+            )}
+          </div>
+          <button className="sv-text-button" onClick={() => go("Calendar")}>
+            View school calendar <ArrowRight size={14} />
+          </button>
         </section>
       </div>
     </>
@@ -1364,7 +1376,26 @@ function Profile({
           ]
         : [];
   return (
-    <section className="dash-card">
+    <section className="dash-card sv-profile">
+      <div className="sv-profile-heading">
+        <span className="sv-profile-avatar">
+          {(teacher?.name || student?.name || "School")
+            .split(" ")
+            .slice(0, 2)
+            .map((n) => n[0])
+            .join("")}
+        </span>
+        <div>
+          <span className="sv-overline">{a.role} PROFILE</span>
+          <h2>{teacher?.name || student?.name}</h2>
+          <p>
+            {a.role === "Teacher"
+              ? teacher?.subject
+              : d.classes.find((c) => c.id === student?.classId)?.name}
+          </p>
+        </div>
+        <Badge text={teacher?.status || student?.status || "Active"} />
+      </div>
       <div className="management-detail">
         <dl>
           {fields.map(([k, v]) => (
