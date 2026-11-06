@@ -21,6 +21,10 @@ export type Submission = {
   gradedOn?: string;
 };
 export type Exam = {
+  passingMarks?: number;
+  subjectId?: string;
+  sessionId?: string;
+  createdBy?: string;
   id: string;
   teacherId: string;
   classId: string;
@@ -358,12 +362,99 @@ export function createExam(
   required(input.location, "a room or location");
   validDate(input.date);
   maxMarks(input.maxMarks);
+  score(input.passingMarks ?? Math.ceil(input.maxMarks * 0.4), input.maxMarks);
   d.academic.exams.unshift({
     ...input,
     id: M.id(),
     teacherId: actor.id,
     published: false,
   });
+  return d;
+}
+export const passingMarks = (exam: Exam) =>
+  exam.passingMarks ?? Math.ceil(exam.maxMarks * 0.4);
+export const examStatus = (exam: Exam) =>
+  exam.published
+    ? "Results published"
+    : exam.date > M.today()
+      ? "Upcoming"
+      : "Completed";
+export function scheduleExamPapers(
+  data: SchoolData,
+  actor: Actor,
+  input: {
+    title: string;
+    classId: string;
+    location: string;
+    papers: {
+      subjectId: string;
+      date: string;
+      maxMarks: number;
+      passingMarks: number;
+    }[];
+  },
+) {
+  requireTeacher(data, actor, input.classId);
+  required(input.title, "an exam title");
+  required(input.location, "a location");
+  if (!input.papers.length) throw Error("Select at least one subject.");
+  const seen = new Set<string>();
+  let d = structuredClone(data);
+  const sessionId = M.id();
+  for (const paper of input.papers) {
+    if (seen.has(paper.subjectId))
+      throw Error("A subject can only be selected once.");
+    seen.add(paper.subjectId);
+    const subject = data.subjects.find(
+      (s) => s.id === paper.subjectId && s.classId === input.classId,
+    );
+    if (!subject) throw Error("Choose a subject assigned to this class.");
+    const teacher = data.teachers.find(
+      (t) => t.id === subject.teacherId && t.status !== "Inactive",
+    );
+    if (!teacher)
+      throw Error(`Assign an active teacher to ${subject.name} first.`);
+    d = createExam(d, actor, {
+      title: input.title,
+      classId: input.classId,
+      location: input.location,
+      subject: subject.name,
+      date: paper.date,
+      maxMarks: paper.maxMarks,
+      passingMarks: paper.passingMarks,
+      subjectId: subject.id,
+      sessionId,
+      createdBy: actor.id,
+    });
+    d.academic.exams[0].teacherId = subject.teacherId;
+  }
+  return d;
+}
+export function saveExamMarks(
+  data: SchoolData,
+  actor: Actor,
+  examId: string,
+  entries: { studentId: string; score: number }[],
+) {
+  const seen = new Set<string>();
+  let d = data;
+  if (!entries.length) throw Error("Enter at least one mark.");
+  for (const entry of entries) {
+    if (seen.has(entry.studentId))
+      throw Error("A student appears more than once.");
+    seen.add(entry.studentId);
+    const old = data.academic.marks.find(
+      (m) => m.examId === examId && m.studentId === entry.studentId,
+    );
+    d = recordExamMark(
+      d,
+      actor,
+      examId,
+      entry.studentId,
+      entry.score,
+      old?.feedback || "",
+    );
+  }
   return d;
 }
 export function recordExamMark(
@@ -376,7 +467,7 @@ export function recordExamMark(
 ) {
   const d = structuredClone(data),
     e = d.academic.exams.find((e) => e.id === examId);
-  if (!e || e.teacherId !== actor.id)
+  if (!e || (e.teacherId !== actor.id && e.createdBy !== actor.id))
     throw Error("This exam does not belong to this teacher.");
   requireTeacher(d, actor, e.classId);
   if (e.published) throw Error("Published results cannot be changed.");
@@ -406,7 +497,7 @@ export function recordExamMark(
 export function publishExam(data: SchoolData, actor: Actor, examId: string) {
   const d = structuredClone(data),
     e = d.academic.exams.find((e) => e.id === examId);
-  if (!e || e.teacherId !== actor.id)
+  if (!e || (e.teacherId !== actor.id && e.createdBy !== actor.id))
     throw Error("This exam does not belong to this teacher.");
   requireTeacher(d, actor, e.classId);
   if (e.published) throw Error("Results are already published.");

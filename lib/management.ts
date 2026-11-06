@@ -4,6 +4,13 @@ export type Branch = {
   name: string;
   address: string;
   active: boolean;
+  city?: string;
+  phone?: string;
+  email?: string;
+  principal?: string;
+  capacity?: number;
+  openedOn?: string;
+  description?: string;
 };
 export type Teacher = {
   id: string;
@@ -22,6 +29,7 @@ export type ClassRoom = {
   teacherId: string;
 };
 export type Student = {
+  fatherName?: string;
   id: string;
   name: string;
   classId: string;
@@ -61,6 +69,8 @@ export type Expense = {
   note: string;
 };
 export type Book = {
+  category?: string;
+  shelf?: string;
   id: string;
   title: string;
   author: string;
@@ -108,6 +118,7 @@ export type Event = {
 };
 export type ManagementData = {
   version: 1;
+  demoEdition?: number;
   branches: Branch[];
   teachers: Teacher[];
   classes: ClassRoom[];
@@ -250,6 +261,11 @@ export function addBranch(data: ManagementData, input: Omit<Branch, "id">) {
   need(input.name, "a campus name");
   need(input.address, "an address");
   if (
+    input.capacity !== undefined &&
+    (!Number.isInteger(input.capacity) || input.capacity < 1)
+  )
+    throw Error("Capacity must be a positive whole number.");
+  if (
     d.branches.some(
       (b) => b.name.toLowerCase() === input.name.trim().toLowerCase(),
     )
@@ -257,6 +273,59 @@ export function addBranch(data: ManagementData, input: Omit<Branch, "id">) {
     throw Error("This campus name already exists.");
   d.branches.push({ ...input, id: id(), name: input.name.trim() });
   return d;
+}
+export function saveBranch(
+  data: ManagementData,
+  input: Omit<Branch, "id">,
+  branchId?: string,
+) {
+  if (!branchId) return addBranch(data, input);
+  const d = structuredClone(data),
+    branch = d.branches.find((b) => b.id === branchId);
+  if (!branch) throw Error("Branch not found.");
+  need(input.name, "a branch name");
+  need(input.address, "an address");
+  if (
+    d.branches.some(
+      (b) =>
+        b.id !== branchId &&
+        b.name.trim().toLowerCase() === input.name.trim().toLowerCase(),
+    )
+  )
+    throw Error("This branch name already exists.");
+  if (
+    input.capacity !== undefined &&
+    (!Number.isInteger(input.capacity) || input.capacity < 1)
+  )
+    throw Error("Capacity must be a positive whole number.");
+  Object.assign(branch, input, { name: input.name.trim() });
+  return d;
+}
+export function saveSubject(
+  data: ManagementData,
+  input: Omit<Subject, "id">,
+  subjectId?: string,
+) {
+  if (!subjectId) return addSubject(data, input);
+  if (!data.subjects.some((s) => s.id === subjectId))
+    throw Error("Subject not found.");
+  const d = structuredClone(data);
+  d.subjects = d.subjects.filter((s) => s.id !== subjectId);
+  const next = addSubject(d, input);
+  next.subjects[next.subjects.length - 1].id = subjectId;
+  const previous = data.subjects.find((s) => s.id === subjectId)!;
+  if (next.academic)
+    for (const lesson of next.academic.lessons) {
+      if (
+        lesson.classId === previous.classId &&
+        lesson.subject === previous.name &&
+        input.classId === previous.classId
+      ) {
+        lesson.teacherId = input.teacherId;
+        lesson.subject = input.name;
+      }
+    }
+  return next;
 }
 export function addSubject(data: ManagementData, input: Omit<Subject, "id">) {
   const d = structuredClone(data);

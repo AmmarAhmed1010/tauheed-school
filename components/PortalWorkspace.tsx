@@ -28,6 +28,9 @@ import {
 } from "lucide-react";
 import * as M from "@/lib/management";
 import * as A from "@/lib/academic";
+import { ExamPlanner, ExamMarksPage } from "./ExamWorkspace";
+import { ClassDetail } from "./SchoolDetails";
+import { populateDemo } from "@/lib/demo-population";
 import {
   DashboardCharts,
   SchoolRecords,
@@ -127,7 +130,7 @@ function readSchool(): A.SchoolData {
     } catch {}
     base = M.createManagementSeed(legacy);
   }
-  const next = A.ensureAcademic(base),
+  const next = populateDemo(base),
     encoded = JSON.stringify(next);
   if (raw !== encoded) localStorage.setItem(A.SCHOOL_KEY, encoded);
   return next;
@@ -278,7 +281,8 @@ function portalRows(
     return d.academic.exams
       .filter(
         (e) =>
-          e.teacherId === actor.id && classes.some((c) => c.id === e.classId),
+          (e.teacherId === actor.id || e.createdBy === actor.id) &&
+          classes.some((c) => c.id === e.classId),
       )
       .map((e) => ({
         id: e.id,
@@ -286,17 +290,14 @@ function portalRows(
         title: e.title,
         info: `${e.subject} · ${cl(e.classId)} · ${M.dateLabel(e.date)}`,
         extra: `${d.academic.marks.filter((m) => m.examId === e.id).length} marks entered`,
-        status: e.published
-          ? "Published"
-          : e.date > M.today()
-            ? "Scheduled"
-            : "Marks entry",
+        status: A.examStatus(e),
         fields: [
           ["Class", cl(e.classId)],
           ["Subject", e.subject],
           ["Exam date", M.dateLabel(e.date)],
           ["Location", e.location],
-          ["Maximum marks", String(e.maxMarks)],
+          ["Total marks", String(e.maxMarks)],
+          ["Passing marks", String(A.passingMarks(e))],
         ],
       }));
   if (page === "Exams")
@@ -318,6 +319,16 @@ function portalRows(
         ["Class", cl(e.classId)],
         ["Date", M.dateLabel(e.date)],
         ["Location", e.location],
+        ["Total marks", String(e.maxMarks)],
+        ["Passing marks", String(A.passingMarks(e))],
+        ...(mark
+          ? [
+              [
+                "Result",
+                mark.score >= A.passingMarks(e) ? "Pass" : "Below pass",
+              ] as [string, string],
+            ]
+          : []),
         ...(mark
           ? ([
               ["Marks", `${mark.score} / ${e.maxMarks}`],
@@ -598,7 +609,7 @@ export function PortalWorkspace({
         );
         setSearch("");
         setFilter("All");
-        setDetail(null);
+        setDetail(new URLSearchParams(q).get("record"));
         setTarget(null);
         setError("");
         setMobile(false);
@@ -841,57 +852,64 @@ export function PortalWorkspace({
           </div>
         </header>
         <div className="content">
-          <div className="pagehead">
-            <div>
-              <div className="eyebrow">
-                {role.toUpperCase()} WORKSPACE
-                <span className="demo-pill">Demo data</span>
-              </div>
-              <h1>
-                {page === "Dashboard"
-                  ? `Welcome, ${person?.name.split(" ")[0] || role.toLowerCase()}`
-                  : page}
-              </h1>
-              <p>
-                {page === "Dashboard"
-                  ? "Your classes, tasks and school updates in one place."
-                  : page === "Fees"
-                    ? "Your vouchers and recorded payments. Contact the school office to make a payment."
-                    : page === "Homework"
-                      ? role === "Teacher"
-                        ? "Set work, review responses and share marks with your students."
-                        : "Read your assignments, submit a response and view teacher feedback."
-                      : page === "Exam management"
-                        ? "Schedule exams, enter marks and publish results when complete."
-                        : page === "Attendance"
+          {!(
+            (page === "My classes" || page === "Exam management") &&
+            selected
+          ) && (
+            <>
+              <div className="pagehead">
+                <div>
+                  <div className="eyebrow">
+                    {role.toUpperCase()} WORKSPACE
+                    <span className="demo-pill">Demo data</span>
+                  </div>
+                  <h1>
+                    {page === "Dashboard"
+                      ? `Welcome, ${person?.name.split(" ")[0] || role.toLowerCase()}`
+                      : page}
+                  </h1>
+                  <p>
+                    {page === "Dashboard"
+                      ? "Your classes, tasks and school updates in one place."
+                      : page === "Fees"
+                        ? "Your vouchers and recorded payments. Contact the school office to make a payment."
+                        : page === "Homework"
                           ? role === "Teacher"
-                            ? "Registers for your assigned classes only."
-                            : "Your attendance from registers saved by teachers and Management."
-                          : page === "Books"
-                            ? "Shared school catalogue. The library office manages issuing and returns."
-                            : page === "Notice board"
-                              ? "Published announcements for your audience."
-                              : page === "My profile"
-                                ? "Your details from the shared school record."
-                                : "Your records and information from the school workspace."}
-              </p>
-            </div>
-            {action && (
-              <button
-                className="primary"
-                onClick={() => open({ kind: action })}
-              >
-                <Plus size={17} />
-                {action === "homework"
-                  ? "Set homework"
-                  : action === "exam"
-                    ? "Schedule exam"
-                    : action === "book-request"
-                      ? "Request books"
-                      : "Apply for leave"}
-              </button>
-            )}
-          </div>
+                            ? "Set work, review responses and share marks with your students."
+                            : "Read your assignments, submit a response and view teacher feedback."
+                          : page === "Exam management"
+                            ? "Schedule exams, enter marks and publish results when complete."
+                            : page === "Attendance"
+                              ? role === "Teacher"
+                                ? "Registers for your assigned classes only."
+                                : "Your attendance from registers saved by teachers and Management."
+                              : page === "Books"
+                                ? "Shared school catalogue. The library office manages issuing and returns."
+                                : page === "Notice board"
+                                  ? "Published announcements for your audience."
+                                  : page === "My profile"
+                                    ? "Your details from the shared school record."
+                                    : "Your records and information from the school workspace."}
+                  </p>
+                </div>
+                {action && (
+                  <button
+                    className="primary"
+                    onClick={() => open({ kind: action })}
+                  >
+                    <Plus size={17} />
+                    {action === "homework"
+                      ? "Set homework"
+                      : action === "exam"
+                        ? "Schedule exam"
+                        : action === "book-request"
+                          ? "Request books"
+                          : "Apply for leave"}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
           {error && !target && !selected && <ErrorMessage error={error} />}
           {loadError ? (
             <ErrorMessage error={loadError} />
@@ -902,6 +920,23 @@ export function PortalWorkspace({
               No active {role.toLowerCase()} record is available. Create or
               activate one in Management.
             </Empty>
+          ) : page === "Exam management" && selected && role === "Teacher" ? (
+            <ExamMarksPage
+              key={selected.id}
+              data={data}
+              actor={actor}
+              examId={selected.id}
+              onBack={() => go("Exam management")}
+              commit={commit}
+              error={error}
+            />
+          ) : page === "My classes" && selected ? (
+            <ClassDetail
+              key={selected.id}
+              data={data}
+              id={selected.id}
+              onBack={() => go("My classes")}
+            />
           ) : page === "Dashboard" ? (
             <PortalDashboard data={data} actor={actor} go={go} />
           ) : page === "My profile" ? (
@@ -1019,9 +1054,6 @@ export function PortalWorkspace({
                   Export CSV
                 </button>
               </div>
-              {role === "Student" && page === "Attendance" && (
-                <AttendanceChart data={data} studentId={actor.id} />
-              )}
               {role === "Student" && page === "Academic record" && (
                 <ResultsChart data={data} studentId={actor.id} />
               )}
@@ -1044,6 +1076,8 @@ export function PortalWorkspace({
                   role={role}
                   actorId={actor.id}
                   onOpen={(id) => {
+                    if (page === "My classes" || page === "Exam management")
+                      window.location.hash = `teacher/${slug(page)}?person=${encodeURIComponent(actor.id)}&record=${encodeURIComponent(id)}`;
                     setDetail(id);
                     setError("");
                   }}
@@ -1062,7 +1096,27 @@ export function PortalWorkspace({
           </footer>
         </div>
       </main>
-      {data && target && (
+      {data && target?.kind === "exam" && (
+        <Modal
+          title="Schedule an exam"
+          onClose={() => {
+            setTarget(null);
+            setError("");
+          }}
+        >
+          <ExamPlanner
+            data={data}
+            actor={actor}
+            commit={commit}
+            error={error}
+            onClose={() => {
+              setTarget(null);
+              setError("");
+            }}
+          />
+        </Modal>
+      )}
+      {data && target && target.kind !== "exam" && (
         <PortalForm
           key={personId + target.kind + (target.id || "")}
           data={data}
@@ -1077,21 +1131,24 @@ export function PortalWorkspace({
           }}
         />
       )}
-      {data && selected && (
-        <PortalDetail
-          key={personId + selected.kind + selected.id}
-          data={data}
-          actor={actor}
-          row={selected}
-          commit={commit}
-          open={open}
-          error={error}
-          onClose={() => {
-            setDetail(null);
-            setError("");
-          }}
-        />
-      )}
+      {data &&
+        selected &&
+        page !== "My classes" &&
+        page !== "Exam management" && (
+          <PortalDetail
+            key={personId + selected.kind + selected.id}
+            data={data}
+            actor={actor}
+            row={selected}
+            commit={commit}
+            open={open}
+            error={error}
+            onClose={() => {
+              setDetail(null);
+              setError("");
+            }}
+          />
+        )}
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={18} />
@@ -1370,6 +1427,7 @@ function Profile({
                 "Unassigned",
             ],
             ["Roll number", student.roll],
+            ["Father name", student.fatherName || "Not provided"],
             ["Guardian", student.guardian],
             ["Guardian phone", student.phone],
             ["Status", student.status],

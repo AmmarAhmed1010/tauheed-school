@@ -1,5 +1,10 @@
 "use client";
-import { Badge } from "./SchoolBadge";
+import {
+  Badge,
+  AttendanceMark,
+  AttendanceLegend,
+  attendanceLabels,
+} from "./SchoolBadge";
 export { Badge } from "./SchoolBadge";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -32,6 +37,9 @@ import {
 } from "lucide-react";
 import * as M from "@/lib/management";
 import { DashboardCharts, SchoolRecords, ExpenseChart } from "./SchoolVisuals";
+import { ClassDetail, BranchDetail } from "./SchoolDetails";
+import { bookCover } from "@/lib/library-catalog";
+import { populateDemo } from "@/lib/demo-population";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -39,7 +47,6 @@ const pages = [
   { name: "Teachers", icon: Users },
   { name: "Students", icon: GraduationCap },
   { name: "Classes", icon: BookMarked },
-  { name: "Subjects & books", icon: BookOpen },
   { name: "Attendance", icon: ClipboardCheck },
   { name: "Library", icon: Library },
   { name: "Branches", icon: Activity },
@@ -56,7 +63,12 @@ type ViewRow = {
   status: string;
   fields: [string, string][];
 };
-type Target = { page: string; id?: string };
+type Target = {
+  page: string;
+  id?: string;
+  classId?: string;
+  branchId?: string;
+};
 type Commit = (
   fn: (d: M.ManagementData) => M.ManagementData,
   message: string,
@@ -83,7 +95,7 @@ const addLabels: Record<string, string> = {
   Classes: "Create class",
   "Subjects & books": "Assign subject",
   Library: "Add book",
-  Branches: "Add campus",
+  Branches: "Add branch",
   "Approval center": "Add request",
   "Fee collection": "Issue fee vouchers",
   Expenses: "Record expense",
@@ -229,7 +241,7 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
     return s.classes.map((c) => ({
       id: c.id,
       name: c.name,
-      info: `${branch(c.branchId)} · ${teacher(c.teacherId)}`,
+      info: branch(c.branchId),
       extra: `${d.subjects.filter((s) => s.classId === c.id).length} subjects`,
       status: `${d.students.filter((s) => s.classId === c.id && s.status === "Active").length} students`,
       fields: [
@@ -343,6 +355,8 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
       extra: `${M.availableCopies(d, b.id)} of ${b.copies} copies available`,
       status: M.availableCopies(d, b.id) > 0 ? "Available" : "No copies",
       fields: [
+        ["Category", b.category || "School collection"],
+        ["Shelf", b.shelf || "Not assigned"],
         ["Author", b.author],
         ["ISBN", b.isbn || "Not provided"],
         ["Total copies", String(b.copies)],
@@ -436,7 +450,10 @@ export function ManagementWorkspace({
         next = M.createManagementSeed(legacy);
         localStorage.setItem(KEY, JSON.stringify(next));
       }
-      setData(next);
+      const expanded = populateDemo(next);
+      if (JSON.stringify(expanded) !== JSON.stringify(next))
+        localStorage.setItem(KEY, JSON.stringify(expanded));
+      setData(expanded);
     } catch (e) {
       setLoadError(
         e instanceof Error ? e.message : "Browser storage is unavailable.",
@@ -446,11 +463,15 @@ export function ManagementWorkspace({
       const value = window.location.hash.slice(1).replace(/^management\//, "");
       if (value === "management-main") return;
       const [slug, q] = value.split("?");
-      setPage(pages.find((p) => getSlug(p.name) === slug)?.name || "Dashboard");
+      setPage(
+        slug === "subjects-books"
+          ? "Classes"
+          : pages.find((p) => getSlug(p.name) === slug)?.name || "Dashboard",
+      );
       setCampus(new URLSearchParams(q).get("campus") || "");
       setSearch("");
       setFilter("All");
-      setDetail(null);
+      setDetail(new URLSearchParams(q).get("record"));
       setForm(null);
       setError("");
       setMobile(false);
@@ -534,8 +555,20 @@ export function ManagementWorkspace({
     setError("");
     setMobile(false);
   }
+  function openRecord(id: string, p = page, branch = campus) {
+    if (p === "Classes" || p === "Branches") {
+      const q = new URLSearchParams();
+      if (branch) q.set("campus", branch);
+      q.set("record", id);
+      window.location.hash = `management/${getSlug(p)}?${q}`;
+      setPage(p);
+      setCampus(branch);
+      setDetail(id);
+    } else setDetail(id);
+    setError("");
+  }
   function open(t: Target) {
-    setDetail(null);
+    if (page !== "Classes" && page !== "Branches") setDetail(null);
     setError("");
     setForm(t);
   }
@@ -549,6 +582,7 @@ export function ManagementWorkspace({
     ),
     selected = rows.find((r) => r.id === detail),
     stats = data ? M.summary(data, campus) : null;
+  const detailPage = !!selected && ["Classes", "Branches"].includes(page);
   return (
     <div className="shell management">
       <a className="management-skip" href="#management-main">
@@ -670,21 +704,28 @@ export function ManagementWorkspace({
           </div>
         </header>
         <div className="content">
-          <div className="pagehead">
-            <div>
-              <div className="eyebrow">
-                SCHOOL MANAGEMENT<span className="demo-pill">Demo data</span>
+          {!detailPage && (
+            <>
+              <div className="pagehead">
+                <div>
+                  <div className="eyebrow">
+                    SCHOOL MANAGEMENT
+                    <span className="demo-pill">Demo data</span>
+                  </div>
+                  <h1>
+                    {page === "Dashboard" ? "Your school at a glance" : page}
+                  </h1>
+                  <p>{descriptions[page]}</p>
+                </div>
+                {addLabels[page] && data && (
+                  <button className="primary" onClick={() => open({ page })}>
+                    <Plus size={17} />
+                    {addLabels[page]}
+                  </button>
+                )}
               </div>
-              <h1>{page === "Dashboard" ? "Your school at a glance" : page}</h1>
-              <p>{descriptions[page]}</p>
-            </div>
-            {addLabels[page] && data && (
-              <button className="primary" onClick={() => open({ page })}>
-                <Plus size={17} />
-                {addLabels[page]}
-              </button>
-            )}
-          </div>
+            </>
+          )}
           {!form && !selected && <ErrorMessage text={error} />}
           {loadError ? (
             <div className="management-error" role="alert">
@@ -692,6 +733,25 @@ export function ManagementWorkspace({
             </div>
           ) : !data ? (
             <p role="status">Loading saved school records…</p>
+          ) : detailPage && selected ? (
+            page === "Classes" ? (
+              <ClassDetail
+                key={selected.id}
+                data={data}
+                id={selected.id}
+                onBack={() => go("Classes")}
+                onAction={open}
+              />
+            ) : (
+              <BranchDetail
+                key={selected.id}
+                data={data}
+                id={selected.id}
+                onBack={() => go("Branches")}
+                onAction={open}
+                onClass={(id) => openRecord(id, "Classes", selected.id)}
+              />
+            )
           ) : page === "Dashboard" ? (
             <ManagementDashboard data={data} campus={campus} go={go} />
           ) : page === "Attendance" ? (
@@ -835,8 +895,7 @@ export function ManagementWorkspace({
                 rows={filtered.map((r) => ({ ...r, title: r.name }))}
                 data={data}
                 onOpen={(id) => {
-                  setDetail(id);
-                  setError("");
+                  openRecord(id);
                 }}
               />
               <div className="tablefoot">
@@ -866,7 +925,7 @@ export function ManagementWorkspace({
           }}
         />
       )}
-      {data && selected && (
+      {data && selected && !detailPage && (
         <RecordDetail
           key={page + selected.id}
           page={page}
@@ -1247,6 +1306,7 @@ function Register({
           Mark all present
         </button>
       </div>
+      <AttendanceLegend />
       <div className="sv-register-counts" aria-live="polite">
         <span className="sv-register-label">
           {dirty ? "Unsaved register" : "Register overview"}
@@ -1260,7 +1320,7 @@ function Register({
                 ).length
               }
             </b>
-            {mark}
+            <AttendanceMark text={mark} />
           </span>
         ))}
       </div>
@@ -1270,21 +1330,28 @@ function Register({
             <b>{s.name}</b>
             <small>Roll {s.roll}</small>
           </span>
-          <select
+          <div
+            className="attendance-choices"
+            role="group"
             aria-label={`Attendance for ${s.name}`}
-            value={marks[s.id] || ""}
-            onChange={(e) => {
-              setMarks({ ...marks, [s.id]: e.target.value as M.Mark });
-              setDirty(true);
-            }}
           >
-            <option value="" disabled>
-              Not marked
-            </option>
-            {["Present", "Late", "Absent", "Excused"].map((m) => (
-              <option key={m}>{m}</option>
+            {attendanceLabels.map((mark) => (
+              <button
+                type="button"
+                key={mark}
+                className={`attendance-choice attendance-${mark.toLowerCase()}`}
+                aria-label={`${mark} for ${s.name}`}
+                aria-pressed={marks[s.id] === mark}
+                title={mark}
+                onClick={() => {
+                  setMarks({ ...marks, [s.id]: mark });
+                  setDirty(true);
+                }}
+              >
+                {mark[0]}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       ))}
       {!students.length && (
@@ -1343,8 +1410,12 @@ function ManagementForm({
   const firstClass = M.scope(data, campus).classes[0]?.id || "",
     fee = data.fees.find((f) => f.id === target.id);
   const [values, setValues] = useState<Record<string, string>>({
-    branchId: campus || data.branches.find((b) => b.active)?.id || "",
-    classId: firstClass,
+    branchId:
+      target.branchId ||
+      campus ||
+      data.branches.find((b) => b.active)?.id ||
+      "",
+    classId: target.classId || firstClass,
     status: target.page === "Notice board" ? "Draft" : "Active",
     date: M.today(),
     from: M.today(),
@@ -1355,6 +1426,16 @@ function ManagementForm({
     audience: "All families",
     amount: target.page === "Payment" && fee ? String(M.balance(fee)) : "",
     due: M.today(),
+    ...(target.page === "Branches" && target.id
+      ? Object.fromEntries(
+          Object.entries(
+            data.branches.find((b) => b.id === target.id) || {},
+          ).map(([k, v]) => [k, String(v)]),
+        )
+      : {}),
+    ...(target.page === "Subjects & books" && target.id
+      ? data.subjects.find((subject) => subject.id === target.id)
+      : {}),
   });
   const set = (key: string, value: string) =>
     setValues((old) => ({
@@ -1420,6 +1501,7 @@ function ManagementForm({
         required: true,
         placeholder: "e.g. 009",
       },
+      { key: "fatherName", label: "Father name" },
       { key: "guardian", label: "Guardian name", required: true },
       { key: "phone", label: "Guardian phone", type: "tel", required: true },
       note,
@@ -1430,7 +1512,7 @@ function ManagementForm({
         key: "name",
         label: "Class name",
         required: true,
-        placeholder: "e.g. Year 7 B",
+        placeholder: "e.g. Class 4",
       },
       branchField,
       { key: "teacherId", label: "Class teacher", options: teachers },
@@ -1449,8 +1531,31 @@ function ManagementForm({
     ];
   if (target.page === "Branches")
     fields = [
-      { key: "name", label: "Campus name", required: true },
-      { key: "address", label: "Address", required: true },
+      { key: "name", label: "Branch name", required: true },
+      {
+        key: "address",
+        label: "Full address",
+        type: "textarea",
+        required: true,
+      },
+      { key: "city", label: "City", required: true },
+      { key: "principal", label: "Branch head / principal", required: true },
+      { key: "phone", label: "Branch phone", type: "tel", required: true },
+      { key: "email", label: "Branch email", type: "email" },
+      {
+        key: "capacity",
+        label: "Student capacity",
+        type: "number",
+        min: "1",
+        step: "1",
+        required: true,
+      },
+      { key: "openedOn", label: "Opening date", type: "date", max: M.today() },
+      {
+        key: "description",
+        label: "Facilities & branch information",
+        type: "textarea",
+      },
     ];
   if (target.page === "Fee collection")
     fields = [
@@ -1615,6 +1720,7 @@ function ManagementForm({
     e.preventDefault();
     const v = (k: string) => (values[k] || "").trim(),
       n = (k: string) => Number(v(k));
+    let nextRecordId = "";
     let fn: (d: M.ManagementData) => M.ManagementData;
     if (target.page === "Teachers")
       fn = (d) =>
@@ -1633,33 +1739,57 @@ function ManagementForm({
           name: v("name"),
           classId: v("classId"),
           roll: v("roll"),
+          fatherName: v("fatherName"),
           guardian: v("guardian"),
           phone: v("phone"),
           status: "Active",
           note: v("note"),
         });
     else if (target.page === "Classes")
-      fn = (d) =>
-        M.addClass(d, {
+      fn = (d) => {
+        const next = M.addClass(d, {
           name: v("name"),
           branchId: v("branchId"),
           teacherId: v("teacherId"),
         });
+        nextRecordId = next.classes[next.classes.length - 1].id;
+        return next;
+      };
     else if (target.page === "Subjects & books")
       fn = (d) =>
-        M.addSubject(d, {
-          name: v("name"),
-          classId: v("classId"),
-          teacherId: v("teacherId"),
-          books: v("books"),
-        });
+        M.saveSubject(
+          d,
+          {
+            name: v("name"),
+            classId: v("classId"),
+            teacherId: v("teacherId"),
+            books: v("books"),
+          },
+          target.id,
+        );
     else if (target.page === "Branches")
-      fn = (d) =>
-        M.addBranch(d, {
-          name: v("name"),
-          address: v("address"),
-          active: true,
-        });
+      fn = (d) => {
+        const next = M.saveBranch(
+          d,
+          {
+            name: v("name"),
+            address: v("address"),
+            active: target.id
+              ? (data.branches.find((b) => b.id === target.id)?.active ?? true)
+              : true,
+            city: v("city"),
+            principal: v("principal"),
+            phone: v("phone"),
+            email: v("email"),
+            capacity: n("capacity"),
+            openedOn: v("openedOn"),
+            description: v("description"),
+          },
+          target.id,
+        );
+        nextRecordId = target.id || next.branches[next.branches.length - 1].id;
+        return next;
+      };
     else if (target.page === "Fee collection")
       fn = (d) => M.issueFees(d, v("classId"), v("month"), n("amount"));
     else if (target.page === "Payment")
@@ -1730,8 +1860,15 @@ function ManagementForm({
               ? "Book issued. Available copies updated."
               : "Record saved with all entered details.",
       )
-    )
+    ) {
       onClose();
+      if (nextRecordId) {
+        const q = new URLSearchParams();
+        q.set("record", nextRecordId);
+        if (target.page === "Classes") q.set("campus", v("branchId"));
+        window.location.hash = `management/${getSlug(target.page)}?${q}`;
+      }
+    }
   }
   return (
     <Modal
@@ -1740,7 +1877,11 @@ function ManagementForm({
           ? "Record fee payment"
           : target.page === "Loan"
             ? "Issue a library copy"
-            : addLabels[target.page] || "Add record"
+            : target.id && target.page === "Branches"
+              ? "Edit branch"
+              : target.id && target.page === "Subjects & books"
+                ? "Edit subject assignment"
+                : addLabels[target.page] || "Add record"
       }
       onClose={onClose}
     >
@@ -2024,6 +2165,11 @@ function RecordDetail({
         )}
         {page === "Library" && (
           <>
+            <img
+              className="sd-detail-cover"
+              src={bookCover(data.books.find((b) => b.id === row.id)!)}
+              alt={`Cover of ${row.name}`}
+            />
             <div className="dialog-actions">
               <button
                 className="primary"

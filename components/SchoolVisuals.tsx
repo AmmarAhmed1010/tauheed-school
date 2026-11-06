@@ -17,7 +17,8 @@ import {
 import * as M from "@/lib/management";
 import * as A from "@/lib/academic";
 import * as V from "@/lib/presentation";
-import { Badge } from "./SchoolBadge";
+import { bookCover } from "@/lib/library-catalog";
+import { Badge, AttendanceMark, AttendanceLegend } from "./SchoolBadge";
 export type VisualRecord = {
   id: string;
   title: string;
@@ -136,7 +137,9 @@ export function AttendanceChart({
           .map((c) => (
             <div key={c.label}>
               <i style={{ background: c.color }} />
-              <span>{c.label}</span>
+              <span aria-label={c.label} title={c.label}>
+                {c.label[0]}
+              </span>
               <b>{c.value}</b>
             </div>
           ))}
@@ -758,6 +761,10 @@ function DirectoryCards({
           <p>{r.info}</p>
           <div className="sv-directory-meta">
             {r.fields
+              .filter(
+                ([k]) =>
+                  !(["Classes", "My classes"].includes(page) && k === "Campus"),
+              )
               .filter(([k]) =>
                 people
                   ? ["Email", "Guardian phone", "Class", "Subject"].includes(k)
@@ -795,44 +802,73 @@ function BookCards({
   data: M.ManagementData;
   onOpen: (id: string) => void;
 }) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(rows.length / 18)),
+    current = Math.min(page, pages);
   return (
-    <div className="sv-book-grid">
-      {rows.map((r, i) => {
-        const book = data.books.find((b) => b.id === r.id);
-        if (!book) return null;
-        const available = M.availableCopies(data, book.id);
-        return (
+    <>
+      <div className="sd-library-grid">
+        {rows.slice((current - 1) * 18, current * 18).map((r) => {
+          const book = data.books.find((b) => b.id === r.id);
+          if (!book) return null;
+          const available = M.availableCopies(data, book.id);
+          return (
+            <button
+              className="sd-library-book"
+              key={book.id}
+              onClick={() => onOpen(book.id)}
+            >
+              <div className="sd-cover-wrap">
+                <img
+                  src={bookCover(book)}
+                  alt={`Cover of ${book.title}`}
+                  loading="lazy"
+                  width="300"
+                  height="430"
+                />
+                <span>{book.category || "School collection"}</span>
+              </div>
+              <div className="sd-book-meta">
+                <h3>{book.title}</h3>
+                <p>{book.author}</p>
+                <footer>
+                  <span
+                    className={
+                      available ? "sd-book-available" : "sd-book-unavailable"
+                    }
+                  >
+                    <i />
+                    {available} available
+                  </span>
+                  <span>{book.shelf || `${book.copies} copies`}</span>
+                </footer>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="sd-pagination">
+        <span>
+          Page {current} of {pages} · {rows.length} titles
+        </span>
+        <div>
           <button
-            key={r.id}
-            className="sv-book-card"
-            onClick={() => onOpen(r.id)}
+            className="secondary"
+            disabled={current === 1}
+            onClick={() => setPage(current - 1)}
           >
-            <span className={`sv-book-cover color-${i % 4}`}>
-              <BookOpen size={34} />
-              <b>{book.title}</b>
-              <small>SCHOOL LIBRARY</small>
-            </span>
-            <div>
-              <Badge text={r.status} />
-              <h3>{book.title}</h3>
-              <p>{book.author}</p>
-              <span className="sv-stock-count">
-                <b>{available}</b> / {book.copies} copies available
-              </span>
-              <progress
-                value={available}
-                max={book.copies}
-                aria-label={`${available} of ${book.copies} copies available`}
-              />
-              <footer>
-                Open book details
-                <ArrowRight size={15} />
-              </footer>
-            </div>
+            Previous
           </button>
-        );
-      })}
-    </div>
+          <button
+            className="secondary"
+            disabled={current === pages}
+            onClick={() => setPage(current + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 function HomeworkCards({
@@ -957,6 +993,15 @@ function ExamCards({
             <span className="sv-exam-status">
               <Badge text={r.status} />
               <small>{r.extra}</small>
+              {r.kind === "exam" && (
+                <strong className="ex-card-action">
+                  {r.status === "Upcoming"
+                    ? "View exam"
+                    : r.status === "Results published"
+                      ? "View results"
+                      : "Update marks"}
+                </strong>
+              )}
             </span>
             <ArrowUpRight size={18} />
           </button>
@@ -1068,8 +1113,117 @@ function DataTable({
     </div>
   );
 }
+function StudentAttendance({ data, rows, actorId, onOpen }: Props) {
+  const [month, setMonth] = useState(M.month());
+  const registers = data.registers.filter(
+    (r) => rows.some((row) => row.id === r.id) && r.marks[actorId || ""],
+  );
+  const visible = data.registers.filter(
+    (r) => r.marks[actorId || ""] && r.date.startsWith(month),
+  );
+  const present = visible.filter((r) =>
+    ["Present", "Late"].includes(r.marks[actorId || ""]),
+  ).length;
+  const rate = V.percent(present, visible.length);
+  const monthLabel = new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${month}-01T12:00:00Z`));
+  function move(step: number) {
+    const d = new Date(`${month}-01T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + step);
+    setMonth(d.toISOString().slice(0, 7));
+  }
+  return (
+    <section className="sa-calendar">
+      <header className="sa-header">
+        <div>
+          <span className="sv-overline">ATTENDANCE RECORD</span>
+          <h2>{monthLabel}</h2>
+          <p>Your saved attendance, day by day.</p>
+        </div>
+        <div className="sa-month-controls">
+          <button
+            className="icon"
+            aria-label="Previous attendance month"
+            onClick={() => move(-1)}
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <button className="sa-today" onClick={() => setMonth(M.month())}>
+            This month
+          </button>
+          <button
+            className="icon"
+            aria-label="Next attendance month"
+            onClick={() => move(1)}
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
+      </header>
+      <div className="sa-summary">
+        <div>
+          <strong>{rate === null ? "—" : `${rate}%`}</strong>
+          <span>Attendance rate</span>
+        </div>
+        <div>
+          <strong>
+            {present}
+            <small> / {visible.length}</small>
+          </strong>
+          <span>Present / marked days</span>
+        </div>
+        <p>
+          Late counts as present.
+          <br />
+          Blank dates have no saved record.
+        </p>
+      </div>
+      <div className="sa-weekdays">
+        {V.weekdayNames.map((day) => (
+          <span key={day}>{day.slice(0, 3)}</span>
+        ))}
+      </div>
+      <div className="sa-days">
+        {V.calendarCells(month).map((date) => {
+          const daily = registers.filter((r) => r.date === date);
+          return (
+            <div
+              key={date}
+              className={`sa-day ${date.startsWith(month) ? "" : "outside"} ${date === M.today() ? "today" : ""}`}
+            >
+              <time dateTime={date}>{Number(date.slice(-2))}</time>
+              <div>
+                {daily.map((r) => (
+                  <button
+                    key={r.id}
+                    aria-label={`${M.dateLabel(date)}: ${r.marks[actorId || ""]}. Open record`}
+                    onClick={() => onOpen(r.id)}
+                  >
+                    <AttendanceMark text={r.marks[actorId || ""]} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <footer>
+        <AttendanceLegend />
+        <span>
+          {visible.length} saved {visible.length === 1 ? "record" : "records"}{" "}
+          this month
+        </span>
+      </footer>
+    </section>
+  );
+}
 export function SchoolRecords(props: Props) {
   const { page, rows, data, onOpen } = props;
+  if (page === "Attendance" && props.role === "Student")
+    return <StudentAttendance {...props} />;
   if (page === "Reports")
     return (
       <div className="sv-chart-grid">
@@ -1110,7 +1264,14 @@ export function SchoolRecords(props: Props) {
   )
     return <DirectoryCards page={page} rows={rows} onOpen={onOpen} />;
   if (page === "Library" || page === "Books")
-    return <BookCards rows={rows} data={data} onOpen={onOpen} />;
+    return (
+      <BookCards
+        key={rows.map((r) => r.id).join(",")}
+        rows={rows}
+        data={data}
+        onOpen={onOpen}
+      />
+    );
   if (page === "Fees" || page === "Fee collection")
     return <FeeRecords rows={rows} data={data} onOpen={onOpen} />;
   if (page === "Homework")

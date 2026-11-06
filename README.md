@@ -55,3 +55,17 @@ npm run build
 ```
 
 The workflow checks cover Management operations plus Teacher/Student class scope, homework submission and review, score bounds, zero marks, draft/result publication, request ownership, shared Management decisions/payments, notice audiences, own-profile updates, migration and persistence. The demo has no real payment processing or server-side authorization.
+## Expanded client demo
+
+The browser data upgrades once to Class 1 through Class 10, with 30–40 students per class (346 total in a fresh demo). Existing admissions, payments, registers, decisions and IDs are preserved. Class detail pages include a searchable student register, assigned subject teachers, reading lists and a weekly timetable. Subjects and books are managed inside each class instead of a separate management menu item.
+
+Branches have detail pages for their contact information, principal, opening date, capacity, classes and staff. Adding or editing a branch stores those details in browser storage. The shared library includes 100+ realistic titles and authors, with original editorial demo covers, search and pagination. Covers are generated locally and do not depend on an external image service.
+
+`npm run check` also verifies the expanded data counts, roll uniqueness, subject/campus assignments, timetable conflicts, branch editing and repeat-safe migration.
+## Subject exams and Excel marks
+
+Teachers can schedule one or all subjects assigned to a class. Each subject paper has its own date, total marks and passing threshold, and uses the assigned subject teacher. The scheduling teacher and that subject teacher can manage its marks. Upcoming papers remain read-only until their exam date. Completed papers open a dedicated register with roll number, student name, father name, marks and pass/below-pass indicators.
+
+The **Excel template** button downloads an `.xlsx` roster. Fill the **Marks** column, then use **Import Excel**. Required columns are **Class**, **Subject**, **Roll number** and **Marks**; the template also includes student IDs and names. Imports validate the selected class/subject, unique known rolls and score limits before preview. Blank marks are skipped and zero is valid. Apply the preview, then **Save marks**. Scores remain private until all active students have saved marks and the teacher publishes the paper. Published results are locked. Excel parsing and generation run locally in the browser.
+
+The demo upgrade adds father names for seeded students and example completed progress-assessment papers. Existing custom students without a father-name entry show **Not provided**. New admissions can include a father name.

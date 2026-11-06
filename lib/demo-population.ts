@@ -1,0 +1,396 @@
+import * as M from "./management.ts";
+import * as A from "./academic.ts";
+import { libraryCatalog } from "./library-catalog.ts";
+export const classSizes = [32, 35, 31, 38, 34, 36, 33, 40, 37, 30];
+const given = [
+  "Areeba",
+  "Muhammad",
+  "Hania",
+  "Ibrahim",
+  "Sana",
+  "Mustafa",
+  "Eman",
+  "Rayyan",
+  "Alina",
+  "Usman",
+  "Hafsa",
+  "Danish",
+  "Mehwish",
+  "Saad",
+  "Inaya",
+  "Bilal",
+  "Hoorain",
+  "Abdullah",
+  "Dua",
+  "Shahzaib",
+  "Aiza",
+  "Fahad",
+  "Zoya",
+  "Haris",
+  "Mahnoor",
+  "Talha",
+  "Minal",
+  "Yahya",
+  "Laiba",
+  "Sameer",
+  "Anaya",
+  "Huzaifa",
+  "Misha",
+  "Arham",
+  "Saira",
+  "Sufyan",
+  "Iqra",
+  "Azlan",
+  "Rida",
+  "Hammad",
+];
+const family = [
+  "Khan",
+  "Ahmed",
+  "Siddiqui",
+  "Malik",
+  "Hussain",
+  "Sheikh",
+  "Qureshi",
+  "Raza",
+  "Farooqi",
+  "Iqbal",
+  "Ansari",
+  "Shah",
+  "Butt",
+  "Mirza",
+  "Abbasi",
+  "Yousuf",
+  "Rehman",
+  "Hashmi",
+  "Akhtar",
+  "Nawaz",
+];
+const subjects = [
+  "Mathematics",
+  "English",
+  "Urdu",
+  "Science",
+  "Islamiat",
+  "Computer Studies",
+];
+/** Idempotent demo expansion: retains IDs, payments, decisions and user-entered records. */
+export function populateDemo(base: M.ManagementData): A.SchoolData {
+  if (base.demoEdition === 5) return A.ensureAcademic(base);
+  const d = A.ensureAcademic(base);
+  for (const subject of d.subjects) {
+    if (subject.id === "sub1" && subject.books === "Mathematics for Year 7")
+      subject.books = "Class 1 Mathematics textbook\nNumber skills workbook";
+  }
+  const oldBook = d.books.find(
+    (b) => b.id === "bk1" && b.title === "Mathematics for Year 7",
+  );
+  if (oldBook) oldBook.title = "Class 1 Mathematics";
+  for (const student of d.students) {
+    const match = /^demo-student-(\d+)-(\d+)$/.exec(student.id);
+    if (!match) continue;
+    const index = (Number(match[1]) - 1) * 41 + Number(match[2]) - 1,
+      oldFamily = family[Math.floor(index / 40) % family.length],
+      newFamily = family[(index * 7 + Math.floor(index / 40)) % family.length];
+    if (student.name === `${given[index % given.length]} ${oldFamily}`)
+      student.name = `${given[index % given.length]} ${newFamily}`;
+    if (
+      student.guardian === `${given[(index + 9) % given.length]} ${oldFamily}`
+    )
+      student.guardian = `${given[(index + 9) % given.length]} ${newFamily}`;
+  }
+
+  for (const [index, b] of d.branches.entries()) {
+    b.city ||= "Karachi";
+    b.phone ||= index === 0 ? "021-34920010" : "021-36610020";
+    b.email ||= index === 0 ? "main@horizon.example" : "west@horizon.example";
+    b.principal ||= index === 0 ? "Dr. Farah Siddiqui" : "Nadia Hassan";
+    b.capacity ||= index === 0 ? 240 : 280;
+    b.openedOn ||= index === 0 ? "2012-08-01" : "2017-04-03";
+    b.description ||=
+      "A purpose-built school campus with science and computer labs, a reading room, play areas and dedicated student support.";
+  }
+  const branchIds = ["b1", "b2"].filter((id) =>
+    d.branches.some((b) => b.id === id),
+  );
+  for (const [bi, bid] of branchIds.entries())
+    for (const [si, subject] of subjects.entries()) {
+      if (
+        d.teachers.some(
+          (t) =>
+            t.branchId === bid &&
+            t.subject === subject &&
+            t.status === "Active",
+        )
+      )
+        continue;
+      d.teachers.push({
+        id: `demo-teacher-${bid}-${si}`,
+        name: [
+          [
+            "Rabia Hassan",
+            "Nabeel Ahmed",
+            "Sadia Qureshi",
+            "Faisal Iqbal",
+            "Hina Ansari",
+            "Kamran Shah",
+          ],
+          [
+            "Shoaib Malik",
+            "Nimra Siddiqui",
+            "Fatima Rehman",
+            "Adil Hussain",
+            "Asma Farooqi",
+            "Salman Akhtar",
+          ],
+        ][bi][si],
+        branchId: bid,
+        subject,
+        phone: `030${bi + 1} ${4500000 + si * 10117}`,
+        email: `${bid}.${subject.toLowerCase().replaceAll(" ", "")}@horizon.example`,
+        status: "Active",
+        note: "Demo teaching staff",
+      });
+    }
+  for (let i = 1; i <= 10; i++) {
+    let c = d.classes.find((c) => c.id === `c${i}`);
+    if (!c) {
+      const bid = branchIds[i <= 5 ? 0 : 1] || d.branches[0]?.id;
+      if (!bid) continue;
+      c = {
+        id: `c${i}`,
+        name: `Class ${i}`,
+        branchId: bid,
+        teacherId:
+          d.teachers.filter((t) => t.branchId === bid && t.status === "Active")[
+            (i - 1) % 6
+          ]?.id || "",
+      };
+      d.classes.push(c);
+    }
+    if (/^Year\s|^Class\s\d/.test(c.name)) c.name = `Class ${i}`;
+    const roster = d.students.filter((s) => s.classId === c!.id);
+    for (let j = roster.length; j < classSizes[i - 1]; j++) {
+      let roll = 1;
+      while (
+        d.students.some((s) => s.classId === c!.id && Number(s.roll) === roll)
+      )
+        roll++;
+      const index = (i - 1) * 41 + j,
+        surname = family[(index * 7 + Math.floor(index / 40)) % family.length];
+      d.students.push({
+        id: `demo-student-${i}-${j + 1}`,
+        name: `${given[index % given.length]} ${surname}`,
+        classId: c.id,
+        roll: String(roll).padStart(3, "0"),
+        guardian: `${given[(index + 9) % given.length]} ${surname}`,
+        phone: `03${(index % 4) + 1}${String(10000000 + index * 1763).slice(-8)}`,
+        status: "Active",
+        note: "Demo admission",
+      });
+    }
+    for (const [si, name] of subjects.entries()) {
+      const teacher = d.teachers.find(
+        (t) =>
+          t.branchId === c!.branchId &&
+          t.subject === name &&
+          t.status === "Active",
+      );
+      if (!teacher) continue;
+      const existing = d.subjects.find(
+        (s) =>
+          s.classId === c!.id && s.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (!existing)
+        d.subjects.push({
+          id: `demo-subject-${i}-${si}`,
+          classId: c.id,
+          name,
+          teacherId: teacher.id,
+          books:
+            si === 1
+              ? `${i < 4 ? "The Tale of Peter Rabbit" : i < 7 ? "Charlotte's Web" : "The Secret Garden"}\nClass ${i} English workbook`
+              : `Class ${i} ${name} textbook\nPractice workbook and class notes`,
+        });
+    }
+    const seedLessons = d.academic.lessons.filter(
+      (l) =>
+        l.classId === c!.id &&
+        (l.id.startsWith("lesson-") || l.id.startsWith("demo-lesson-")),
+    );
+    d.academic.lessons = d.academic.lessons.filter(
+      (l) => !seedLessons.includes(l),
+    );
+    for (let weekday = 1; weekday <= 5; weekday++)
+      for (let slot = 0; slot < 5; slot++) {
+        const subject = d.subjects.find(
+          (s) =>
+            s.classId === c!.id &&
+            s.name ===
+              subjects[
+                (slot +
+                  weekday -
+                  1 +
+                  d.classes
+                    .filter((other) => other.branchId === c!.branchId)
+                    .findIndex((other) => other.id === c!.id)) %
+                  6
+              ],
+        );
+        if (!subject) continue;
+        const hour = 8 + Math.floor((slot * 45) / 60),
+          minute = (slot * 45) % 60,
+          end = hour * 60 + minute + 40;
+        d.academic.lessons.push({
+          id: `demo-lesson-${i}-${weekday}-${slot}`,
+          classId: c.id,
+          teacherId: subject.teacherId,
+          subject: subject.name,
+          weekday,
+          start: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+          end: `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`,
+          room:
+            subject.name === "Computer Studies"
+              ? "Computer lab"
+              : subject.name === "Science"
+                ? "Science lab"
+                : `Room ${100 + i}`,
+        });
+      }
+    if (!d.academic.homework.some((h) => h.classId === c!.id))
+      d.academic.homework.push({
+        id: `demo-homework-${i}`,
+        classId: c.id,
+        teacherId: c.teacherId,
+        title: "Weekly practice",
+        subject: "Mathematics",
+        instructions:
+          "Complete the chapter review questions and show each step of your working.",
+        due: M.today(),
+        maxMarks: 10,
+      });
+  }
+  for (const book of libraryCatalog)
+    if (
+      !d.books.some((b) => b.title.toLowerCase() === book.title.toLowerCase())
+    )
+      d.books.push(book);
+  const students = d.students.filter((s) => /^c([1-9]|10)$/.test(s.classId));
+  for (const [index, s] of students.entries()) {
+    if (!d.fees.some((f) => f.studentId === s.id && f.month === M.month())) {
+      const amount = 5500 + Number(s.classId.slice(1)) * 500,
+        paid = index % 5 === 0 ? 0 : index % 7 === 0 ? amount / 2 : amount;
+      d.fees.push({
+        id: `demo-fee-${s.id}-${M.month()}`,
+        studentId: s.id,
+        month: M.month(),
+        amount,
+        payments: paid
+          ? [
+              {
+                id: `demo-payment-${s.id}`,
+                amount: paid,
+                date: M.today(),
+                reference: `Demo receipt ${String(index + 1).padStart(4, "0")}`,
+              },
+            ]
+          : [],
+      });
+    }
+  }
+  let counted = 0,
+    offset = 0;
+  while (counted < 10) {
+    const day = new Date(`${M.today()}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - offset++);
+    if ([0, 6].includes(day.getUTCDay())) continue;
+    const date = day.toISOString().slice(0, 10);
+    counted++;
+    for (const c of d.classes.filter((c) => /^c([1-9]|10)$/.test(c.id))) {
+      let register = d.registers.find(
+        (r) => r.classId === c.id && r.date === date,
+      );
+      if (!register) {
+        register = {
+          id: `demo-register-${c.id}-${date}`,
+          classId: c.id,
+          date,
+          marks: {},
+        };
+        d.registers.push(register);
+      }
+      d.students
+        .filter((s) => s.classId === c.id && s.status === "Active")
+        .forEach((s, idx) => {
+          if (!register!.marks[s.id]) {
+            const value = (idx * 7 + offset * 3 + Number(c.id.slice(1))) % 37;
+            register!.marks[s.id] =
+              value < 2
+                ? "Absent"
+                : value === 3
+                  ? "Late"
+                  : value === 4
+                    ? "Excused"
+                    : "Present";
+          }
+        });
+    }
+  }
+  for (const exam of d.academic.exams.filter((e) => e.published))
+    for (const [i, s] of d.students
+      .filter((s) => s.classId === exam.classId && s.status === "Active")
+      .entries())
+      if (
+        !d.academic.marks.some(
+          (m) => m.examId === exam.id && m.studentId === s.id,
+        )
+      )
+        d.academic.marks.push({
+          examId: exam.id,
+          studentId: s.id,
+          score: Math.round(exam.maxMarks * (0.59 + ((i * 7) % 38) / 100)),
+          feedback: "Demo assessment result.",
+        });
+  const fathers = [
+    "Imran",
+    "Faisal",
+    "Khalid",
+    "Nadeem",
+    "Asif",
+    "Tariq",
+    "Waseem",
+    "Shahid",
+    "Amir",
+    "Sohail",
+  ];
+  for (const [i, student] of d.students.entries())
+    if (!student.fatherName && /^(s[1-6]|demo-student-)/.test(student.id))
+      student.fatherName = `${fathers[i % fathers.length]} ${student.name.split(" ").slice(-1)[0]}`;
+  const examClass = d.classes.find((c) => c.id === "c1");
+  if (examClass)
+    for (const subject of d.subjects.filter(
+      (s) => s.classId === examClass.id,
+    )) {
+      const examId = `demo-progress-exam-${subject.id}`;
+      if (!d.academic.exams.some((e) => e.id === examId)) {
+        const total = subject.name === "English" ? 100 : 50;
+        d.academic.exams.push({
+          id: examId,
+          teacherId: subject.teacherId,
+          createdBy: examClass.teacherId,
+          subjectId: subject.id,
+          sessionId: "demo-progress-exams",
+          classId: examClass.id,
+          title: "Progress assessment",
+          subject: subject.name,
+          date: M.today(),
+          location: "Main examination hall",
+          maxMarks: total,
+          passingMarks: total * 0.4,
+          published: false,
+        });
+      }
+    }
+  d.demoEdition = 5;
+  return d;
+}

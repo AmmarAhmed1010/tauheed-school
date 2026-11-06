@@ -16,10 +16,10 @@ export function attendanceSeries(
   options: { classIds?: string[]; studentId?: string; date?: string } = {},
 ) {
   const counts: { label: string; value: number; color: string }[] = [
-    { label: "Present", value: 0, color: "#6654cd" },
-    { label: "Late", value: 0, color: "#d9a343" },
-    { label: "Absent", value: 0, color: "#d37d83" },
-    { label: "Excused", value: 0, color: "#69a9af" },
+    { label: "Present", value: 0, color: "#20976b" },
+    { label: "Late", value: 0, color: "#c68a12" },
+    { label: "Absent", value: 0, color: "#d34d5b" },
+    { label: "Excused", value: 0, color: "#4385c6" },
     { label: "Unmarked", value: 0, color: "#e5e8ef" },
   ];
   const records = options.studentId
