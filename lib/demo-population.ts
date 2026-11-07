@@ -74,10 +74,47 @@ const subjects = [
   "Islamiat",
   "Computer Studies",
 ];
+function demoMonths(today: string) {
+  const end = new Date(`${today}T12:00:00Z`);
+  return Array.from({ length: 6 }, (_, index) => {
+    const first = new Date(
+      Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 5 + index, 1),
+    );
+    const year = first.getUTCFullYear(),
+      month = first.getUTCMonth(),
+      key = `${year}-${String(month + 1).padStart(2, "0")}`,
+      days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return {
+      key,
+      days,
+      isCurrent: key === today.slice(0, 7),
+      cutoff: key === today.slice(0, 7) ? end.getUTCDate() : days,
+      label: new Intl.DateTimeFormat("en", {
+        month: "long",
+        timeZone: "UTC",
+      }).format(first),
+    };
+  });
+}
+function monthDate(month: { key: string; days: number }, day: number) {
+  return `${month.key}-${String(Math.min(month.days, day)).padStart(2, "0")}`;
+}
+function monthEndSchoolDay(month: { key: string; days: number }) {
+  const date = new Date(`${monthDate(month, month.days)}T12:00:00Z`);
+  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+function monthSchoolDay(month: { key: string; days: number }, day: number) {
+  const date = new Date(`${monthDate(month, day)}T12:00:00Z`);
+  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
 /** Idempotent demo expansion: retains IDs, payments, decisions and user-entered records. */
 export function populateDemo(base: M.ManagementData): A.SchoolData {
-  if (base.demoEdition === 6) return A.ensureAcademic(base);
+  if (base.demoEdition === 7) return A.ensureAcademic(base);
   const d = A.ensureAcademic(base);
+  const timeline = demoMonths(M.today()),
+    historyMonths = timeline.slice(0, -1);
   for (const subject of d.subjects) {
     if (subject.id === "sub1" && subject.books === "Mathematics for Year 7")
       subject.books = "Class 1 Mathematics textbook\nNumber skills workbook";
@@ -269,6 +306,21 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
         due: M.today(),
         maxMarks: 10,
       });
+    for (const [monthIndex, month] of historyMonths.entries()) {
+      const homeworkId = `demo-history-homework-${c.id}-${month.key}`;
+      if (!d.academic.homework.some((h) => h.id === homeworkId))
+        d.academic.homework.push({
+          id: homeworkId,
+          classId: c.id,
+          teacherId: c.teacherId,
+          title: `${month.label} class practice`,
+          subject: subjects[(monthIndex + i - 1) % subjects.length],
+          instructions:
+            "Complete the monthly review questions and bring your working to class for feedback.",
+          due: monthEndSchoolDay(month),
+          maxMarks: 10,
+        });
+    }
   }
   for (const book of libraryCatalog)
     if (
@@ -277,35 +329,82 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
       d.books.push(book);
   const students = d.students.filter((s) => /^c([1-9]|10)$/.test(s.classId));
   for (const [index, s] of students.entries()) {
-    if (!d.fees.some((f) => f.studentId === s.id && f.month === M.month())) {
+    for (const [monthIndex, month] of timeline.entries()) {
+      if (d.fees.some((f) => f.studentId === s.id && f.month === month.key))
+        continue;
       const amount = 5500 + Number(s.classId.slice(1)) * 500,
-        paid = index % 5 === 0 ? 0 : index % 7 === 0 ? amount / 2 : amount;
+        pattern = (index + monthIndex * 7) % 20,
+        currentPaid = (index + monthIndex) % 10,
+        payments: M.Fee["payments"] = [],
+        paymentDate = (day: number) =>
+          monthDate(month, month.isCurrent ? Math.min(day, month.cutoff) : day),
+        receipt = (part: number) =>
+          `Demo ${month.label} receipt ${String(index + 1).padStart(4, "0")}-${part}`;
+      if (month.isCurrent) {
+        if (currentPaid < 5)
+          payments.push({
+            id: `demo-payment-${s.id}-${month.key}-1`,
+            amount,
+            date: paymentDate(5),
+            reference: receipt(1),
+          });
+        else if (currentPaid < 8)
+          payments.push({
+            id: `demo-payment-${s.id}-${month.key}-1`,
+            amount: Math.round(amount * 0.6),
+            date: paymentDate(5),
+            reference: receipt(1),
+          });
+      } else if (pattern >= 2 && pattern < 5) {
+        payments.push({
+          id: `demo-payment-${s.id}-${month.key}-1`,
+          amount: Math.round(amount * 0.7),
+          date: paymentDate(8),
+          reference: receipt(1),
+        });
+      } else if (pattern >= 5 && pattern < 9) {
+        payments.push(
+          {
+            id: `demo-payment-${s.id}-${month.key}-1`,
+            amount: Math.round(amount * 0.6),
+            date: paymentDate(5),
+            reference: receipt(1),
+          },
+          {
+            id: `demo-payment-${s.id}-${month.key}-2`,
+            amount: amount - Math.round(amount * 0.6),
+            date: paymentDate(20),
+            reference: receipt(2),
+          },
+        );
+      } else if (!month.isCurrent && pattern >= 9) {
+        payments.push({
+          id: `demo-payment-${s.id}-${month.key}-1`,
+          amount,
+          date: paymentDate(12),
+          reference: receipt(1),
+        });
+      }
       d.fees.push({
-        id: `demo-fee-${s.id}-${M.month()}`,
+        id: `demo-fee-${s.id}-${month.key}`,
         studentId: s.id,
-        month: M.month(),
+        month: month.key,
         amount,
-        payments: paid
-          ? [
-              {
-                id: `demo-payment-${s.id}`,
-                amount: paid,
-                date: M.today(),
-                reference: `Demo receipt ${String(index + 1).padStart(4, "0")}`,
-              },
-            ]
-          : [],
+        payments,
       });
     }
   }
-  let counted = 0,
-    offset = 0;
-  while (counted < 10) {
-    const day = new Date(`${M.today()}T12:00:00Z`);
-    day.setUTCDate(day.getUTCDate() - offset++);
-    if ([0, 6].includes(day.getUTCDay())) continue;
-    const date = day.toISOString().slice(0, 10);
-    counted++;
+  const attendanceStart = new Date(`${timeline[0].key}-01T12:00:00Z`),
+    attendanceEnd = new Date(`${M.today()}T12:00:00Z`);
+  for (
+    const day = new Date(attendanceStart);
+    day <= attendanceEnd;
+    day.setUTCDate(day.getUTCDate() + 1)
+  ) {
+    // Two registers per school week keep the six-month local demo below browser storage limits.
+    if (![2, 4].includes(day.getUTCDay())) continue;
+    const date = day.toISOString().slice(0, 10),
+      ordinal = Math.floor((day.getTime() - attendanceStart.getTime()) / 86400000);
     for (const c of d.classes.filter((c) => /^c([1-9]|10)$/.test(c.id))) {
       let register = d.registers.find(
         (r) => r.classId === c.id && r.date === date,
@@ -323,13 +422,14 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
         .filter((s) => s.classId === c.id && s.status === "Active")
         .forEach((s, idx) => {
           if (!register!.marks[s.id]) {
-            const value = (idx * 7 + offset * 3 + Number(c.id.slice(1))) % 37;
+            const value =
+              (idx * 17 + ordinal * 7 + Number(c.id.slice(1)) * 11) % 100;
             register!.marks[s.id] =
-              value < 2
+              value < 4
                 ? "Absent"
-                : value === 3
+                : value < 7
                   ? "Late"
-                  : value === 4
+                  : value === 7
                     ? "Excused"
                     : "Present";
           }
@@ -351,6 +451,61 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
           score: Math.round(exam.maxMarks * (0.59 + ((i * 7) % 38) / 100)),
           feedback: "Demo assessment result.",
         });
+  for (const homework of d.academic.homework.filter((h) =>
+    h.id.startsWith("demo-history-homework-"),
+  )) {
+    const roster = d.students.filter(
+      (student) =>
+        student.classId === homework.classId && student.status === "Active",
+    );
+    for (const [index, student] of roster.entries()) {
+      if (
+        index % 10 === 0 ||
+        d.academic.submissions.some(
+          (submission) =>
+            submission.homeworkId === homework.id &&
+            submission.studentId === student.id,
+        )
+      )
+        continue;
+      const graded = index % 5 !== 0;
+      d.academic.submissions.push({
+        id: `demo-submission-${homework.id}-${student.id}`,
+        homeworkId: homework.id,
+        studentId: student.id,
+        text: "Completed the assigned review and attached my working.",
+        submittedOn: homework.due,
+        ...(graded
+          ? {
+              score: 6 + ((index * 3 + homework.id.length) % 5),
+              feedback: "Good effort. Review the class notes for the next lesson.",
+              gradedOn: homework.due,
+            }
+          : { feedback: "Submitted; awaiting teacher review." }),
+      });
+    }
+  }
+  for (const [monthIndex, month] of historyMonths.entries())
+    for (const [branchIndex, branchId] of branchIds.entries()) {
+      const expenses = [
+        ["Staff salaries", "Salaries", 1250000 + branchIndex * 85000],
+        ["Utilities and internet", "Utilities", 138000 + branchIndex * 12000],
+        ["Classroom supplies", "Supplies", 46500 + branchIndex * 5500],
+      ] as const;
+      for (const [expenseIndex, [name, category, amount]] of expenses.entries()) {
+        const id = `demo-history-expense-${branchId}-${month.key}-${expenseIndex}`;
+        if (d.expenses.some((expense) => expense.id === id)) continue;
+        d.expenses.push({
+          id,
+          branchId,
+          name,
+          category,
+          amount: amount + monthIndex * (expenseIndex === 0 ? 12500 : 1800),
+          date: monthDate(month, [5, 12, 21][expenseIndex]),
+          note: `Demo ${month.label} campus operating expense.`,
+        });
+      }
+    }
   const fathers = [
     "Imran",
     "Faisal",
@@ -437,6 +592,54 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
           });
     }
   }
-  d.demoEdition = 6;
+  for (const classroom of d.classes.filter((c) => /^c([1-9]|10)$/.test(c.id))) {
+    const roster = d.students.filter(
+      (student) => student.classId === classroom.id && student.status === "Active",
+    );
+    for (const [monthIndex, month] of historyMonths.entries()) {
+      const sessionId = `demo-monthly-${classroom.id}-${month.key}`,
+        examDate = monthSchoolDay(month, 18);
+      for (const [subjectIndex, subject] of d.subjects
+        .filter((s) => s.classId === classroom.id)
+        .entries()) {
+        const examId = `${sessionId}-${subject.id}`;
+        let exam = d.academic.exams.find((item) => item.id === examId);
+        if (!exam) {
+          exam = {
+            id: examId,
+            sessionId,
+            title: `${month.label} monthly assessment`,
+            classId: classroom.id,
+            teacherId: subject.teacherId,
+            createdBy: classroom.teacherId,
+            subjectId: subject.id,
+            subject: subject.name,
+            date: examDate,
+            location: "Classroom examination",
+            maxMarks: 100,
+            passingMarks: 40,
+            published: true,
+          };
+          d.academic.exams.push(exam);
+        }
+        for (const [index, student] of roster.entries())
+          if (
+            !d.academic.marks.some(
+              (mark) => mark.examId === examId && mark.studentId === student.id,
+            )
+          )
+            d.academic.marks.push({
+              examId,
+              studentId: student.id,
+              score:
+                index % 13 === 8 && subjectIndex === 2
+                  ? 34
+                  : 52 + ((index * 9 + subjectIndex * 7 + monthIndex * 5) % 48),
+              feedback: `Published ${month.label} demo assessment.`,
+            });
+      }
+    }
+  }
+  d.demoEdition = 7;
   return d;
 }
