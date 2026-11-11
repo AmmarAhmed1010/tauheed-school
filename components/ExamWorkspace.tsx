@@ -619,7 +619,7 @@ export function ExamMarksPage({
                         {valid
                           ? Number(value) >= pass
                             ? "Pass"
-                            : "Below pass"
+                            : "Fail"
                           : value
                             ? "Invalid"
                             : "Unmarked"}

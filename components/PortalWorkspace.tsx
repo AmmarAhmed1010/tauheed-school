@@ -327,7 +327,7 @@ function portalRows(
           ? [
               [
                 "Result",
-                mark.score >= A.passingMarks(e) ? "Pass" : "Below pass",
+                mark.score >= A.passingMarks(e) ? "Pass" : "Fail",
               ] as [string, string],
             ]
           : []),
