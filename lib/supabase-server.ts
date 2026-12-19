@@ -4,7 +4,7 @@ import { findSchoolIdentity } from "./school-identity";
 import type { SchoolData } from "./academic";
 
 export type SchoolRole = "Management" | "Principal" | "IT" | "Teacher" | "Student";
-export type Account = { role: SchoolRole; person_id: string | null };
+export type Account = { role: SchoolRole; person_id: string | null; state_id?: "role-demo" };
 type Session = { access_token: string; refresh_token: string; expires_in: number };
 
 export function configured() {
@@ -63,8 +63,15 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
     user = await auth("user", undefined, token);
   }
   if (!user?.ok) return null;
-  const { id, email, email_confirmed_at } = await user.json();
+  const { id, email, email_confirmed_at, app_metadata } = await user.json();
   if (!id) return null;
+  if (app_metadata?.school_demo_scope === "role-demo") {
+    const role = app_metadata.school_demo_role as SchoolRole;
+    const person_id = app_metadata.school_demo_person_id || null;
+    if (!["Management", "Principal", "IT", "Teacher", "Student"].includes(role) ||
+        (role === "Teacher" && person_id !== "t1") || (role === "Student" && person_id !== "s1")) return null;
+    return { account: { role, person_id, state_id: "role-demo" }, session };
+  }
   const accountPath = `school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`;
   let rows = await database(accountPath);
   if (!rows[0] && email && email_confirmed_at) {
@@ -82,7 +89,8 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
       rows = await database(accountPath);
     }
   }
-  return rows[0] ? { account: rows[0], session } : null;
+  if (!rows[0]) return null;
+  return { account: rows[0], session };
 }
 export function sameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");

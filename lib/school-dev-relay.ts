@@ -5,13 +5,16 @@ import { sameOrigin } from "./supabase-server";
 // Development uses the deployed school's authenticated API when direct
 // Supabase credentials are unavailable. Never relay from a deployed server.
 const REMOTE = "https://tauheed-school.vercel.app";
-export function useDevRelay(req: NextRequest) {
+export function useSchoolRelay(req: NextRequest) {
   const host = req.headers.get("host")?.toLowerCase() || "";
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
-  return process.env.NODE_ENV === "development" && !process.env.VERCEL && local &&
-    !process.env.NEXT_PUBLIC_SUPABASE_URL &&
+  const noDirectConfig = !process.env.NEXT_PUBLIC_SUPABASE_URL &&
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
     !process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!noDirectConfig) return false;
+  if (process.env.NODE_ENV === "development" && !process.env.VERCEL && local) return true;
+  // A secondary deployment can explicitly use the school's authenticated API.
+  return process.env.SCHOOL_API_ORIGIN === REMOTE && host !== new URL(REMOTE).host;
 }
 
 export async function relaySchool(req: NextRequest, endpoint: "session" | "data") {
@@ -35,10 +38,11 @@ export async function relaySchool(req: NextRequest, endpoint: "session" | "data"
       status: response.status,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
-    // The browser connects to HTTP localhost. Preserve HttpOnly and SameSite.
+    // Preserve secure cookies on HTTPS deployments and scope them to this host.
     for (const cookie of response.headers.getSetCookie()) {
       if (/^school-(access|refresh)=/.test(cookie))
-        result.headers.append("Set-Cookie", cookie.replace(/;\s*Secure\b/gi, "").replace(/;\s*Domain=[^;]+/gi, ""));
+        result.headers.append("Set-Cookie", (process.env.NODE_ENV === "development"
+          ? cookie.replace(/;\s*Secure\b/gi, "") : cookie).replace(/;\s*Domain=[^;]+/gi, ""));
     }
     return result;
   } catch {

@@ -2,6 +2,26 @@
 
 The Next.js website and Android app use Supabase Auth and Postgres through the school API. The Android app opens the live Vercel website and requires internet access.
 
+The primary site is https://tauheed-school.vercel.app. The secondary
+https://school-demo-olive.vercel.app deployment uses the primary site's
+authenticated API when SCHOOL_API_ORIGIN is set to the primary URL.
+
+## Role demo accounts
+
+The following accounts use the shared demo password **demo1234**.
+
+| Role | Email |
+| --- | --- |
+| Management | management.roles-demo@tauheed-school.example |
+| Principal | principal.roles-demo@tauheed-school.example |
+| IT | it.roles-demo@tauheed-school.example |
+| Teacher | teacher.roles-demo@tauheed-school.example |
+| Student | student.roles-demo@tauheed-school.example |
+
+These accounts use a separate fictional Supabase state. Changes made by
+demo users are shared with other demo users. They cannot access the main
+school state. Shared credentials are unsuitable for real school accounts.
+
 ## Sign in as a teacher or student
 
 1. In the Management workspace, add the teacher or student with their school login email. For an existing record, open it and save the school login email.

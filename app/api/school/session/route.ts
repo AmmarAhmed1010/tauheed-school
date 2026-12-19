@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
 import { authenticate, clearSession, configured, json, sameOrigin, setSession, signIn } from "@/lib/supabase-server";
-import { relaySchool, useDevRelay } from "@/lib/school-dev-relay";
+import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
-  if (useDevRelay(req)) return relaySchool(req, "session");
+  if (useSchoolRelay(req)) return relaySchool(req, "session");
   if (!configured()) return json({ error: "Supabase is not configured." }, 503);
   try {
     const auth = await authenticate(req);
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   } catch { return json({ error: "Could not reach Supabase." }, 503); }
 }
 export async function POST(req: NextRequest) {
-  if (useDevRelay(req)) return relaySchool(req, "session");
+  if (useSchoolRelay(req)) return relaySchool(req, "session");
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const { email, password } = await req.json();
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   } catch { return json({ error: "Sign-in unavailable." }, 503); }
 }
 export async function DELETE(req: NextRequest) {
-  if (useDevRelay(req)) return relaySchool(req, "session");
+  if (useSchoolRelay(req)) return relaySchool(req, "session");
   if (!sameOrigin(req)) return json({ error: "Request denied." }, 403);
   const res = json({ ok: true });
   clearSession(res);
