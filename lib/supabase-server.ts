@@ -26,6 +26,17 @@ export async function database(path: string, init: RequestInit = {}) {
   const body = await response.text();
   return body ? JSON.parse(body) : null;
 }
+export async function adminAuth(path: string, init: RequestInit = {}) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const response = await fetch(base() + "/auth/v1/admin/" + path, {
+    ...init, cache: "no-store", headers: { apikey: key,
+      ...(!key.startsWith("sb_secret_") ? { Authorization: `Bearer ${key}` } : {}),
+      "Content-Type": "application/json", ...init.headers },
+  });
+  if (!response.ok) throw Error("Supabase Auth request failed (" + response.status + ").");
+  const body = await response.text();
+  return body ? JSON.parse(body) : null;
+}
 async function auth(path: string, body?: unknown, token?: string) {
   return fetch(base() + "/auth/v1/" + path, {
     method: body ? "POST" : "GET", cache: "no-store",
@@ -39,6 +50,15 @@ export async function signIn(email: string, password: string): Promise<Session |
   const res = await auth("token?grant_type=password", { email, password });
   return res.ok ? res.json() : null;
 }
+export async function updatePassword(token: string, password: string) {
+  const response = await fetch(base() + "/auth/v1/user", {
+    method: "PUT", cache: "no-store", headers: {
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      Authorization: "Bearer " + token, "Content-Type": "application/json",
+    }, body: JSON.stringify({ password }),
+  });
+  if (!response.ok) throw Error("Password update failed.");
+}
 export function setSession(res: NextResponse, session: Session) {
   const common = { httpOnly: true, secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const, path: "/" };
@@ -49,7 +69,7 @@ export function clearSession(res: NextResponse) {
   res.cookies.delete("school-access");
   res.cookies.delete("school-refresh");
 }
-export async function authenticate(req: NextRequest): Promise<{ account: Account; session?: Session } | null> {
+export async function authenticate(req: NextRequest): Promise<{ account: Account; userId: string; email?: string; session?: Session } | null> {
   let token = req.cookies.get("school-access")?.value;
   let session: Session | undefined;
   let user = token ? await auth("user", undefined, token) : null;
@@ -70,7 +90,7 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
     const person_id = app_metadata.school_demo_person_id || null;
     if (!["Management", "Principal", "IT", "Teacher", "Student"].includes(role) ||
         (role === "Teacher" && person_id !== "t1") || (role === "Student" && person_id !== "s1")) return null;
-    return { account: { role, person_id, state_id: "role-demo" }, session };
+    return { account: { role, person_id, state_id: "role-demo" }, userId: id, email, session };
   }
   const accountPath = `school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`;
   let rows = await database(accountPath);
@@ -90,7 +110,7 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
     }
   }
   if (!rows[0]) return null;
-  return { account: rows[0], session };
+  return { account: rows[0], userId: id, email, session };
 }
 export function sameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");

@@ -399,10 +399,14 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
 }
 export function ManagementWorkspace({
   role = "Management",
+  demo = false,
+  onSettings,
   onRoleChange,
   onLogout,
 }: {
   role?: "Management" | "Principal" | "IT";
+  demo?: boolean;
+  onSettings: () => void;
   onRoleChange: (r: LoginRole) => void;
   onLogout: () => void;
 }) {
@@ -423,6 +427,7 @@ export function ManagementWorkspace({
     [error, setError] = useState(""),
     [loadError, setLoadError] = useState(""),
     [toast, setToast] = useState(""),
+    [campusPanel, setCampusPanel] = useState(false),
     [help, setHelp] = useState(false);
   useEffect(() => {
     try {
@@ -609,6 +614,7 @@ export function ManagementWorkspace({
             <button className="icon management-guide-button" aria-label="Workspace guide" onClick={() => setHelp(true)}>
               <CircleHelp size={18} />
             </button>
+            {!demo && <button className="icon" aria-label="Account settings" title="Account settings" onClick={onSettings}><Users size={18} /></button>}
             <label className="role-switch">
               <span>Switch role</span>
               <select
@@ -654,13 +660,15 @@ export function ManagementWorkspace({
                 <div>
                   <div className="eyebrow">
                     {role === "Management" ? "SCHOOL MANAGEMENT" : `${role.toUpperCase()} WORKSPACE`}
-                    <span className="demo-pill">Demo data</span>
+                    <span className="demo-pill">{demo ? "Demo workspace" : "Live workspace"}</span>
                   </div>
                   <h1>
                     {page === "Dashboard" ? "Your school at a glance" : page}
                   </h1>
                   <p>{descriptions[page]}</p>
                 </div>
+                {role === "Management" && (page === "Dashboard" || page === "Classes") &&
+                  <button className="secondary" onClick={() => setCampusPanel(true)}>Manage campuses</button>}
                 {addLabels[page] && data && (
                   <button className="primary" onClick={() => open({ page })}>
                     <Plus size={17} />
@@ -878,6 +886,16 @@ export function ManagementWorkspace({
           }}
         />
       )}
+      {data && campusPanel && <Modal title="School campuses" onClose={() => setCampusPanel(false)}>
+        <div className="management-form">
+          <p>Add a campus before creating teachers and classes.</p>
+          {data.branches.map(b => <div className="history-line" key={b.id}>
+            <span>{b.name}<small>{b.address}</small></span>
+            <button className="secondary" onClick={() => { setCampusPanel(false); open({ page: "Branches", id: b.id }); }}>Edit</button>
+          </div>)}
+          <button className="primary" onClick={() => { setCampusPanel(false); open({ page: "Branches" }); }}>Add campus</button>
+        </div>
+      </Modal>}
       {data && selected && !detailPage && (
         <RecordDetail
           key={page + selected.id}
@@ -902,7 +920,7 @@ export function ManagementWorkspace({
             <p>
               Start with a campus and teacher, create a class, then admit
               students to that class. All management totals use those actual
-              demo records.
+              school records.
             </p>
             <ol>
               <li>
@@ -1070,7 +1088,7 @@ function ManagementDashboard({
             {campus
               ? data.branches.find((b) => b.id === campus)?.name
               : "All campuses"}{" "}
-            · actual demo records
+            · school records
           </p>
         </div>
       </div>
@@ -1831,7 +1849,7 @@ function ManagementForm({
       )
     ) {
       onClose();
-      if (nextRecordId) {
+      if (nextRecordId && target.page !== "Branches") {
         const q = new URLSearchParams();
         q.set("record", nextRecordId);
         if (target.page === "Classes") q.set("campus", v("branchId"));

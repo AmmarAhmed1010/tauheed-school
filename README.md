@@ -6,6 +6,17 @@ The primary site is https://tauheed-school.vercel.app. The secondary
 https://school-demo-olive.vercel.app deployment uses the primary site's
 authenticated API when SCHOOL_API_ORIGIN is set to the primary URL.
 
+The main school workspace starts empty and stores changes in Supabase.
+The original sample dataset was archived as
+handover-backup-20261219-r2 in school_state. Role demos use a separate state.
+
+The initial client administrator credentials are in the local, ignored
+.env.client-admin file. Sign in and open Account settings to create school
+accounts, change your password, or revoke access. Create an administrator
+with the client's real email, verify that login, then revoke the placeholder
+administrator. Use Manage campuses to add the first campus before adding
+teachers, classes and students.
+
 ## Role demo accounts
 
 The following accounts use the shared demo password **demo1234**.
@@ -48,7 +59,7 @@ School records are stored in a revision-checked JSON row in Postgres. Concurrent
 
 ## Checks
 
-Run npm run check for workflow, server and identity checks. Build with npm run build. Run node scripts/check-live-school.mjs for a read-only live check using the local demo credentials. Add --write-probe to create and remove a temporary draft notice.
+Run npm run check for workflow, server and identity checks. Build with npm run build. Run node scripts/check-live-school.mjs for a read-only live check using the local client administrator credentials. Add --secondary or --local to check the other deployment. Add --write-probe to create and remove a temporary draft notice.
 
 ## Android
 

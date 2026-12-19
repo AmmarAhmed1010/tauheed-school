@@ -556,11 +556,15 @@ function portalRows(
 }
 export function PortalWorkspace({
   role,
+  demo = false,
+  onSettings,
   onRoleChange,
   lockedPersonId,
   onLogout,
 }: {
   role: ActorRole;
+  demo?: boolean;
+  onSettings: () => void;
   onRoleChange: (r: Role) => void;
   lockedPersonId?: string;
   onLogout: () => void;
@@ -847,6 +851,7 @@ export function PortalWorkspace({
             >
               <Bell size={18} />
             </button>
+            {!demo && <button className="icon" aria-label="Account settings" title="Account settings" onClick={onSettings}><Users size={18} /></button>}
             <button
               className="icon"
               aria-label="Sign out"
@@ -867,7 +872,7 @@ export function PortalWorkspace({
                 <div>
                   <div className="eyebrow">
                     {role.toUpperCase()} WORKSPACE
-                    <span className="demo-pill">Demo data</span>
+                    <span className="demo-pill">{demo ? "Demo workspace" : "Live workspace"}</span>
                   </div>
                   <h1>
                     {page === "Dashboard"

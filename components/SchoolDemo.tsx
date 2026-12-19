@@ -4,12 +4,14 @@ import { ManagementWorkspace } from "./ManagementWorkspace";
 import { PortalWorkspace } from "./PortalWorkspace";
 import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
 import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
+import { AccountSettings } from "./AccountSettings";
 
-type Account = { role: LoginRole; person_id: string | null };
+type Account = { role: LoginRole; person_id: string | null; state_id?: "role-demo" };
 export function SchoolDemo() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState("");
+  const [settings, setSettings] = useState(false);
   const [sync, setSync] = useState({ message: "", busy: false });
 
   async function activate(a: Account) {
@@ -88,9 +90,10 @@ export function SchoolDemo() {
   const role = account.role;
   return <>
     {role === "Management" || role === "Principal" || role === "IT"
-      ? <ManagementWorkspace key={role} role={role} onRoleChange={() => void logout()} onLogout={() => void logout()} />
-      : <PortalWorkspace key={role} role={role} lockedPersonId={account.person_id || undefined}
+      ? <ManagementWorkspace key={role} role={role} demo={!!account.state_id} onSettings={() => setSettings(true)} onRoleChange={() => void logout()} onLogout={() => void logout()} />
+      : <PortalWorkspace key={role} role={role} demo={!!account.state_id} onSettings={() => setSettings(true)} lockedPersonId={account.person_id || undefined}
           onRoleChange={() => void logout()} onLogout={() => void logout()} />}
+    {settings && !account.state_id && <AccountSettings manage={role === "Management"} onClose={() => setSettings(false)} />}
     {sync.message && <div className="school-sync-status" role="status">
       {sync.message} {!sync.busy && <button onClick={() => setSync({ message: "", busy: false })}>Dismiss</button>}
     </div>}

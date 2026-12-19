@@ -1,0 +1,92 @@
+"use client";
+import { useEffect, useState, type FormEvent } from "react";
+import { Modal } from "./ManagementWorkspace";
+import { hostedSnapshot } from "@/lib/hosted-client";
+import type { LoginRole } from "./LoginScreen";
+
+type Account = { user_id: string; email: string; role: LoginRole; person_id: string | null };
+export function AccountSettings({ manage, onClose }: { manage: boolean; onClose: () => void }) {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [currentId, setCurrentId] = useState("");
+  const [role, setRole] = useState<LoginRole>("Teacher");
+  const [person, setPerson] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const data = hostedSnapshot();
+  async function request(path: string, method = "GET", body?: unknown) {
+    const res = await fetch("/api/school/" + path, { method, cache: "no-store",
+      ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error || "Request failed.");
+    return result;
+  }
+  async function reload() {
+    const result = await request("accounts");
+    setAccounts(result.accounts); setCurrentId(result.currentUserId);
+  }
+  useEffect(() => {
+    if (manage) void reload().catch(e => setMessage(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manage]);
+  async function create(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    try {
+      await request("accounts", "POST", { email, password, role, person_id: person || null });
+      setEmail(""); setPassword(""); setPerson(""); setMessage("Account created."); await reload();
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not create account."); }
+    finally { setBusy(false); }
+  }
+  async function changePassword(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    try {
+      await request("password", "POST", { currentPassword: oldPassword, newPassword });
+      setOldPassword(""); setNewPassword(""); setMessage("Password updated.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not update password."); }
+    finally { setBusy(false); }
+  }
+  async function revoke(userId: string) {
+    if (!window.confirm("Revoke this account's school access?")) return;
+    setBusy(true); setMessage("");
+    try { await request("accounts", "DELETE", { userId }); await reload(); setMessage("Access revoked."); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "Could not revoke access."); }
+    finally { setBusy(false); }
+  }
+  const linked = role === "Teacher" || role === "Student";
+  const people = role === "Teacher" ? data?.teachers : data?.students;
+  return <Modal title="Account settings" onClose={onClose}>
+    {message && <p role="status" className="scope-note">{message}</p>}
+    <form className="management-form" onSubmit={changePassword}>
+      <h3>Change your password</h3>
+      <label className="field">Current password<input type="password" autoComplete="current-password" required
+        value={oldPassword} onChange={e => setOldPassword(e.target.value)} /></label>
+      <label className="field">New password<input type="password" autoComplete="new-password" required minLength={12} maxLength={128}
+        value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+      <button className="secondary" disabled={busy}>Update password</button>
+    </form>
+    {manage && <>
+      <form className="management-form" onSubmit={create}>
+        <h3>Create school account</h3>
+        <label className="field">Email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <label className="field">Temporary password<input type="password" autoComplete="new-password" required minLength={12}
+          maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
+        <label className="field">Role<select value={role} onChange={e => { setRole(e.target.value as LoginRole); setPerson(""); }}>
+          {(["Management", "Principal", "IT", "Teacher", "Student"] as LoginRole[]).map(r => <option key={r}>{r}</option>)}
+        </select></label>
+        {linked && <label className="field">School record<select required value={person} onChange={e => setPerson(e.target.value)}>
+          <option value="">Select a record</option>
+          {people?.filter(p => p.status !== "Inactive").map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>}
+        <button className="primary" disabled={busy}>Create account</button>
+      </form>
+      <h3>School accounts</h3>
+      {accounts.map(a => <div className="history-line" key={a.user_id}>
+        <span>{a.email}<small>{a.role}</small></span>
+        {a.user_id !== currentId && <button className="secondary" disabled={busy} onClick={() => void revoke(a.user_id)}>Revoke</button>}
+      </div>)}
+    </>}
+  </Modal>;
+}

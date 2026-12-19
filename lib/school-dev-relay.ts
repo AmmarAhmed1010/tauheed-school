@@ -17,7 +17,7 @@ export function useSchoolRelay(req: NextRequest) {
   return process.env.SCHOOL_API_ORIGIN === REMOTE && host !== new URL(REMOTE).host;
 }
 
-export async function relaySchool(req: NextRequest, endpoint: "session" | "data") {
+export async function relaySchool(req: NextRequest, endpoint: "session" | "data" | "accounts" | "password") {
   if (req.method !== "GET" && !sameOrigin(req))
     return NextResponse.json({ error: "Request denied." }, { status: 403 });
   const cookies = ["school-access", "school-refresh"].flatMap(name => {
@@ -30,9 +30,9 @@ export async function relaySchool(req: NextRequest, endpoint: "session" | "data"
       headers: {
         ...(cookies ? { Cookie: cookies } : {}),
         ...(req.method !== "GET" ? { Origin: REMOTE } : {}),
-        ...(req.method === "POST" ? { "Content-Type": "application/json" } : {}),
+        ...(["POST", "DELETE"].includes(req.method) ? { "Content-Type": "application/json" } : {}),
       },
-      ...(req.method === "POST" ? { body: await req.text() } : {}),
+      ...(["POST", "DELETE"].includes(req.method) ? { body: await req.text() } : {}),
     });
     const result = new NextResponse(await response.text(), {
       status: response.status,

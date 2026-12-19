@@ -1,0 +1,85 @@
+import { NextRequest } from "next/server";
+import { adminAuth, authenticate, configured, database, json, sameOrigin, setSession } from "@/lib/supabase-server";
+import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
+  try {
+    const auth = await authenticate(req);
+    if (!auth || auth.account.role !== "Management" || auth.account.state_id)
+      return json({ error: "School management access required." }, 403);
+    const { email, password, role, person_id } = await req.json();
+    if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        email.length > 320 || typeof password !== "string" || password.length < 12 || password.length > 128 ||
+        !["Management", "Principal", "IT", "Teacher", "Student"].includes(role))
+      return json({ error: "Enter a valid email, role and password of 12–128 characters." }, 400);
+    const linked = role === "Teacher" || role === "Student";
+    if (linked) {
+      if (typeof person_id !== "string" || !person_id) return json({ error: "Select a school record." }, 400);
+      const rows = await database("school_state?id=eq.main&select=data");
+      const people = role === "Teacher" ? rows[0]?.data.teachers : rows[0]?.data.students;
+      if (!people?.some((p: { id: string; status: string }) => p.id === person_id && p.status !== "Inactive"))
+        return json({ error: "The selected school record is inactive or missing." }, 400);
+      const existing = await database(`school_accounts?role=eq.${role}&person_id=eq.${encodeURIComponent(person_id)}&select=user_id`);
+      if (existing.length) return json({ error: "This record already has an account." }, 409);
+    }
+    const created = await adminAuth("users", { method: "POST", body: JSON.stringify({
+      email: email.trim().toLowerCase(), password, email_confirm: true,
+    }) });
+    const user = created.user || created;
+    if (!user.id) throw Error("Could not create account.");
+    try {
+      await database("school_accounts", { method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ user_id: user.id, role, person_id: linked ? person_id : null }) });
+    } catch (e) {
+      await adminAuth("users/" + encodeURIComponent(user.id), { method: "DELETE" });
+      throw e;
+    }
+    const res = json({ ok: true }, 201);
+    if (auth.session) setSession(res, auth.session);
+    return res;
+  } catch { return json({ error: "Account creation failed. The email may already be registered." }, 400); }
+}
+
+export async function GET(req: NextRequest) {
+  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (!configured()) return json({ error: "Request denied." }, 403);
+  try {
+    const auth = await authenticate(req);
+    if (!auth || auth.account.role !== "Management" || auth.account.state_id)
+      return json({ error: "School management access required." }, 403);
+    const mappings = await database("school_accounts?select=user_id,role,person_id");
+    const accounts = [];
+    for (const row of mappings) {
+      const user = await adminAuth("users/" + encodeURIComponent(row.user_id));
+      accounts.push({ ...row, email: (user.user || user).email || "" });
+    }
+    const res = json({ accounts, currentUserId: auth.userId });
+    if (auth.session) setSession(res, auth.session);
+    return res;
+  } catch { return json({ error: "Could not load school accounts." }, 503); }
+}
+
+export async function DELETE(req: NextRequest) {
+  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
+  try {
+    const auth = await authenticate(req);
+    if (!auth || auth.account.role !== "Management" || auth.account.state_id)
+      return json({ error: "School management access required." }, 403);
+    const { userId } = await req.json();
+    if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId) || userId === auth.userId)
+      return json({ error: "Choose another account." }, 400);
+    const rows = await database(`school_accounts?user_id=eq.${encodeURIComponent(userId)}&select=user_id`);
+    if (!rows.length) return json({ error: "Account not found." }, 404);
+    await adminAuth("users/" + encodeURIComponent(userId), {
+      method: "PUT", body: JSON.stringify({ ban_duration: "876000h" }),
+    });
+    await database(`school_accounts?user_id=eq.${encodeURIComponent(userId)}`, { method: "DELETE" });
+    const res = json({ ok: true });
+    if (auth.session) setSession(res, auth.session);
+    return res;
+  } catch { return json({ error: "Could not revoke account access." }, 400); }
+}

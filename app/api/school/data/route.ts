@@ -1,8 +1,6 @@
 import { NextRequest } from "next/server";
 import { authenticate, database, configured, json, sameOrigin, setSession } from "@/lib/supabase-server";
 import { applySchool, emptySchool, viewSchool } from "@/lib/school-hosted";
-import { createManagementSeed } from "@/lib/management";
-import { populateDemo } from "@/lib/demo-population";
 import type { SchoolData } from "@/lib/academic";
 import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
 export const dynamic = "force-dynamic";
@@ -12,8 +10,7 @@ async function readState(stateId: "main" | "role-demo"): Promise<Row> {
   let rows: Row[] = await database(`school_state?id=eq.${stateId}&select=revision,data`);
   if (!rows.length) {
     if (stateId !== "main") throw Error("Demo school data is unavailable.");
-    const data = process.env.SCHOOL_SEED_DEMO === "true"
-      ? populateDemo(createManagementSeed()) : emptySchool();
+    const data = emptySchool();
     await database("school_state?on_conflict=id", {
       method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({ id: "main", revision: 0, data })
