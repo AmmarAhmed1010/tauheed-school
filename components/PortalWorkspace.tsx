@@ -1,5 +1,5 @@
 "use client";
-import { isHosted, schoolStorage as localStorage } from "@/lib/hosted-client";
+import { schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -31,7 +31,6 @@ import * as M from "@/lib/management";
 import * as A from "@/lib/academic";
 import { ExamPlanner, ExamMarksPage } from "./ExamWorkspace";
 import { ClassDetail } from "./SchoolDetails";
-import { populateDemo } from "@/lib/demo-population";
 import {
   DashboardCharts,
   SchoolRecords,
@@ -102,7 +101,7 @@ type Commit = (
 ) => boolean;
 type Role = LoginRole;
 function readSchool(): A.SchoolData {
-  const raw = localStorage.getItem(A.SCHOOL_KEY);
+  const raw = schoolRecords.getItem(A.SCHOOL_KEY);
   let base: M.ManagementData;
   if (raw) {
     base = JSON.parse(raw);
@@ -127,17 +126,8 @@ function readSchool(): A.SchoolData {
       throw Error(
         "Saved school data could not be read. It has been left untouched.",
       );
-  } else {
-    let legacy;
-    try {
-      legacy = JSON.parse(localStorage.getItem("school-pk-demo") || "null");
-    } catch {}
-    base = M.createManagementSeed(legacy);
-  }
-  const next = isHosted() ? A.ensureAcademic(base) : populateDemo(base),
-    encoded = JSON.stringify(next);
-  if (raw !== encoded) localStorage.setItem(A.SCHOOL_KEY, encoded);
-  return next;
+  } else throw Error("School records have not loaded from Supabase.");
+  return base as A.SchoolData;
 }
 function download(name: string, rows: (string | number)[][]) {
   const body =
@@ -700,7 +690,7 @@ export function PortalWorkspace({
       if (role === "Teacher") A.requireTeacher(latest, actor);
       else A.requireStudent(latest, actor);
       const next = A.ensureAcademic(fn(latest));
-      localStorage.setItem(A.SCHOOL_KEY, JSON.stringify(next));
+      schoolRecords.setItem(A.SCHOOL_KEY, JSON.stringify(next));
       setData(next);
       setToast(message);
       setError("");
@@ -1108,7 +1098,7 @@ export function PortalWorkspace({
           )}
           <footer className="footer">
             <span>Tauheed School · {person?.name || role}</span>
-            <span>Shared demo records · saved in this browser</span>
+            <span>School records · synced with Supabase</span>
           </footer>
         </div>
       </main>

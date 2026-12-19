@@ -30,6 +30,7 @@ export type ClassRoom = {
 };
 export type Student = {
   fatherName?: string;
+  email?: string;
   id: string;
   name: string;
   classId: string;
@@ -202,7 +203,7 @@ export function addTeacher(data: ManagementData, input: Omit<Teacher, "id">) {
     throw Error("Enter a valid email address.");
   if (
     input.email &&
-    d.teachers.some((t) => t.email.toLowerCase() === input.email.toLowerCase())
+    [...d.teachers, ...d.students].some((t) => t.email?.trim().toLowerCase() === input.email.trim().toLowerCase())
   )
     throw Error("This email already belongs to a teacher.");
   d.teachers.unshift({ ...input, id: id(), name: input.name.trim() });
@@ -239,6 +240,10 @@ export function addStudent(data: ManagementData, input: Omit<Student, "id">) {
   need(input.roll, "a roll number");
   need(input.guardian, "the guardian name");
   need(input.phone, "a guardian phone number");
+  if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))
+    throw Error("Enter a valid email address.");
+  if (input.email && [...d.students, ...d.teachers].some(p => p.email?.trim().toLowerCase() === input.email!.trim().toLowerCase()))
+    throw Error("This email already belongs to a school record.");
   classroom(d, input.classId);
   if (
     d.students.some(
@@ -254,6 +259,17 @@ export function addStudent(data: ManagementData, input: Omit<Student, "id">) {
     name: input.name.trim(),
     roll: input.roll.trim(),
   });
+  return d;
+}
+export function setSchoolEmail(data: ManagementData, kind: "teachers" | "students", personId: string, email: string) {
+  const d = structuredClone(data);
+  const normalized = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw Error("Enter a valid email address.");
+  const person = d[kind].find(p => p.id === personId);
+  if (!person) throw Error("School record not found.");
+  if ([...d.teachers, ...d.students].some(p => p !== person && p.email?.trim().toLowerCase() === normalized))
+    throw Error("This email already belongs to a school record.");
+  person.email = normalized;
   return d;
 }
 export function addBranch(data: ManagementData, input: Omit<Branch, "id">) {

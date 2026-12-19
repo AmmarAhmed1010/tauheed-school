@@ -2,17 +2,13 @@
 import { useEffect, useState } from "react";
 import { ManagementWorkspace } from "./ManagementWorkspace";
 import { PortalWorkspace } from "./PortalWorkspace";
-import { LoginScreen, SESSION_KEY, validRole, type LoginRole } from "./LoginScreen";
-import { clearHosted, isHosted, loadHosted, setHosted } from "@/lib/hosted-client";
+import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
+import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
 
 type Account = { role: LoginRole; person_id: string | null };
-
 export function SchoolDemo() {
-  const [role, setRole] = useState<LoginRole | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
-  const [loginRole, setLoginRole] = useState<LoginRole>("Management");
   const [ready, setReady] = useState(false);
-  const [hosted, setHostedUi] = useState(false);
   const [problem, setProblem] = useState("");
   const [sync, setSync] = useState({ message: "", busy: false });
 
@@ -20,7 +16,6 @@ export function SchoolDemo() {
     if (!validRole(a.role)) throw Error("This account has no school role.");
     await loadHosted();
     setAccount(a);
-    setRole(a.role);
     const prefix = window.location.hash.slice(1).split("/")[0];
     if (prefix !== a.role.toLowerCase())
       window.location.hash = `${a.role.toLowerCase()}/dashboard`;
@@ -31,22 +26,10 @@ export function SchoolDemo() {
       try {
         const res = await fetch("/api/school/session", { cache: "no-store" });
         const body = await res.json();
-        if (!res.ok) throw Error(body.error || "Could not check your session.");
+        if (!res.ok || !body.configured) throw Error(body.error || "Supabase is unavailable.");
         if (!active) return;
-        if (body.configured) {
-          setHosted(true);
-          setHostedUi(true);
-          if (body.account) await activate(body.account);
-        } else if (body.demoAllowed) {
-          setHosted(false);
-          const saved = sessionStorage.getItem(SESSION_KEY);
-          if (validRole(saved)) {
-            setRole(saved);
-            const prefix = window.location.hash.slice(1).split("/")[0];
-            if (prefix !== saved.toLowerCase() && !["management-main", "portal-main"].includes(prefix))
-              window.location.hash = `${saved.toLowerCase()}/dashboard`;
-          } else if (window.location.hash !== "#login") window.location.hash = "login";
-        } else throw Error("Supabase is not configured. Set the server environment variables.");
+        if (body.account) await activate(body.account);
+        else if (window.location.hash !== "#login") window.location.hash = "login";
       } catch (e) {
         if (active) setProblem(e instanceof Error ? e.message : "School service unavailable.");
       } finally { if (active) setReady(true); }
@@ -56,50 +39,58 @@ export function SchoolDemo() {
     void boot();
     return () => { active = false; window.removeEventListener("school-sync", onSync); };
   }, []);
+  useEffect(() => {
+    if (!account) return;
+    const refresh = () => { if (document.visibilityState === "visible") void refreshHosted(); };
+    const expired = () => {
+      clearHosted(); setAccount(null); setSync({ message: "", busy: false });
+      window.location.hash = "login";
+    };
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("school-session-expired", expired);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("school-session-expired", expired);
+    };
+  }, [account]);
 
-  async function logout(next: LoginRole = role || "Management") {
-    if (isHosted()) {
+  async function logout() {
+    try {
       const res = await fetch("/api/school/session", { method: "DELETE" });
-      if (!res.ok) { setProblem("Could not sign out. Please try again."); return; }
+      if (!res.ok) throw Error();
       clearHosted();
-    } else {
-      try { sessionStorage.removeItem(SESSION_KEY); } catch {}
-    }
-    setProblem(""); setSync({ message: "", busy: false });
-    setAccount(null); setLoginRole(next); setRole(null);
-    window.location.hash = "login";
+      setProblem(""); setSync({ message: "", busy: false }); setAccount(null);
+      window.location.hash = "login";
+    } catch { setProblem("Could not sign out. Please try again."); }
   }
-  async function login(next: LoginRole, password: string, email: string) {
-    if (hosted) {
-      const res = await fetch("/api/school/session", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
-      const body = await res.json();
-      if (!res.ok) return body.error || "Sign-in failed.";
-      const session = await fetch("/api/school/session", { cache: "no-store" });
-      const info = await session.json();
-      if (!session.ok || !info.account) {
-        await fetch("/api/school/session", { method: "DELETE" });
-        return "This account has not been assigned a school role.";
-      }
-      try { await activate(info.account); }
-      catch (e) { return e instanceof Error ? e.message : "Could not load school records."; }
-      return null;
+  async function login(email: string, password: string) {
+    const res = await fetch("/api/school/session", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+    const body = await res.json();
+    if (!res.ok) return body.error || "Sign-in failed.";
+    const session = await fetch("/api/school/session", { cache: "no-store" });
+    const info = await session.json();
+    if (!session.ok || !info.account) {
+      await fetch("/api/school/session", { method: "DELETE" });
+      return "This account has not been assigned a school role.";
     }
-    if (password !== "demo1234") return "Incorrect password. Please try again.";
-    try { sessionStorage.setItem(SESSION_KEY, next); }
-    catch { return "Browser storage is unavailable."; }
-    setRole(next);
-    window.location.hash = `${next.toLowerCase()}/dashboard`;
+    try { await activate(info.account); }
+    catch (e) { return e instanceof Error ? e.message : "Could not load school records."; }
     return null;
   }
   if (!ready) return <p className="portal-loading" role="status">Loading school workspace…</p>;
   if (problem) return <main className="portal-loading" role="alert">{problem} <button onClick={() => window.location.reload()}>Retry</button></main>;
-  if (!role) return <LoginScreen key={loginRole} initialRole={loginRole} onLogin={login} hosted={hosted} />;
+  if (!account) return <LoginScreen onLogin={login} />;
+  const role = account.role;
   return <>
     {role === "Management" || role === "Principal" || role === "IT"
-      ? <ManagementWorkspace key={role} role={role} onRoleChange={logout} onLogout={() => void logout()} />
-      : <PortalWorkspace key={role} role={role} lockedPersonId={account?.person_id || undefined}
-          onRoleChange={logout} onLogout={() => void logout()} />}
+      ? <ManagementWorkspace key={role} role={role} onRoleChange={() => void logout()} onLogout={() => void logout()} />
+      : <PortalWorkspace key={role} role={role} lockedPersonId={account.person_id || undefined}
+          onRoleChange={() => void logout()} onLogout={() => void logout()} />}
     {sync.message && <div className="school-sync-status" role="status">
       {sync.message} {!sync.busy && <button onClick={() => setSync({ message: "", busy: false })}>Dismiss</button>}
     </div>}

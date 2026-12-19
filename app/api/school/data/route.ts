@@ -4,6 +4,7 @@ import { applySchool, emptySchool, viewSchool } from "@/lib/school-hosted";
 import { createManagementSeed } from "@/lib/management";
 import { populateDemo } from "@/lib/demo-population";
 import type { SchoolData } from "@/lib/academic";
+import { relaySchool, useDevRelay } from "@/lib/school-dev-relay";
 export const dynamic = "force-dynamic";
 type Row = { revision: number; data: SchoolData };
 
@@ -22,6 +23,7 @@ async function readState(): Promise<Row> {
   return rows[0];
 }
 export async function GET(req: NextRequest) {
+  if (useDevRelay(req)) return relaySchool(req, "data");
   if (!configured()) return json({ error: "Supabase is not configured." }, 503);
   try {
     const auth = await authenticate(req);
@@ -33,6 +35,7 @@ export async function GET(req: NextRequest) {
   } catch { return json({ error: "Could not load school records." }, 503); }
 }
 export async function POST(req: NextRequest) {
+  if (useDevRelay(req)) return relaySchool(req, "data");
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);

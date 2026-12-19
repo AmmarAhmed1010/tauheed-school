@@ -38,10 +38,9 @@ import * as M from "@/lib/management";
 import { DashboardCharts, SchoolRecords, ExpenseChart } from "./SchoolVisuals";
 import { ClassDetail, BranchDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
-import { populateDemo } from "@/lib/demo-population";
 import { ResultCardsWorkspace } from "./ResultCards";
 import type { LoginRole } from "./LoginScreen";
-import { isHosted, schoolStorage as localStorage } from "@/lib/hosted-client";
+import { schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import { RequirementsWorkspace } from "./RequirementsWorkspace";
 const KEY = "school-pk-management-v1";
 const pages = [
@@ -237,6 +236,7 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
         ["Roll number", t.roll],
         ["Guardian", t.guardian],
         ["Guardian phone", t.phone],
+        ["School email", t.email || "Not provided"],
         ["Note", t.note || "—"],
       ],
     }));
@@ -426,7 +426,7 @@ export function ManagementWorkspace({
     [help, setHelp] = useState(false);
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = schoolRecords.getItem(KEY);
       let next: M.ManagementData;
       if (raw) {
         next = JSON.parse(raw);
@@ -453,18 +453,8 @@ export function ManagementWorkspace({
           throw Error(
             "Saved management data could not be read. Your data has been left untouched.",
           );
-      } else {
-        let legacy;
-        try {
-          legacy = JSON.parse(localStorage.getItem("school-pk-demo") || "null");
-        } catch {}
-        next = M.createManagementSeed(legacy);
-        localStorage.setItem(KEY, JSON.stringify(next));
-      }
-      const expanded = isHosted() ? next : populateDemo(next);
-      if (JSON.stringify(expanded) !== JSON.stringify(next))
-        localStorage.setItem(KEY, JSON.stringify(expanded));
-      setData(expanded);
+      } else throw Error("School records have not loaded from Supabase.");
+      setData(next);
     } catch (e) {
       setLoadError(
         e instanceof Error ? e.message : "Browser storage is unavailable.",
@@ -530,10 +520,10 @@ export function ManagementWorkspace({
   ) {
     try {
       if (!data) return false;
-      const raw = localStorage.getItem(KEY),
+      const raw = schoolRecords.getItem(KEY),
         latest = raw ? (JSON.parse(raw) as M.ManagementData) : data;
       const next = fn(latest);
-      localStorage.setItem(KEY, JSON.stringify(next));
+      schoolRecords.setItem(KEY, JSON.stringify(next));
       setData(next);
       setError("");
       setToast(message);
@@ -868,7 +858,7 @@ export function ManagementWorkspace({
           )}
           <footer className="footer">
             <span>Tauheed School · Tauheed School</span>
-            <span>Demo records · saved in this browser</span>
+            <span>School records · synced with Supabase</span>
           </footer>
         </div>
       </main>
@@ -893,6 +883,7 @@ export function ManagementWorkspace({
           row={selected}
           data={data}
           campus={campus}
+          canManageAccounts={role === "Management"}
           commit={commit}
           error={error}
           open={open}
@@ -1478,6 +1469,7 @@ function ManagementForm({
       { key: "fatherName", label: "Father name" },
       { key: "guardian", label: "Guardian name", required: true },
       { key: "phone", label: "Guardian phone", type: "tel", required: true },
+      { key: "email", label: "Student login email", type: "email" },
       note,
     ];
   if (target.page === "Classes")
@@ -1716,6 +1708,7 @@ function ManagementForm({
           fatherName: v("fatherName"),
           guardian: v("guardian"),
           phone: v("phone"),
+          email: v("email"),
           status: "Active",
           note: v("note"),
         });
@@ -1945,6 +1938,7 @@ function RecordDetail({
   row,
   data,
   campus,
+  canManageAccounts,
   commit,
   error,
   open,
@@ -1955,6 +1949,7 @@ function RecordDetail({
   row: ViewRow;
   data: M.ManagementData;
   campus: string;
+  canManageAccounts: boolean;
   commit: Commit;
   error: string;
   open: (t: Target) => void;
@@ -1962,6 +1957,9 @@ function RecordDetail({
   onClose: () => void;
 }) {
   const [note, setNote] = useState(""),
+    [schoolEmail, setSchoolEmail] = useState(
+      (page === "Teachers" ? data.teachers : data.students).find(p => p.id === row.id)?.email || ""
+    ),
     [status, setStatus] = useState(row.status),
     request = data.requests.find((r) => r.id === row.id),
     fee = data.fees.find((f) => f.id === row.id),
@@ -2091,6 +2089,17 @@ function RecordDetail({
         )}
         {(page === "Teachers" || page === "Students") && (
           <div className="no-print">
+            {canManageAccounts && <form onSubmit={e => {
+              e.preventDefault();
+              commit(d => M.setSchoolEmail(d, page === "Teachers" ? "teachers" : "students", row.id, schoolEmail),
+                "School email updated.");
+            }}>
+              <label className="field">School login email
+                <input type="email" required value={schoolEmail} onChange={e => setSchoolEmail(e.target.value)} />
+              </label>
+              <p className="scope-note">Use the same verified email in Supabase Auth. Existing linked accounts remain linked.</p>
+              <div className="dialog-actions"><button className="secondary" type="submit">Save email</button></div>
+            </form>}
             <label className="field">
               Record status
               <select

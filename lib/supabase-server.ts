@@ -1,5 +1,7 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { findSchoolIdentity } from "./school-identity";
+import type { SchoolData } from "./academic";
 
 export type SchoolRole = "Management" | "Principal" | "IT" | "Teacher" | "Student";
 export type Account = { role: SchoolRole; person_id: string | null };
@@ -61,8 +63,25 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
     user = await auth("user", undefined, token);
   }
   if (!user?.ok) return null;
-  const { id } = await user.json();
-  const rows = await database(`school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`);
+  const { id, email, email_confirmed_at } = await user.json();
+  if (!id) return null;
+  const accountPath = `school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`;
+  let rows = await database(accountPath);
+  if (!rows[0] && email && email_confirmed_at) {
+    const state = await database("school_state?id=eq.main&select=data");
+    const data = state[0]?.data as SchoolData | undefined;
+    const identity = data && findSchoolIdentity(data, email);
+    if (identity) {
+      const existing = await database(`school_accounts?role=eq.${identity.role}&person_id=eq.${encodeURIComponent(identity.person_id)}&select=user_id`);
+      if (!existing.length) {
+        await database("school_accounts?on_conflict=user_id", {
+          method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+          body: JSON.stringify({ user_id: id, ...identity }),
+        });
+      }
+      rows = await database(accountPath);
+    }
+  }
   return rows[0] ? { account: rows[0], session } : null;
 }
 export function sameOrigin(req: NextRequest) {

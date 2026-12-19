@@ -1,12 +1,10 @@
 import type { SchoolData } from "./academic";
 
-// Hosted records stay in memory. The demo continues to use browser storage.
-let hosted = false;
+// The in-memory snapshot is refreshed from Supabase after each save.
 let snapshot: SchoolData | null = null;
 let revision = 0;
 let saving = false;
-export function setHosted(value: boolean) { hosted = value; }
-export function isHosted() { return hosted; }
+export function isHosted() { return true; }
 export function hostedSnapshot() { return snapshot; }
 export function clearHosted() { snapshot = null; revision = 0; }
 function announce(message: string, busy: boolean) {
@@ -19,6 +17,24 @@ export async function loadHosted() {
   snapshot = body.data;
   revision = body.revision;
   return snapshot!;
+}
+export async function refreshHosted() {
+  if (!snapshot || saving) return;
+  const previous = snapshot;
+  try {
+    const res = await fetch("/api/school/data", { cache: "no-store" });
+    if (saving || snapshot !== previous) return;
+    if (res.status === 401) {
+      window.dispatchEvent(new Event("school-session-expired"));
+      return;
+    }
+    if (!res.ok) return;
+    const body = await res.json();
+    if (saving || snapshot !== previous || body.revision === revision) return;
+    snapshot = body.data;
+    revision = body.revision;
+    window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
+  } catch { /* Keep the last confirmed records while offline. */ }
 }
 export function saveHosted(next: SchoolData) {
   if (saving) throw Error("Please wait for the current save.");
@@ -38,19 +54,19 @@ export function saveHosted(next: SchoolData) {
       try {
         await loadHosted();
         window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
-      } catch { /* Keep the last confirmed snapshot. */ }
+      } catch {
+        window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
+      }
       announce(e instanceof Error ? e.message : "Could not save records.", false);
     } finally { saving = false; }
   })();
 }
 export const schoolStorage = {
   getItem(key: string) {
-    if (!hosted) return localStorage.getItem(key);
     return key === "school-pk-management-v1" && snapshot ? JSON.stringify(snapshot) : null;
   },
   setItem(key: string, value: string) {
-    if (!hosted) { localStorage.setItem(key, value); return; }
-    if (key !== "school-pk-management-v1") throw Error("Local storage is disabled.");
+    if (key !== "school-pk-management-v1") throw Error("Unknown school record key.");
     const next = JSON.parse(value) as SchoolData;
     if (JSON.stringify(snapshot) !== value) saveHosted(next);
   }

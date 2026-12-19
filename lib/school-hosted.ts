@@ -39,7 +39,7 @@ export function viewSchool(d: A.SchoolData, account: Account): A.SchoolData {
   const students = teacher ? d.students.filter(s => classIds.has(s.classId)) : d.students.filter(s => s.id === id);
   const studentIds = new Set(students.map(s => s.id));
   v.classes = classes;
-  v.students = students.map(s => teacher ? { ...s, guardian: "", phone: "", note: "" } : s);
+  v.students = students.map(s => teacher ? { ...s, email: "", guardian: "", phone: "", note: "" } : s);
   v.teachers = d.teachers.filter(t => classes.some(c => c.teacherId === t.id) ||
     d.subjects.some(s => classIds.has(s.classId) && s.teacherId === t.id) || (teacher && t.id === id))
     .map(t => teacher && t.id === id ? t : { ...t, phone: "", email: "", note: "" });
