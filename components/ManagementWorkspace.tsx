@@ -24,7 +24,6 @@ import {
   GraduationCap,
   LayoutDashboard,
   Library,
-  Menu,
   Plus,
   Printer,
   Search,
@@ -41,21 +40,20 @@ import { ClassDetail, BranchDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { populateDemo } from "@/lib/demo-population";
 import { ResultCardsWorkspace } from "./ResultCards";
+import type { LoginRole } from "./LoginScreen";
+import { isHosted, schoolStorage as localStorage } from "@/lib/hosted-client";
+import { RequirementsWorkspace } from "./RequirementsWorkspace";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "Calendar", icon: CalendarDays },
   { name: "Teachers", icon: Users },
   { name: "Students", icon: GraduationCap },
-  { name: "Result cards", icon: BookMarked },
   { name: "Classes", icon: BookMarked },
   { name: "Attendance", icon: ClipboardCheck },
-  { name: "Library", icon: Library },
-  { name: "Branches", icon: Activity },
   { name: "Approval center", icon: ShieldCheck },
-  { name: "Fee collection", icon: Wallet },
-  { name: "Expenses", icon: FileText },
   { name: "Notice board", icon: Bell },
+  { name: "Fee collection", icon: Wallet },
 ];
 type ViewRow = {
   id: string;
@@ -76,6 +74,7 @@ type Commit = (
   message: string,
 ) => boolean;
 const descriptions: Record<string, string> = {
+  Requirements: "Review platform deliverables and release acceptance criteria.",
   Dashboard: "Your school’s records, payments and priorities in one place.",
   Calendar: "School events and dates, in chronological order.",
   Teachers: "Teaching staff, campus assignments and contact details.",
@@ -399,19 +398,26 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
   return [];
 }
 export function ManagementWorkspace({
+  role = "Management",
   onRoleChange,
   onLogout,
 }: {
-  onRoleChange: (r: "Management" | "Teacher" | "Student") => void;
+  role?: "Management" | "Principal" | "IT";
+  onRoleChange: (r: LoginRole) => void;
   onLogout: () => void;
 }) {
+  const rolePages = role === "IT"
+    ? pages.filter((p) => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"].includes(p.name))
+    : role === "Principal"
+      ? pages.filter((p) => ["Dashboard", "Calendar", "Fee collection", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board"].includes(p.name))
+      : pages;
+  const rolePrefix = role.toLowerCase();
   const [data, setData] = useState<M.ManagementData | null>(null),
     [page, setPage] = useState("Dashboard"),
     [resultStudentId, setResultStudentId] = useState(""),
     [campus, setCampus] = useState(""),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All"),
-    [mobile, setMobile] = useState(false),
     [form, setForm] = useState<Target | null>(null),
     [detail, setDetail] = useState<string | null>(null),
     [error, setError] = useState(""),
@@ -455,7 +461,7 @@ export function ManagementWorkspace({
         next = M.createManagementSeed(legacy);
         localStorage.setItem(KEY, JSON.stringify(next));
       }
-      const expanded = populateDemo(next);
+      const expanded = isHosted() ? next : populateDemo(next);
       if (JSON.stringify(expanded) !== JSON.stringify(next))
         localStorage.setItem(KEY, JSON.stringify(expanded));
       setData(expanded);
@@ -465,13 +471,15 @@ export function ManagementWorkspace({
       );
     }
     function hash() {
-      const value = window.location.hash.slice(1).replace(/^management\//, "");
+      const value = window.location.hash.slice(1).replace(new RegExp(`^${rolePrefix}/`), "");
       if (value === "management-main") return;
       const [slug, q] = value.split("?");
       setPage(
-        slug === "subjects-books"
+        slug === "subjects-books" && role !== "IT"
           ? "Classes"
-          : pages.find((p) => getSlug(p.name) === slug)?.name || "Dashboard",
+          : slug === "result-cards" && role === "Management"
+            ? "Result cards"
+          : rolePages.find((p) => getSlug(p.name) === slug)?.name || "Dashboard",
       );
       setCampus(new URLSearchParams(q).get("campus") || "");
       setResultStudentId(new URLSearchParams(q).get("student") || "");
@@ -480,7 +488,6 @@ export function ManagementWorkspace({
       setDetail(new URLSearchParams(q).get("record"));
       setForm(null);
       setError("");
-      setMobile(false);
       window.scrollTo({ top: 0, behavior: "instant" });
     }
     hash();
@@ -504,29 +511,19 @@ export function ManagementWorkspace({
     }
     window.addEventListener("hashchange", hash);
     window.addEventListener("storage", shared);
+    const synced = (e: Event) => setData((e as CustomEvent<M.ManagementData>).detail);
+    window.addEventListener("school-snapshot", synced);
     return () => {
+      window.removeEventListener("school-snapshot", synced);
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
-  }, []);
+  }, [role]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
-  useEffect(() => {
-    if (!mobile) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobile(false);
-    };
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.body.style.overflow = previous;
-      document.removeEventListener("keydown", escape);
-    };
-  }, [mobile]);
   function commit(
     fn: (d: M.ManagementData) => M.ManagementData,
     message: string,
@@ -551,7 +548,8 @@ export function ManagementWorkspace({
     }
   }
   function go(p: string, branch = campus) {
-    window.location.hash = `management/${getSlug(p)}${branch ? `?campus=${encodeURIComponent(branch)}` : ""}`;
+    if (!rolePages.some((item) => item.name === p)) return;
+    window.location.hash = `${rolePrefix}/${getSlug(p)}${branch ? `?campus=${encodeURIComponent(branch)}` : ""}`;
     setPage(p);
     setCampus(branch);
     setSearch("");
@@ -559,14 +557,14 @@ export function ManagementWorkspace({
     setDetail(null);
     setForm(null);
     setError("");
-    setMobile(false);
   }
   function openRecord(id: string, p = page, branch = campus) {
     if (p === "Classes" || p === "Branches") {
       const q = new URLSearchParams();
       if (branch) q.set("campus", branch);
       q.set("record", id);
-      window.location.hash = `management/${getSlug(p)}?${q}`;
+      if (!rolePages.some((item) => item.name === p)) return;
+      window.location.hash = `${rolePrefix}/${getSlug(p)}?${q}`;
       setPage(p);
       setCampus(branch);
       setDetail(id);
@@ -578,6 +576,7 @@ export function ManagementWorkspace({
       const q = new URLSearchParams();
       if (campus) q.set("campus", campus);
       if (t.id) q.set("student", t.id);
+      if (role !== "Management") return;
       window.location.hash = `management/result-cards?${q}`;
       return;
     }
@@ -594,110 +593,44 @@ export function ManagementWorkspace({
           .includes(search.toLowerCase()) &&
         (filter === "All" || r.status === filter),
     ),
-    selected = rows.find((r) => r.id === detail),
-    stats = data ? M.summary(data, campus) : null;
+    selected = rows.find((r) => r.id === detail);
   const detailPage = !!selected && ["Classes", "Branches"].includes(page);
   return (
     <div className="shell management">
       <a className="management-skip" href="#management-main">
         Skip to content
       </a>
-      <aside className={`sidebar ${mobile ? "open" : ""}`}>
-        <div className="brand">
-          <span className="brandmark">
-            <GraduationCap size={21} />
-          </span>
-          <span>
-            <b>Horizon</b>
-            <small>School management</small>
-          </span>
-          <button
-            className="close-mobile icon"
-            aria-label="Close menu"
-            onClick={() => setMobile(false)}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <label className="campus-select">
-          <span>Campus</span>
-          <select
-            aria-label="Campus"
-            value={campus}
-            onChange={(e) => go(page, e.target.value)}
-          >
-            <option value="">All campuses</option>
-            {data?.branches.map((b) => (
-              <option value={b.id} key={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <nav aria-label="Management navigation">
-          {pages.map((p) => (
-            <button
-              key={p.name}
-              className={`navitem ${p.name === page ? "selected" : ""}`}
-              aria-current={p.name === page ? "page" : undefined}
-              onClick={() => go(p.name)}
-            >
-              <p.icon size={18} />
-              {p.name}
-              {p.name === "Approval center" && !!stats?.pending && (
-                <span className="nav-badge">{stats.pending}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <button className="navitem" onClick={() => setHelp(true)}>
-            <CircleHelp size={18} />
-            Workspace guide
-          </button>
-          <div className="user-card">
-            <span className="avatar">SA</span>
-            <span>
-              <b>School Admin</b>
-              <small>Management</small>
-            </span>
-          </div>
-        </div>
-      </aside>
-      {mobile && (
-        <button
-          className="scrim"
-          aria-label="Close menu"
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <main className="main" id="management-main" inert={mobile}>
+      <main className="main" id="management-main">
         <header className="topbar">
-          <button
-            className="open-mobile icon"
-            aria-label="Open menu"
-            onClick={() => setMobile(true)}
-          >
-            <Menu size={20} />
+          <button className="management-brand" onClick={() => go("Dashboard")} aria-label="Go to dashboard">
+            <span className="brandmark"><GraduationCap size={21} /></span>
+            <span><b>Tauheed School</b><small>{page}</small></span>
           </button>
-          <div className="crumb">
-            School PK
-            <ChevronRight size={14} />
-            <b>{page}</b>
-          </div>
           <div className="top-right">
+            <label className="management-campus">
+              <span>Campus</span>
+              <select aria-label="Campus" value={campus} onChange={e => go(page, e.target.value)}>
+                <option value="">All campuses</option>
+                {data?.branches.map(b => <option value={b.id} key={b.id}>{b.name}</option>)}
+              </select>
+            </label>
+            <button className="icon management-guide-button" aria-label="Workspace guide" onClick={() => setHelp(true)}>
+              <CircleHelp size={18} />
+            </button>
             <label className="role-switch">
               <span>Switch role</span>
               <select
                 aria-label="Switch role"
-                value="Management"
+                value={role}
                 onChange={(e) =>
-                  onRoleChange(e.target.value as "Teacher" | "Student")
+                  onRoleChange(e.target.value as LoginRole)
                 }
               >
                 <option>Management</option>
                 <option>Teacher</option>
                 <option>Student</option>
+                <option>Principal</option>
+                <option>IT</option>
               </select>
             </label>
             <button
@@ -718,12 +651,17 @@ export function ManagementWorkspace({
           </div>
         </header>
         <div className="content">
+          {page !== "Dashboard" && (
+            <button className="management-back" onClick={() => go("Dashboard")}>
+              <ArrowRight size={16} /> School modules
+            </button>
+          )}
           {!detailPage && (
             <>
               <div className="pagehead">
                 <div>
                   <div className="eyebrow">
-                    SCHOOL MANAGEMENT
+                    {role === "Management" ? "SCHOOL MANAGEMENT" : `${role.toUpperCase()} WORKSPACE`}
                     <span className="demo-pill">Demo data</span>
                   </div>
                   <h1>
@@ -773,8 +711,10 @@ export function ManagementWorkspace({
               campus={campus}
               initialStudentId={resultStudentId}
             />
+          ) : page === "Requirements" ? (
+            <RequirementsWorkspace />
           ) : page === "Dashboard" ? (
-            <ManagementDashboard data={data} campus={campus} go={go} />
+            <ManagementDashboard data={data} campus={campus} go={go} modules={rolePages} />
           ) : page === "Attendance" ? (
             <Attendance
               key={campus}
@@ -927,7 +867,7 @@ export function ManagementWorkspace({
             </>
           )}
           <footer className="footer">
-            <span>Horizon Academy · School PK</span>
+            <span>Tauheed School · Tauheed School</span>
             <span>Demo records · saved in this browser</span>
           </footer>
         </div>
@@ -1047,10 +987,12 @@ function ManagementDashboard({
   data,
   campus,
   go,
+  modules,
 }: {
   data: M.ManagementData;
   campus: string;
   go: (p: string) => void;
+  modules: typeof pages;
 }) {
   const s = M.summary(data, campus),
     scoped = M.scope(data, campus);
@@ -1111,6 +1053,23 @@ function ManagementDashboard({
           </button>
         </div>
       </section>
+      <section className="dashboard-modules" aria-label="School modules">
+        <div className="section-title">
+          <div>
+            <h2>School modules</h2>
+            <p>Open any workspace directly from the dashboard.</p>
+          </div>
+        </div>
+        <div className="dashboard-module-grid">
+          {modules.filter(m => m.name !== "Dashboard").map(m => (
+            <button type="button" key={m.name} onClick={() => go(m.name)}>
+              <span className="dashboard-module-icon"><m.icon size={20} /></span>
+              <span>{m.name}</span>
+              <ArrowUpRight size={16} className="dashboard-module-arrow" />
+            </button>
+          ))}
+        </div>
+      </section>
       <div className="section-title">
         <div>
           <h2>School at a glance</h2>
@@ -1156,12 +1115,6 @@ function ManagementDashboard({
                 Outstanding student fees <small>All unpaid vouchers</small>
               </span>
               <b>{M.currency(s.outstanding)}</b>
-            </button>
-            <button onClick={() => go("Expenses")}>
-              <span>
-                Expenses <small>{M.month()}</small>
-              </span>
-              <b>{M.currency(s.expenses)}</b>
             </button>
           </div>
           <p className="scope-note">
@@ -1887,7 +1840,8 @@ function ManagementForm({
         const q = new URLSearchParams();
         q.set("record", nextRecordId);
         if (target.page === "Classes") q.set("campus", v("branchId"));
-        window.location.hash = `management/${getSlug(target.page)}?${q}`;
+        const workspacePrefix = window.location.hash.slice(1).split("/")[0];
+        window.location.hash = `${workspacePrefix}/${getSlug(target.page)}?${q}`;
       }
     }
   }
@@ -2017,8 +1971,8 @@ function RecordDetail({
     <Modal title={row.name} onClose={onClose}>
       <div className="management-detail">
         <div className="print-school">
-          <strong>Horizon Academy</strong>
-          <span>School PK · {page}</span>
+          <strong>Tauheed School</strong>
+          <span>Tauheed School · {page}</span>
         </div>
         <ErrorMessage text={error} />
         <Badge text={row.status} />

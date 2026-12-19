@@ -8,29 +8,39 @@ import {
   GraduationCap,
   LockKeyhole,
   Users,
+  ShieldCheck,
+  Monitor,
 } from "lucide-react";
-export type LoginRole = "Teacher" | "Student" | "Management";
+export type LoginRole = "Teacher" | "Student" | "Management" | "Principal" | "IT";
 export const SESSION_KEY = "school-pk-demo-session";
 export const validRole = (value: unknown): value is LoginRole =>
-  value === "Teacher" || value === "Student" || value === "Management";
+  value === "Teacher" || value === "Student" || value === "Management" ||
+  value === "Principal" || value === "IT";
 export function LoginScreen({
   initialRole,
   onLogin,
+  hosted = false,
 }: {
   initialRole: LoginRole;
-  onLogin: (role: LoginRole, password: string) => string | null;
+  hosted?: boolean;
+  onLogin: (role: LoginRole, password: string, email: string) => string | null | Promise<string | null>;
 }) {
   const [role, setRole] = useState<LoginRole>(initialRole),
     [password, setPassword] = useState(""),
     [visible, setVisible] = useState(false),
-    [error, setError] = useState("");
-  function submit(e: FormEvent) {
+    [error, setError] = useState(""),
+    [email, setEmail] = useState(""),
+    [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    const message = onLogin(role, password);
-    if (message) {
-      setError(message);
+    setBusy(true);
+    try {
+      const message = await onLogin(role, password, email);
+      if (message) { setError(message); setPassword(""); }
+    } catch {
+      setError("Sign-in unavailable. Please try again.");
       setPassword("");
-    }
+    } finally { setBusy(false); }
   }
   return (
     <main className="school-login">
@@ -40,8 +50,8 @@ export function LoginScreen({
             <GraduationCap size={25} />
           </span>
           <div>
-            <strong>Horizon Academy</strong>
-            <small>School PK</small>
+            <strong>Tauheed School</strong>
+            <small>School management portal</small>
           </div>
         </div>
         <header>
@@ -50,13 +60,15 @@ export function LoginScreen({
           <p>Choose your role and sign in to continue.</p>
         </header>
         <form onSubmit={submit}>
-          <fieldset className="school-login-roles">
+          {!hosted && <fieldset className="school-login-roles">
             <legend>Sign in as</legend>
             <div>
               {[
                 { name: "Teacher", icon: BookOpen },
                 { name: "Student", icon: GraduationCap },
                 { name: "Management", icon: Users },
+                { name: "Principal", icon: ShieldCheck },
+                { name: "IT", icon: Monitor },
               ].map((item) => (
                 <label
                   key={item.name}
@@ -77,7 +89,14 @@ export function LoginScreen({
                 </label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
+          {hosted && <>
+            <label className="school-login-password-label" htmlFor="school-email">Email</label>
+            <div className="school-login-password">
+              <input id="school-email" type="email" autoComplete="username" required
+                value={email} onChange={e => setEmail(e.target.value)} placeholder="Enter your school email" />
+            </div>
+          </>}
           <label
             className="school-login-password-label"
             htmlFor="school-password"
@@ -120,12 +139,12 @@ export function LoginScreen({
               {error}
             </p>
           )}
-          <button type="submit" className="school-login-submit">
-            Sign in
+          <button type="submit" className="school-login-submit" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
             <ArrowRight size={18} />
           </button>
         </form>
-        <footer>Horizon Academy · Demo workspace</footer>
+        <footer>Tauheed School · {hosted ? "School workspace" : "Demo workspace"}</footer>
       </section>
     </main>
   );

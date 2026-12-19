@@ -1,4 +1,5 @@
 "use client";
+import { isHosted, schoolStorage as localStorage } from "@/lib/hosted-client";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -39,6 +40,7 @@ import {
   ResultsChart,
 } from "./SchoolVisuals";
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
+import type { LoginRole } from "./LoginScreen";
 import { ResultCardsWorkspace } from "./ResultCards";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -98,7 +100,7 @@ type Commit = (
   fn: (d: A.SchoolData) => M.ManagementData,
   message: string,
 ) => boolean;
-type Role = "Management" | "Teacher" | "Student";
+type Role = LoginRole;
 function readSchool(): A.SchoolData {
   const raw = localStorage.getItem(A.SCHOOL_KEY);
   let base: M.ManagementData;
@@ -132,7 +134,7 @@ function readSchool(): A.SchoolData {
     } catch {}
     base = M.createManagementSeed(legacy);
   }
-  const next = populateDemo(base),
+  const next = isHosted() ? A.ensureAcademic(base) : populateDemo(base),
     encoded = JSON.stringify(next);
   if (raw !== encoded) localStorage.setItem(A.SCHOOL_KEY, encoded);
   return next;
@@ -565,10 +567,12 @@ function portalRows(
 export function PortalWorkspace({
   role,
   onRoleChange,
+  lockedPersonId,
   onLogout,
 }: {
   role: ActorRole;
   onRoleChange: (r: Role) => void;
+  lockedPersonId?: string;
   onLogout: () => void;
 }) {
   const menu = role === "Teacher" ? teacherPages : studentPages;
@@ -600,7 +604,7 @@ export function PortalWorkspace({
             : next.students.filter((s) => s.status === "Active");
         const fallback = role === "Teacher" ? "t1" : "s1";
         setPersonId(
-          people.find((p) => p.id === requested)?.id ||
+          lockedPersonId || people.find((p) => p.id === requested)?.id ||
             people.find((p) => p.id === fallback)?.id ||
             people[0]?.id ||
             "",
@@ -645,7 +649,10 @@ export function PortalWorkspace({
     restore();
     window.addEventListener("hashchange", hash);
     window.addEventListener("storage", shared);
+    const synced = (e: Event) => setData((e as CustomEvent<A.SchoolData>).detail);
+    window.addEventListener("school-snapshot", synced);
     return () => {
+      window.removeEventListener("school-snapshot", synced);
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
@@ -676,6 +683,7 @@ export function PortalWorkspace({
       : undefined,
     ownClasses = data ? A.teacherClasses(data, personId) : [];
   function go(p: string, id = personId) {
+    if (lockedPersonId) id = lockedPersonId;
     window.location.hash = `${role.toLowerCase()}/${slug(p)}?person=${encodeURIComponent(id)}`;
     setPage(p);
     setPersonId(id);
@@ -746,7 +754,7 @@ export function PortalWorkspace({
             <GraduationCap size={21} />
           </span>
           <span>
-            <b>Horizon</b>
+            <b>Tauheed School</b>
             <small>{role} workspace</small>
           </span>
           <button
@@ -757,7 +765,7 @@ export function PortalWorkspace({
             <X size={20} />
           </button>
         </div>
-        <label className="campus-select">
+        {!lockedPersonId && <label className="campus-select">
           <span>Preview person</span>
           <select
             aria-label="Preview person"
@@ -774,7 +782,7 @@ export function PortalWorkspace({
                 </option>
               ))}
           </select>
-        </label>
+        </label>}
         <nav aria-label={`${role} navigation`}>
           {menu.map((p) => (
             <button
@@ -821,7 +829,7 @@ export function PortalWorkspace({
             <Menu size={20} />
           </button>
           <div className="crumb">
-            <span className="portal-crumb-root">School PK</span>
+            <span className="portal-crumb-root">Tauheed School</span>
             <ChevronRight size={14} />
             <b>{page}</b>
           </div>
@@ -836,6 +844,8 @@ export function PortalWorkspace({
                 <option>Management</option>
                 <option>Teacher</option>
                 <option>Student</option>
+                <option>Principal</option>
+                <option>IT</option>
               </select>
             </label>
             <button
@@ -1097,7 +1107,7 @@ export function PortalWorkspace({
             </>
           )}
           <footer className="footer">
-            <span>Horizon Academy · {person?.name || role}</span>
+            <span>Tauheed School · {person?.name || role}</span>
             <span>Shared demo records · saved in this browser</span>
           </footer>
         </div>
@@ -1918,7 +1928,7 @@ function PortalDetail({
     <Modal title={r.title} onClose={onClose}>
       <div className="management-detail">
         <div className="print-school">
-          <strong>Horizon Academy</strong>
+          <strong>Tauheed School</strong>
           <span>
             {a.role === "Student"
               ? d.students.find((s) => s.id === a.id)?.name
@@ -2177,7 +2187,7 @@ function PortalDetail({
           </p>
         )}
         <p className="print-note">
-          School PK · demo record · printed {M.dateLabel(M.today())}
+          Tauheed School · demo record · printed {M.dateLabel(M.today())}
         </p>
       </div>
     </Modal>

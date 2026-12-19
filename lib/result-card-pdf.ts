@@ -3,7 +3,7 @@ import type { StudentResultCard } from "./result-cards.ts";
 export async function createResultCardPdf(card: StudentResultCard) {
   const doc = await PDFDocument.create();
   doc.setTitle(`${card.name} - ${card.assessment} - Result card`);
-  doc.setAuthor("Horizon Academy");
+  doc.setAuthor("Tauheed School");
   doc.setSubject("Published student examination results");
   const regular = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold),
@@ -73,7 +73,7 @@ export async function createResultCardPdf(card: StudentResultCard) {
       scale: 1,
       color: rgb(1, 1, 1),
     });
-    text("HORIZON ACADEMY", margin + 48, y - 1, 17, true, accent);
+    text("TAUHEED SCHOOL", margin + 48, y - 1, 17, true, accent);
     text(card.branch, margin + 48, y - 25, 9, false, muted);
     y -= 53;
     for (const row of wrap(card.address, content, 9)) {

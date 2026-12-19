@@ -1,6 +1,24 @@
-# school-demo
+# Tauheed School
 
-A standalone Next.js frontend preview of the School PK module. It runs without the portal, Supabase, or any other backend. The preview has management, teacher, and student views with sample records. Adding records and changing supported statuses saves to this browser's local storage.
+## Hosted demo
+
+The Vercel deployment is at https://tauheed-school.vercel.app. Supabase Auth
+handles sign-in and the server stores school records in Supabase Postgres.
+The Management demo login is documented in the local, git-ignored
+`.env.demo-login` file.
+
+Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (a
+publishable key), and `SUPABASE_SERVICE_ROLE_KEY` (a server-only secret)
+in Vercel. Apply the SQL migration in `supabase/migrations`. Assign users
+their roles in `school_accounts`. Set `SCHOOL_SEED_DEMO=true` only for
+fictional demo data before the first database initialization.
+
+The hosted demo uses a revision-checked JSON record in Postgres. Review
+authorization, auditing, backups and data retention before using real
+student records. The local browser-storage demo remains available during
+development without Supabase configuration.
+
+A standalone Next.js frontend preview of the Tauheed School module. It runs without the portal, Supabase, or any other backend. The preview has management, teacher, and student views with sample records. Adding records and changing supported statuses saves to this browser's local storage.
 
 ## Run locally
 

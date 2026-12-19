@@ -17,7 +17,7 @@ function ResultPaper({ card }: { card: StudentResultCard }) {
           <GraduationCap size={31} />
         </span>
         <div>
-          <h2>Horizon Academy</h2>
+          <h2>Tauheed School</h2>
           <p>{card.branch}</p>
           <small>{card.address}</small>
         </div>
@@ -117,7 +117,7 @@ function ResultPaper({ card }: { card: StudentResultCard }) {
         <span>Principal / authorised signatory</span>
       </div>
       <footer className="rc-footer">
-        <span>Published results only · School PK</span>
+        <span>Published results only · Tauheed School</span>
         <span>Issued {card.issued}</span>
       </footer>
     </article>

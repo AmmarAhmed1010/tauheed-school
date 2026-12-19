@@ -162,7 +162,7 @@ export function bookCover(book: Pick<Book, "title" | "author">) {
     } else line = (line + " " + word).trim();
   }
   if (line) lines.push(line);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="430" viewBox="0 0 300 430"><rect width="300" height="430" fill="${bg}"/><rect x="12" width="3" height="430" fill="${ink}" opacity=".3"/><rect x="29" y="27" width="244" height="375" fill="none" stroke="${ink}" opacity=".45"/><path d="M80 130 Q150 50 220 130 Q150 210 80 130ZM105 130 Q150 80 195 130 Q150 180 105 130Z" fill="none" stroke="${ink}" stroke-width="1.4" opacity=".7"/><circle cx="150" cy="130" r="16" fill="${ink}" opacity=".65"/><text x="150" y="60" text-anchor="middle" font-family="Arial" font-size="9" letter-spacing="3" fill="${ink}">HORIZON LIBRARY</text><g fill="${ink}" text-anchor="middle" font-family="Georgia,serif" font-size="22">${lines
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="430" viewBox="0 0 300 430"><rect width="300" height="430" fill="${bg}"/><rect x="12" width="3" height="430" fill="${ink}" opacity=".3"/><rect x="29" y="27" width="244" height="375" fill="none" stroke="${ink}" opacity=".45"/><path d="M80 130 Q150 50 220 130 Q150 210 80 130ZM105 130 Q150 80 195 130 Q150 180 105 130Z" fill="none" stroke="${ink}" stroke-width="1.4" opacity=".7"/><circle cx="150" cy="130" r="16" fill="${ink}" opacity=".65"/><text x="150" y="60" text-anchor="middle" font-family="Arial" font-size="9" letter-spacing="3" fill="${ink}">TAUHEED LIBRARY</text><g fill="${ink}" text-anchor="middle" font-family="Georgia,serif" font-size="22">${lines
     .slice(0, 5)
     .map(
       (l, i) =>

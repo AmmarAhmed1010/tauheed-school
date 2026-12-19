@@ -140,7 +140,7 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
   for (const [index, b] of d.branches.entries()) {
     b.city ||= "Karachi";
     b.phone ||= index === 0 ? "021-34920010" : "021-36610020";
-    b.email ||= index === 0 ? "main@horizon.example" : "west@horizon.example";
+    b.email ||= index === 0 ? "main@tauheed.example" : "west@tauheed.example";
     b.principal ||= index === 0 ? "Dr. Farah Siddiqui" : "Nadia Hassan";
     b.capacity ||= index === 0 ? 240 : 280;
     b.openedOn ||= index === 0 ? "2012-08-01" : "2017-04-03";
@@ -184,7 +184,7 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
         branchId: bid,
         subject,
         phone: `030${bi + 1} ${4500000 + si * 10117}`,
-        email: `${bid}.${subject.toLowerCase().replaceAll(" ", "")}@horizon.example`,
+        email: `${bid}.${subject.toLowerCase().replaceAll(" ", "")}@tauheed.example`,
         status: "Active",
         note: "Demo teaching staff",
       });

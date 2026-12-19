@@ -1,0 +1,30 @@
+plugins {
+    id "com.android.application"
+}
+android {
+    namespace "app.tauheed.school"
+    compileSdk 35
+    defaultConfig {
+        applicationId "app.tauheed.school"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    if (System.getenv("TAUHEED_KEYSTORE_PATH")) {
+        signingConfigs {
+            release {
+                storeFile file(System.getenv("TAUHEED_KEYSTORE_PATH"))
+                storeType "PKCS12"
+                storePassword System.getenv("TAUHEED_KEYSTORE_PASSWORD")
+                keyAlias "tauheed"
+                keyPassword System.getenv("TAUHEED_KEYSTORE_PASSWORD")
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.release
+    }
+}
