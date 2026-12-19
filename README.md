@@ -28,7 +28,7 @@ School records are stored in a revision-checked JSON row in Postgres. Concurrent
 
 ## Checks
 
-Run npm run check and node --experimental-strip-types scripts/check-school-identity.mjs. Build with npm run build.
+Run npm run check for workflow, server and identity checks. Build with npm run build. Run node scripts/check-live-school.mjs for a read-only live check using the local demo credentials. Add --write-probe to create and remove a temporary draft notice.
 
 ## Android
 

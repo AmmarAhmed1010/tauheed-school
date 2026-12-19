@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "tsc --noEmit && node --experimental-strip-types scripts/check-management.mjs && node --experimental-strip-types scripts/check-portals.mjs && node --experimental-strip-types scripts/check-presentation.mjs && node --experimental-strip-types scripts/check-expanded-demo.mjs && node --experimental-strip-types scripts/check-exams.mjs && node --experimental-strip-types scripts/check-result-cards.mjs"
+    "check": "tsc --noEmit && node --experimental-strip-types scripts/check-management.mjs && node --experimental-strip-types scripts/check-portals.mjs && node --experimental-strip-types scripts/check-presentation.mjs && node --experimental-strip-types scripts/check-expanded-demo.mjs && node --experimental-strip-types scripts/check-exams.mjs && node --experimental-strip-types scripts/check-result-cards.mjs && node --experimental-strip-types scripts/check-school-identity.mjs && node scripts/check-school-server.cjs"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

@@ -502,9 +502,12 @@ export function ManagementWorkspace({
     window.addEventListener("hashchange", hash);
     window.addEventListener("storage", shared);
     const synced = (e: Event) => setData((e as CustomEvent<M.ManagementData>).detail);
+    const saved = (e: Event) => setToast((e as CustomEvent<string>).detail);
     window.addEventListener("school-snapshot", synced);
+    window.addEventListener("school-saved", saved);
     return () => {
       window.removeEventListener("school-snapshot", synced);
+      window.removeEventListener("school-saved", saved);
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
@@ -523,10 +526,9 @@ export function ManagementWorkspace({
       const raw = schoolRecords.getItem(KEY),
         latest = raw ? (JSON.parse(raw) as M.ManagementData) : data;
       const next = fn(latest);
-      schoolRecords.setItem(KEY, JSON.stringify(next));
+      schoolRecords.setItem(KEY, JSON.stringify(next), message);
       setData(next);
       setError("");
-      setToast(message);
       return true;
     } catch (e) {
       setError(

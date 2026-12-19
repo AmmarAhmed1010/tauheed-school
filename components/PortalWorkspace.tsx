@@ -640,9 +640,12 @@ export function PortalWorkspace({
     window.addEventListener("hashchange", hash);
     window.addEventListener("storage", shared);
     const synced = (e: Event) => setData((e as CustomEvent<A.SchoolData>).detail);
+    const saved = (e: Event) => setToast((e as CustomEvent<string>).detail);
     window.addEventListener("school-snapshot", synced);
+    window.addEventListener("school-saved", saved);
     return () => {
       window.removeEventListener("school-snapshot", synced);
+      window.removeEventListener("school-saved", saved);
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
@@ -690,9 +693,8 @@ export function PortalWorkspace({
       if (role === "Teacher") A.requireTeacher(latest, actor);
       else A.requireStudent(latest, actor);
       const next = A.ensureAcademic(fn(latest));
-      schoolRecords.setItem(A.SCHOOL_KEY, JSON.stringify(next));
+      schoolRecords.setItem(A.SCHOOL_KEY, JSON.stringify(next), message);
       setData(next);
-      setToast(message);
       setError("");
       return true;
     } catch (e) {

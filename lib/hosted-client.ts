@@ -36,7 +36,7 @@ export async function refreshHosted() {
     window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
   } catch { /* Keep the last confirmed records while offline. */ }
 }
-export function saveHosted(next: SchoolData) {
+export function saveHosted(next: SchoolData, message = "School records saved.") {
   if (saving) throw Error("Please wait for the current save.");
   saving = true;
   announce("Saving to Supabase…", true);
@@ -50,6 +50,7 @@ export function saveHosted(next: SchoolData) {
       revision = body.revision;
       window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
       announce("", false);
+      window.dispatchEvent(new CustomEvent("school-saved", { detail: message }));
     } catch (e) {
       try {
         await loadHosted();
@@ -65,9 +66,9 @@ export const schoolStorage = {
   getItem(key: string) {
     return key === "school-pk-management-v1" && snapshot ? JSON.stringify(snapshot) : null;
   },
-  setItem(key: string, value: string) {
+  setItem(key: string, value: string, message?: string) {
     if (key !== "school-pk-management-v1") throw Error("Unknown school record key.");
     const next = JSON.parse(value) as SchoolData;
-    if (JSON.stringify(snapshot) !== value) saveHosted(next);
+    if (JSON.stringify(snapshot) !== value) saveHosted(next, message);
   }
 };

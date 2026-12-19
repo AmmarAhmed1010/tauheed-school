@@ -1,0 +1,105 @@
+// Test-only TypeScript loader for the server's pure school rules.
+const Module = require("node:module");
+const fs = require("node:fs");
+const ts = require("typescript");
+const assert = require("node:assert/strict");
+const originalLoad = Module._load;
+Module._load = function (name, ...args) {
+  if (name === "server-only") return {};
+  return originalLoad.call(this, name, ...args);
+};
+require.extensions[".ts"] = (module, filename) => {
+  const source = fs.readFileSync(filename, "utf8");
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  module._compile(output, filename);
+};
+const M = require("../lib/management.ts");
+const A = require("../lib/academic.ts");
+const S = require("../lib/school-hosted.ts");
+const management = { role: "Management", person_id: null };
+const teacher = { role: "Teacher", person_id: "t1" };
+const student = { role: "Student", person_id: "s1" };
+let state = A.ensureAcademic(M.createManagementSeed());
+function save(account, proposed) {
+  state = S.applySchool(state, account, proposed);
+  return S.viewSchool(state, account);
+}
+function manage(change) {
+  const proposed = change(S.viewSchool(state, management));
+  assert.deepEqual(save(management, proposed), proposed);
+}
+manage(d => M.addTeacher(d, {
+  name: "Integration teacher", branchId: "b1", subject: "Science", phone: "",
+  email: "integration@example.test", status: "Active", note: "",
+}));
+manage(d => M.addClass(d, { name: "Integration class", branchId: "b1", teacherId: "t1" }));
+manage(d => M.addStudent(d, { name: "Integration student", classId: d.classes.at(-1).id,
+  roll: "999", guardian: "Guardian", phone: "03000000000", status: "Active", note: "" }));
+manage(d => M.saveRegister(d, "c1", M.today(), { s1: "Absent", s2: "Present" }));
+manage(d => M.issueFees(d, d.classes.at(-1).id, M.month(), 100));
+const fee = state.fees.at(-1);
+manage(d => M.recordFeePayment(d, fee.id, 50, M.today(), "Integration receipt"));
+manage(d => M.addExpense(d, { name: "Integration expense", branchId: "b1", category: "Supplies",
+  amount: 25, date: M.today(), note: "" }));
+manage(d => M.addBook(d, { title: "Integration book", author: "Author", isbn: "TEST", copies: 1 }));
+const book = state.books.at(-1);
+manage(d => M.issueBook(d, book.id, "s1", M.today()));
+const loan = state.loans.at(-1);
+manage(d => M.returnBook(d, loan.id));
+manage(d => M.addEvent(d, { title: "Integration event", date: M.today(), time: "10:00", location: "Hall", note: "" }));
+manage(d => M.addNotice(d, { title: "Integration notice", content: "Draft", audience: "All staff", date: M.today(), status: "Draft" }));
+manage(d => M.addRequest(d, { name: "Integration request", person: "Teacher", branchId: "b1",
+  from: M.today(), to: M.today(), reason: "Test" }));
+const request = state.requests.at(-1);
+manage(d => M.decideRequest(d, request.id, "Approved", "Reviewed"));
+const teacherActor = { role: "Teacher", id: "t1" };
+const studentActor = { role: "Student", id: "s1" };
+let view = S.viewSchool(state, teacher);
+save(teacher, A.saveTeacherRegister(view, teacherActor, "c1", M.today(), { s1: "Present", s2: "Absent" }));
+assert.equal(state.registers.find(r => r.classId === "c1" && r.date === M.today()).marks.s2, "Absent");
+view = S.viewSchool(state, student);
+save(student, A.sendRequest(view, studentActor, {
+  kind: "Leave", from: M.today(), to: M.today(), reason: "Integration leave",
+}));
+assert.ok(state.requests.some(r => r.requesterId === "s1" && r.reason === "Integration leave"));
+view = S.viewSchool(state, teacher);
+save(teacher, A.updateTeacherProfile(view, teacherActor, { phone: "03000000001", email: view.teachers.find(t => t.id === "t1").email }));
+assert.equal(state.teachers.find(t => t.id === "t1").phone, "03000000001");
+let subject = state.subjects.find(s => s.classId === "c1" && s.teacherId === "t1");
+if (!subject) {
+  manage(d => M.addSubject(d, { name: "Integration subject", classId: "c1", teacherId: "t1", books: "" }));
+  subject = state.subjects.at(-1);
+}
+view = S.viewSchool(state, teacher);
+save(teacher, A.scheduleExamPapers(view, teacherActor, { title: "Integration exam", classId: "c1",
+  location: "Hall", papers: [{ subjectId: subject.id, date: M.today(), maxMarks: 50, passingMarks: 20 }] }));
+const exam = state.academic.exams.find(e => e.title === "Integration exam");
+assert.ok(exam);
+view = S.viewSchool(state, teacher);
+save(teacher, A.saveExamMarks(view, teacherActor, exam.id, [
+  { studentId: "s1", score: 40 }, { studentId: "s2", score: 35 },
+]));
+view = S.viewSchool(state, teacher);
+save(teacher, A.publishExam(view, teacherActor, exam.id));
+assert.equal(S.viewSchool(state, student).academic.marks.find(m => m.examId === exam.id).score, 40);
+view = S.viewSchool(state, teacher);
+view = save(teacher, A.createHomework(view, teacherActor, {
+  classId: "c1", title: "Integration homework", subject: "Mathematics",
+  instructions: "Show work", due: M.today(), maxMarks: 10,
+}));
+const homework = state.academic.homework.find(h => h.title === "Integration homework");
+assert.ok(homework);
+view = S.viewSchool(state, student);
+save(student, A.submitHomework(view, studentActor, homework.id, "Answer"));
+const submission = state.academic.submissions.find(s => s.homeworkId === homework.id);
+assert.ok(submission);
+view = S.viewSchool(state, teacher);
+save(teacher, A.gradeHomework(view, teacherActor, submission.id, 8, "Good work"));
+assert.equal(state.academic.submissions.find(s => s.id === submission.id).score, 8);
+assert.equal(S.viewSchool(state, student).students.length, 1);
+assert.ok(S.viewSchool(state, student).students.every(s => s.id === "s1"));
+assert.ok(S.viewSchool(state, teacher).students.every(s => s.email === ""));
+assert.throws(() => S.applySchool(state, student, S.viewSchool(state, student)), /not permitted/);
+console.log("Passed server persistence rules for management modules, attendance, requests, exams, homework and role scope.");
