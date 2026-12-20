@@ -9,9 +9,11 @@ const school = {
   students: [{ id: "s1", email: "student@school.test", status: "Active" }],
 };
 assert.deepEqual(findSchoolIdentity(school, " TEACHER@school.test "), { role: "Teacher", person_id: "t1" });
-assert.deepEqual(findSchoolIdentity(school, "student@school.test"), { role: "Student", person_id: "s1" });
+assert.equal(findSchoolIdentity(school, "student@school.test"), null);
 assert.equal(findSchoolIdentity(school, "inactive@school.test"), null);
 assert.equal(findSchoolIdentity(school, "unknown@school.test"), null);
 school.students.push({ id: "s2", email: "teacher@school.test", status: "Active" });
+assert.deepEqual(findSchoolIdentity(school, "teacher@school.test"), { role: "Teacher", person_id: "t1" });
+school.teachers.push({ id: "t3", email: "teacher@school.test", status: "Active" });
 assert.equal(findSchoolIdentity(school, "teacher@school.test"), null);
 console.log("Passed verified-email identity matching checks.");

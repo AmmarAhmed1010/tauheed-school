@@ -23,6 +23,8 @@ function normalized(value, stripIds = false) {
 }
 const equal = (a, b, stripIds = false) => JSON.stringify(normalized(a, stripIds)) === JSON.stringify(normalized(b, stripIds));
 const archiveId = "handover-backup-20261219-r2";
+const master = await request("school_workspaces?id=eq.main&select=id");
+if (master.length) throw Error("Relational backend is active. Legacy handover is disabled.");
 const rows = await request("school_state?id=eq.main&select=revision,data");
 const row = rows[0];
 if (!row) throw Error("Main school state is missing.");

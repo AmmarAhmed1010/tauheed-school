@@ -7,8 +7,8 @@ const sections = [
   {
     name: "Shared application", icon: Layers, label: "Next.js · React · TypeScript",
     items: [
-      "Preserve Management, Teacher and Student workflows for admissions, attendance, fees, homework, exams, library loans, requests, notices and result cards.",
-      "Keep Excel marks validation and result publication rules. Students see only their own published results.",
+      "Support School Admin, IT, Teacher and Parent workflows for admissions, attendance, fees, homework, exams, library loans, requests, notices and result cards.",
+      "Keep Excel marks validation and result publication rules. Parents see only their linked children's published results.",
       "Seed fictional records and retain local changes across restarts and normal updates.",
       "Bundle the static application for offline use and clearly label the demo.",
     ],

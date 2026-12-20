@@ -6602,3 +6602,23 @@ button[class*="sv-"]:focus-visible {
   .management-campus > span, .management-guide-button { display: none; }
   .dashboard-module-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
+
+.parent-workspace { min-height: 100vh; background: #f5f7fa; color: #24332d; }
+.parent-header, .parent-header > div, .parent-children, .parent-tabs { display: flex; align-items: center; gap: 10px; }
+.parent-header { justify-content: space-between; flex-wrap: wrap; padding: 16px 24px; background: white; border-bottom: 1px solid #dce5e0; }
+.parent-header span { color: #607469; font-size: 13px; }
+.parent-body { max-width: 1000px; margin: auto; padding: 24px; }
+.parent-children, .parent-tabs { flex-wrap: wrap; margin: 16px 0; }
+.parent-tabs button { border: 1px solid #dce5e0; background: white; border-radius: 20px; padding: 9px 15px; cursor: pointer; }
+.parent-tabs button[aria-current="page"] { background: #286548; color: white; }
+.parent-body section { background: white; border: 1px solid #dce5e0; border-radius: 16px; padding: 20px; }
+.parent-records { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.parent-records article { padding: 14px; border: 1px solid #dce5e0; border-radius: 12px; overflow-wrap: anywhere; }
+.parent-records p { margin: 6px 0 0; color: #52655a; white-space: pre-wrap; }
+fieldset.field { min-width: 0; border: 1px solid #dce5e0; border-radius: 8px; padding: 10px; }
+fieldset.field label { display: block; padding: 5px 0; }
+fieldset.field input[type="checkbox"] { display: inline-block; width: auto; min-height: 0; margin: 0 5px 0 0; padding: 0; }
+@media (max-width: 650px) {
+  .parent-header, .parent-body { padding: 14px; }
+  .parent-body section { padding: 14px; }
+}

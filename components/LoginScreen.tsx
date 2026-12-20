@@ -1,10 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, GraduationCap, LockKeyhole } from "lucide-react";
-export type LoginRole = "Teacher" | "Student" | "Management" | "Principal" | "IT";
+export type LoginRole = "Teacher" | "Parent" | "Management" | "IT";
 export const validRole = (value: unknown): value is LoginRole =>
-  value === "Teacher" || value === "Student" || value === "Management" ||
-  value === "Principal" || value === "IT";
+  value === "Teacher" || value === "Parent" || value === "Management" || value === "IT";
+export const roleLabel = (role: LoginRole) => role === "Management" ? "School Admin" : role;
 
 export function LoginScreen({ onLogin }: {
   onLogin: (email: string, password: string) => Promise<string | null>;

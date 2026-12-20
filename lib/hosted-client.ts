@@ -30,7 +30,8 @@ export async function refreshHosted() {
     }
     if (!res.ok) return;
     const body = await res.json();
-    if (saving || snapshot !== previous || body.revision === revision) return;
+    if (saving || snapshot !== previous ||
+        (body.revision === revision && JSON.stringify(body.data) === JSON.stringify(previous))) return;
     snapshot = body.data;
     revision = body.revision;
     window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));

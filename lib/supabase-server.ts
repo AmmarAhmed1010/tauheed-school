@@ -1,10 +1,8 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
-import { findSchoolIdentity } from "./school-identity";
-import type { SchoolData } from "./academic";
 
-export type SchoolRole = "Management" | "Principal" | "IT" | "Teacher" | "Student";
-export type Account = { role: SchoolRole; person_id: string | null; state_id?: "role-demo" };
+export type SchoolRole = "Management" | "IT" | "Teacher" | "Parent";
+export type Account = { role: SchoolRole; person_id: string | null; student_ids?: string[]; state_id?: "role-demo" };
 type Session = { access_token: string; refresh_token: string; expires_in: number };
 
 export function configured() {
@@ -50,6 +48,14 @@ export async function signIn(email: string, password: string): Promise<Session |
   const res = await auth("token?grant_type=password", { email, password });
   return res.ok ? res.json() : null;
 }
+export async function refreshMobileSession(refreshToken: string): Promise<Session | null> {
+  const res = await auth("token?grant_type=refresh_token", { refresh_token: refreshToken });
+  return res.ok ? res.json() : null;
+}
+export function bearerToken(req: NextRequest): string | null {
+  const match = /^Bearer ([A-Za-z0-9._~-]+)$/i.exec(req.headers.get("authorization") || "");
+  return match?.[1] || null;
+}
 export async function updatePassword(token: string, password: string) {
   const response = await fetch(base() + "/auth/v1/user", {
     method: "PUT", cache: "no-store", headers: {
@@ -70,10 +76,13 @@ export function clearSession(res: NextResponse) {
   res.cookies.delete("school-refresh");
 }
 export async function authenticate(req: NextRequest): Promise<{ account: Account; userId: string; email?: string; session?: Session } | null> {
-  let token = req.cookies.get("school-access")?.value;
+  const bearer = bearerToken(req);
+  if (req.headers.has("authorization") && !bearer) return null;
+  let token = bearer || req.cookies.get("school-access")?.value;
   let session: Session | undefined;
   let user = token ? await auth("user", undefined, token) : null;
   if (!user?.ok) {
+    if (req.headers.has("authorization")) return null;
     const refresh = req.cookies.get("school-refresh")?.value;
     if (!refresh) return null;
     const refreshed = await auth("token?grant_type=refresh_token", { refresh_token: refresh });
@@ -86,31 +95,37 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
   const { id, email, email_confirmed_at, app_metadata } = await user.json();
   if (!id) return null;
   if (app_metadata?.school_demo_scope === "role-demo") {
-    const role = app_metadata.school_demo_role as SchoolRole;
+    const storedRole = app_metadata.school_demo_role;
+    const role = (storedRole === "Principal" ? "Management" : storedRole) as SchoolRole;
     const person_id = app_metadata.school_demo_person_id || null;
-    if (!["Management", "Principal", "IT", "Teacher", "Student"].includes(role) ||
-        (role === "Teacher" && person_id !== "t1") || (role === "Student" && person_id !== "s1")) return null;
-    return { account: { role, person_id, state_id: "role-demo" }, userId: id, email, session };
+    if (!["Management", "IT", "Teacher", "Parent"].includes(role) ||
+        (role === "Teacher" && person_id !== "t1")) return null;
+    return { account: { role, person_id, ...(role === "Parent" ? { student_ids: ["s1", "s2"] } : {}), state_id: "role-demo" }, userId: id, email, session };
   }
   const accountPath = `school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`;
   let rows = await database(accountPath);
   if (!rows[0] && email && email_confirmed_at) {
-    const state = await database("school_state?id=eq.main&select=data");
-    const data = state[0]?.data as SchoolData | undefined;
-    const identity = data && findSchoolIdentity(data, email);
-    if (identity) {
-      const existing = await database(`school_accounts?role=eq.${identity.role}&person_id=eq.${encodeURIComponent(identity.person_id)}&select=user_id`);
+    const teacherId = await database("rpc/school_find_teacher", {
+      method: "POST", body: JSON.stringify({ p_email: email })
+    });
+    if (typeof teacherId === "string") {
+      const existing = await database(`school_accounts?role=eq.Teacher&person_id=eq.${encodeURIComponent(teacherId)}&select=user_id`);
       if (!existing.length) {
         await database("school_accounts?on_conflict=user_id", {
           method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ user_id: id, ...identity }),
+          body: JSON.stringify({ user_id: id, role: "Teacher", person_id: teacherId }),
         });
       }
       rows = await database(accountPath);
     }
   }
   if (!rows[0]) return null;
-  return { account: rows[0], userId: id, email, session };
+  const row = rows[0];
+  const role = row.role === "Principal" ? "Management" : row.role;
+  if (!["Management", "IT", "Teacher", "Parent"].includes(role)) return null;
+  const links = role === "Parent"
+    ? await database(`parent_children?user_id=eq.${encodeURIComponent(id)}&select=student_id`) : [];
+  return { account: { ...row, role, ...(role === "Parent" ? { student_ids: links.map((l: { student_id: string }) => l.student_id) } : {}) }, userId: id, email, session };
 }
 export function sameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");

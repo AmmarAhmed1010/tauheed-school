@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { adminAuth, authenticate, configured, database, json, sameOrigin, setSession } from "@/lib/supabase-server";
 import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
+import { readWorkspace, setParentChildren } from "@/lib/school-repository";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -10,16 +11,21 @@ export async function POST(req: NextRequest) {
     const auth = await authenticate(req);
     if (!auth || auth.account.role !== "Management" || auth.account.state_id)
       return json({ error: "School management access required." }, 403);
-    const { email, password, role, person_id } = await req.json();
+    const { email, password, role, person_id, student_ids } = await req.json();
     if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
         email.length > 320 || typeof password !== "string" || password.length < 12 || password.length > 128 ||
-        !["Management", "Principal", "IT", "Teacher", "Student"].includes(role))
+        !["Management", "IT", "Teacher", "Parent"].includes(role))
       return json({ error: "Enter a valid email, role and password of 12–128 characters." }, 400);
-    const linked = role === "Teacher" || role === "Student";
+    const linked = role === "Teacher";
+    if (role === "Parent") {
+      const workspace = await readWorkspace("main");
+      if (!validChildren(student_ids, workspace?.data.students))
+        return json({ error: "Select one or more active children." }, 400);
+    }
     if (linked) {
       if (typeof person_id !== "string" || !person_id) return json({ error: "Select a school record." }, 400);
-      const rows = await database("school_state?id=eq.main&select=data");
-      const people = role === "Teacher" ? rows[0]?.data.teachers : rows[0]?.data.students;
+      const workspace = await readWorkspace("main");
+      const people = workspace?.data.teachers;
       if (!people?.some((p: { id: string; status: string }) => p.id === person_id && p.status !== "Inactive"))
         return json({ error: "The selected school record is inactive or missing." }, 400);
       const existing = await database(`school_accounts?role=eq.${role}&person_id=eq.${encodeURIComponent(person_id)}&select=user_id`);
@@ -32,8 +38,11 @@ export async function POST(req: NextRequest) {
     if (!user.id) throw Error("Could not create account.");
     try {
       await database("school_accounts", { method: "POST", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ user_id: user.id, role, person_id: linked ? person_id : null }) });
+        body: JSON.stringify({ user_id: user.id, role, person_id: linked ? person_id : null,
+          student_ids: role === "Parent" ? [...new Set(student_ids)] : [] }) });
+      if (role === "Parent") await setParentChildren(user.id, student_ids);
     } catch (e) {
+      await database(`school_accounts?user_id=eq.${encodeURIComponent(user.id)}`, { method: "DELETE" });
       await adminAuth("users/" + encodeURIComponent(user.id), { method: "DELETE" });
       throw e;
     }
@@ -51,15 +60,42 @@ export async function GET(req: NextRequest) {
     if (!auth || auth.account.role !== "Management" || auth.account.state_id)
       return json({ error: "School management access required." }, 403);
     const mappings = await database("school_accounts?select=user_id,role,person_id");
+    const links: { user_id: string; student_id: string }[] = await database("parent_children?select=user_id,student_id");
     const accounts = [];
     for (const row of mappings) {
       const user = await adminAuth("users/" + encodeURIComponent(row.user_id));
-      accounts.push({ ...row, email: (user.user || user).email || "" });
+      accounts.push({ ...row, student_ids: links.filter(l => l.user_id === row.user_id).map(l => l.student_id),
+        email: (user.user || user).email || "" });
     }
     const res = json({ accounts, currentUserId: auth.userId });
     if (auth.session) setSession(res, auth.session);
     return res;
   } catch { return json({ error: "Could not load school accounts." }, 503); }
+}
+
+function validChildren(ids: unknown, students: { id: string; status: string }[] | undefined): ids is string[] {
+  return Array.isArray(ids) && ids.length > 0 && ids.length <= 100 &&
+    ids.every(id => typeof id === "string" && students?.some(s => s.id === id && s.status === "Active"));
+}
+
+export async function PATCH(req: NextRequest) {
+  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
+  try {
+    const auth = await authenticate(req);
+    if (!auth || auth.account.role !== "Management" || auth.account.state_id)
+      return json({ error: "School Admin access required." }, 403);
+    const { userId, student_ids } = await req.json();
+    if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId))
+      return json({ error: "Choose a parent account." }, 400);
+    const workspace = await readWorkspace("main");
+    if (!validChildren(student_ids, workspace?.data.students))
+      return json({ error: "Select one or more active children." }, 400);
+    await setParentChildren(userId, student_ids);
+    const res = json({ ok: true });
+    if (auth.session) setSession(res, auth.session);
+    return res;
+  } catch { return json({ error: "Could not update linked children." }, 400); }
 }
 
 export async function DELETE(req: NextRequest) {

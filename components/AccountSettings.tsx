@@ -2,14 +2,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Modal } from "./ManagementWorkspace";
 import { hostedSnapshot } from "@/lib/hosted-client";
-import type { LoginRole } from "./LoginScreen";
+import { roleLabel, type LoginRole } from "./LoginScreen";
 
-type Account = { user_id: string; email: string; role: LoginRole; person_id: string | null };
+type Account = { user_id: string; email: string; role: LoginRole; person_id: string | null; student_ids?: string[] };
 export function AccountSettings({ manage, onClose }: { manage: boolean; onClose: () => void }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [currentId, setCurrentId] = useState("");
   const [role, setRole] = useState<LoginRole>("Teacher");
   const [person, setPerson] = useState("");
+  const [children, setChildren] = useState<string[]>([]);
+  const [editing, setEditing] = useState("");
+  const [linkedChildren, setLinkedChildren] = useState<string[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [oldPassword, setOldPassword] = useState("");
@@ -35,8 +38,8 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
   async function create(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
-      await request("accounts", "POST", { email, password, role, person_id: person || null });
-      setEmail(""); setPassword(""); setPerson(""); setMessage("Account created."); await reload();
+      await request("accounts", "POST", { email, password, role, person_id: person || null, student_ids: children });
+      setEmail(""); setPassword(""); setPerson(""); setChildren([]); setMessage("Account created."); await reload();
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not create account."); }
     finally { setBusy(false); }
   }
@@ -55,8 +58,24 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not revoke access."); }
     finally { setBusy(false); }
   }
-  const linked = role === "Teacher" || role === "Student";
-  const people = role === "Teacher" ? data?.teachers : data?.students;
+  async function saveChildren() {
+    setBusy(true); setMessage("");
+    try {
+      await request("accounts", "PATCH", { userId: editing, student_ids: linkedChildren });
+      setEditing(""); await reload(); setMessage("Linked children updated.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not update children."); }
+    finally { setBusy(false); }
+  }
+  function childPicker(value: string[], change: (ids: string[]) => void) {
+    return <fieldset className="field"><legend>Linked children</legend>
+      {data?.students.filter(s => s.status === "Active").map(s => <label key={s.id}>
+        <input type="checkbox" checked={value.includes(s.id)} onChange={e =>
+          change(e.target.checked ? [...value, s.id] : value.filter(id => id !== s.id))} />
+        {" "}{s.name} · {data.classes.find(c => c.id === s.classId)?.name} · {s.roll}
+      </label>)}
+      {!data?.students.length && <small>Add students before creating a parent account.</small>}
+    </fieldset>;
+  }
   return <Modal title="Account settings" onClose={onClose}>
     {message && <p role="status" className="scope-note">{message}</p>}
     <form className="management-form" onSubmit={changePassword}>
@@ -73,20 +92,28 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
         <label className="field">Email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label className="field">Temporary password<input type="password" autoComplete="new-password" required minLength={12}
           maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <label className="field">Role<select value={role} onChange={e => { setRole(e.target.value as LoginRole); setPerson(""); }}>
-          {(["Management", "Principal", "IT", "Teacher", "Student"] as LoginRole[]).map(r => <option key={r}>{r}</option>)}
+        <label className="field">Role<select value={role} onChange={e => { setRole(e.target.value as LoginRole); setPerson(""); setChildren([]); }}>
+          {(["Management", "IT", "Teacher", "Parent"] as LoginRole[]).map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}
         </select></label>
-        {linked && <label className="field">School record<select required value={person} onChange={e => setPerson(e.target.value)}>
+        {role === "Teacher" && <label className="field">School record<select required value={person} onChange={e => setPerson(e.target.value)}>
           <option value="">Select a record</option>
-          {people?.filter(p => p.status !== "Inactive").map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {data?.teachers.filter(p => p.status !== "Inactive").map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></label>}
-        <button className="primary" disabled={busy}>Create account</button>
+        {role === "Parent" && childPicker(children, setChildren)}
+        <button className="primary" disabled={busy || (role === "Parent" && !children.length)}>Create account</button>
       </form>
       <h3>School accounts</h3>
       {accounts.map(a => <div className="history-line" key={a.user_id}>
-        <span>{a.email}<small>{a.role}</small></span>
+        <span>{a.email}<small>{roleLabel(a.role)}</small></span>
+        {a.role === "Parent" && <button className="secondary" onClick={() => {
+          setEditing(a.user_id); setLinkedChildren(a.student_ids || []);
+        }}>Edit children</button>}
         {a.user_id !== currentId && <button className="secondary" disabled={busy} onClick={() => void revoke(a.user_id)}>Revoke</button>}
       </div>)}
+      {editing && <div className="management-form">{childPicker(linkedChildren, setLinkedChildren)}
+        <button className="primary" disabled={busy || !linkedChildren.length} onClick={() => void saveChildren()}>Save children</button>
+        <button className="secondary" onClick={() => setEditing("")}>Cancel</button>
+      </div>}
     </>}
   </Modal>;
 }

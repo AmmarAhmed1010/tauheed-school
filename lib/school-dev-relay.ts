@@ -30,9 +30,9 @@ export async function relaySchool(req: NextRequest, endpoint: "session" | "data"
       headers: {
         ...(cookies ? { Cookie: cookies } : {}),
         ...(req.method !== "GET" ? { Origin: REMOTE } : {}),
-        ...(["POST", "DELETE"].includes(req.method) ? { "Content-Type": "application/json" } : {}),
+        ...(["POST", "DELETE", "PATCH"].includes(req.method) ? { "Content-Type": "application/json" } : {}),
       },
-      ...(["POST", "DELETE"].includes(req.method) ? { body: await req.text() } : {}),
+      ...(["POST", "DELETE", "PATCH"].includes(req.method) ? { body: await req.text() } : {}),
     });
     const result = new NextResponse(await response.text(), {
       status: response.status,

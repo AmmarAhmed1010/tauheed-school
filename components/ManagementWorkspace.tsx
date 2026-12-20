@@ -39,9 +39,10 @@ import { DashboardCharts, SchoolRecords, ExpenseChart } from "./SchoolVisuals";
 import { ClassDetail, BranchDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { ResultCardsWorkspace } from "./ResultCards";
-import type { LoginRole } from "./LoginScreen";
+import { roleLabel, type LoginRole } from "./LoginScreen";
 import { schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import { RequirementsWorkspace } from "./RequirementsWorkspace";
+import * as A from "@/lib/academic";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -53,6 +54,11 @@ const pages = [
   { name: "Approval center", icon: ShieldCheck },
   { name: "Notice board", icon: Bell },
   { name: "Fee collection", icon: Wallet },
+  { name: "Result cards", icon: BookMarked },
+  { name: "Exams", icon: FileText },
+  { name: "Library", icon: Library },
+  { name: "Branches", icon: GraduationCap },
+  { name: "Expenses", icon: Activity },
 ];
 type ViewRow = {
   id: string;
@@ -80,6 +86,7 @@ const descriptions: Record<string, string> = {
   Students: "Admissions, class placement and guardian contacts.",
   "Result cards":
     "Published subject results, student report cards and PDF downloads.",
+  Exams: "Review examination papers and publish completed results.",
   Classes: "Class teachers and enrolment across your campuses.",
   "Subjects & books": "Subjects, assigned teachers and reading lists.",
   Attendance: "Mark and save a dated register for each class.",
@@ -401,10 +408,10 @@ export function ManagementWorkspace({
   role = "Management",
   demo = false,
   onSettings,
-  onRoleChange,
+  onRoleChange: _onRoleChange,
   onLogout,
 }: {
-  role?: "Management" | "Principal" | "IT";
+  role?: "Management" | "IT";
   demo?: boolean;
   onSettings: () => void;
   onRoleChange: (r: LoginRole) => void;
@@ -412,9 +419,7 @@ export function ManagementWorkspace({
 }) {
   const rolePages = role === "IT"
     ? pages.filter((p) => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"].includes(p.name))
-    : role === "Principal"
-      ? pages.filter((p) => ["Dashboard", "Calendar", "Fee collection", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board"].includes(p.name))
-      : pages;
+    : pages;
   const rolePrefix = role.toLowerCase();
   const [data, setData] = useState<M.ManagementData | null>(null),
     [page, setPage] = useState("Dashboard"),
@@ -615,22 +620,7 @@ export function ManagementWorkspace({
               <CircleHelp size={18} />
             </button>
             {!demo && <button className="icon" aria-label="Account settings" title="Account settings" onClick={onSettings}><Users size={18} /></button>}
-            <label className="role-switch">
-              <span>Switch role</span>
-              <select
-                aria-label="Switch role"
-                value={role}
-                onChange={(e) =>
-                  onRoleChange(e.target.value as LoginRole)
-                }
-              >
-                <option>Management</option>
-                <option>Teacher</option>
-                <option>Student</option>
-                <option>Principal</option>
-                <option>IT</option>
-              </select>
-            </label>
+            <span className="demo-pill">{roleLabel(role)}</span>
             <button
               className="icon notify"
               aria-label="Open notices"
@@ -704,6 +694,17 @@ export function ManagementWorkspace({
                 onClass={(id) => openRecord(id, "Classes", selected.id)}
               />
             )
+          ) : page === "Exams" ? (
+            <section className="parent-records">
+              {A.ensureAcademic(data).academic.exams.length === 0 && <p>No examinations recorded.</p>}
+              {A.ensureAcademic(data).academic.exams.map(e => <article key={e.id}>
+                <strong>{e.title} · {e.subject}</strong>
+                <p>{data.classes.find(c => c.id === e.classId)?.name} · {M.dateLabel(e.date)} · {e.published ? "Published" : "Private"}</p>
+                {!e.published && <button className="secondary" onClick={() => commit(
+                  d => A.publishSchoolExam(A.ensureAcademic(d), e.id), "Exam results published."
+                )}>Publish results</button>}
+              </article>)}
+            </section>
           ) : page === "Result cards" ? (
             <ResultCardsWorkspace
               key={campus + resultStudentId}
@@ -937,9 +938,8 @@ export function ManagementWorkspace({
               <li>Save notices as drafts, then publish when ready.</li>
             </ol>
             <p>
-              This is a frontend demo. There is no shared server, real payment
-              processing or authenticated access. Teacher and Student remain
-              separate preview screens.
+              School records are shared through the school service. Fee entries
+              record payments received by the school.
             </p>
             <button
               className="secondary"
@@ -1489,7 +1489,7 @@ function ManagementForm({
       { key: "fatherName", label: "Father name" },
       { key: "guardian", label: "Guardian name", required: true },
       { key: "phone", label: "Guardian phone", type: "tel", required: true },
-      { key: "email", label: "Student login email", type: "email" },
+      { key: "email", label: "Family contact email", type: "email" },
       note,
     ];
   if (target.page === "Classes")

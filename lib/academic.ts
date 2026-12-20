@@ -495,11 +495,16 @@ export function recordExamMark(
   return d;
 }
 export function publishExam(data: SchoolData, actor: Actor, examId: string) {
-  const d = structuredClone(data),
-    e = d.academic.exams.find((e) => e.id === examId);
+  const e = data.academic.exams.find((e) => e.id === examId);
   if (!e || (e.teacherId !== actor.id && e.createdBy !== actor.id))
     throw Error("This exam does not belong to this teacher.");
-  requireTeacher(d, actor, e.classId);
+  requireTeacher(data, actor, e.classId);
+  return publishSchoolExam(data, examId);
+}
+export function publishSchoolExam(data: SchoolData, examId: string) {
+  const d = structuredClone(data);
+  const e = d.academic.exams.find(e => e.id === examId);
+  if (!e) throw Error("Exam not found.");
   if (e.published) throw Error("Results are already published.");
   if (e.date > M.today()) throw Error("A future exam cannot be published.");
   const students = d.students.filter(

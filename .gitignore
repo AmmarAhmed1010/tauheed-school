@@ -12,3 +12,6 @@ android/**/build/
 android/*.jks
 android/*.keystore
 android/*.p12
+
+# Local Supabase CLI state
+supabase/.temp/

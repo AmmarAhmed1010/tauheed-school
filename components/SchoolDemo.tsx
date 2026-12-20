@@ -5,8 +5,9 @@ import { PortalWorkspace } from "./PortalWorkspace";
 import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
 import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
 import { AccountSettings } from "./AccountSettings";
+import { ParentWorkspace } from "./ParentWorkspace";
 
-type Account = { role: LoginRole; person_id: string | null; state_id?: "role-demo" };
+type Account = { role: LoginRole; person_id: string | null; student_ids?: string[]; state_id?: "role-demo" };
 export function SchoolDemo() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
@@ -89,8 +90,9 @@ export function SchoolDemo() {
   if (!account) return <LoginScreen onLogin={login} />;
   const role = account.role;
   return <>
-    {role === "Management" || role === "Principal" || role === "IT"
+    {role === "Management" || role === "IT"
       ? <ManagementWorkspace key={role} role={role} demo={!!account.state_id} onSettings={() => setSettings(true)} onRoleChange={() => void logout()} onLogout={() => void logout()} />
+      : role === "Parent" ? <ParentWorkspace onSettings={account.state_id ? undefined : () => setSettings(true)} onLogout={() => void logout()} />
       : <PortalWorkspace key={role} role={role} demo={!!account.state_id} onSettings={() => setSettings(true)} lockedPersonId={account.person_id || undefined}
           onRoleChange={() => void logout()} onLogout={() => void logout()} />}
     {settings && !account.state_id && <AccountSettings manage={role === "Management"} onClose={() => setSettings(false)} />}

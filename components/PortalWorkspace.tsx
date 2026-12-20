@@ -830,20 +830,7 @@ export function PortalWorkspace({
             <b>{page}</b>
           </div>
           <div className="top-right">
-            <label className="role-switch">
-              <span>Switch role</span>
-              <select
-                aria-label="Switch role"
-                value={role}
-                onChange={(e) => onRoleChange(e.target.value as Role)}
-              >
-                <option>Management</option>
-                <option>Teacher</option>
-                <option>Student</option>
-                <option>Principal</option>
-                <option>IT</option>
-              </select>
-            </label>
+            <span className="demo-pill">Teacher</span>
             <button
               className="icon"
               aria-label="Open notices"

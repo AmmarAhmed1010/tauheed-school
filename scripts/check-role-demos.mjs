@@ -1,6 +1,6 @@
 const password = process.env.SCHOOL_DEMO_TEST_PASSWORD;
 if (!password) throw Error("Set SCHOOL_DEMO_TEST_PASSWORD for this check.");
-const roles = ["Management", "Principal", "IT", "Teacher", "Student"];
+const roles = ["Management", "IT", "Teacher", "Parent"];
 async function check(origin, role) {
   const jar = new Map();
   async function call(path, method = "GET", body) {

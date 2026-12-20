@@ -1,5 +1,11 @@
 # Tauheed School
 
+## Mobile app
+
+The standalone React Native app lives in [mobile/](mobile/README.md), with
+independent dependencies and build configuration. The older WebView project
+remains in `android/`. See the mobile README for offline demo and APK builds.
+
 The Next.js website and Android app use Supabase Auth and Postgres through the school API. The Android app opens the live Vercel website and requires internet access.
 
 The primary site is https://tauheed-school.vercel.app. The secondary
@@ -17,31 +23,48 @@ with the client's real email, verify that login, then revoke the placeholder
 administrator. Use Manage campuses to add the first campus before adding
 teachers, classes and students.
 
+## Roles and family access
+
+The four roles are School Admin (stored as Management), IT, Teacher and Parent.
+School Admin combines the former Management and Principal workspaces. Students
+remain school records and have no login.
+
+In Account settings, a School Admin can create a Parent account and select
+one or more active students. Use Edit children to change the links later.
+Parents can switch between linked children to view attendance, homework,
+timetables, published results, fees, books and notices, and submit leave requests.
+The server filters records by the account's linked student IDs.
+
+Apply `supabase/migrations/202612200001_parent_roles.sql` before deploying
+this version. It converts Principal mappings to Management and removes Student
+school-access mappings. Auth identities are retained for review. Create parent
+accounts and link their children explicitly after migration.
+
 ## Role demo accounts
 
 The following accounts use the shared demo password **demo1234**.
 
 | Role | Email |
 | --- | --- |
-| Management | management.roles-demo@tauheed-school.example |
-| Principal | principal.roles-demo@tauheed-school.example |
+| School Admin | management.roles-demo@tauheed-school.example |
 | IT | it.roles-demo@tauheed-school.example |
 | Teacher | teacher.roles-demo@tauheed-school.example |
-| Student | student.roles-demo@tauheed-school.example |
+| Parent | parent.roles-demo@tauheed-school.example |
 
 These accounts use a separate fictional Supabase state. Changes made by
 demo users are shared with other demo users. They cannot access the main
 school state. Shared credentials are unsuitable for real school accounts.
 
-## Sign in as a teacher or student
+The updated Parent demo links two fictional children. Provision the new
+accounts with the updated provisioning script in the configured environment.
 
-1. In the Management workspace, add the teacher or student with their school login email. For an existing record, open it and save the school login email.
-2. In the Supabase dashboard, open Authentication → Users and create a user with the same email and a password. Confirm the email using the dashboard option or the confirmation email.
-3. Sign in at https://tauheed-school.vercel.app or in the Android app. The first sign-in links the confirmed email to the unique active school record. The app selects the role from that record.
+## Teacher sign-in
 
-Duplicate emails and inactive records cannot be linked automatically. An already linked account stays linked to its original record when a contact email changes. Manage the Auth user and its school_accounts mapping in Supabase when transferring access.
-
-Management, Principal and IT accounts require an explicit school_accounts entry for the Auth user ID. These privileged roles are never assigned by matching an email.
+Create a teacher record with a unique email. School Admin can create its
+linked account in Account settings. Alternatively, create and confirm a
+Supabase Auth user with the same email. The first sign-in links the active
+teacher record. Parent, School Admin and IT accounts require explicit mappings
+created through Account settings.
 
 ## Run locally
 
@@ -53,9 +76,9 @@ For a direct connection, copy .env.example to .env.local and set NEXT_PUBLIC_SUP
 
 ## Deployment
 
-Set the same three environment variables in Vercel and apply the SQL migration in supabase/migrations. SCHOOL_SEED_DEMO=true seeds fictional records only when the database has no school state. Leave it unset for an empty installation.
+Set the same three environment variables in Vercel. Follow [the Supabase cutover guide](supabase/README.md) to migrate and verify the relational backend before deploying this version.
 
-School records are stored in a revision-checked JSON row in Postgres. Concurrent edits can require a reload. Review authorization, auditing, backups and retention before using real student data. Rotate any credentials exposed during setup.
+School records are stored in related Postgres tables. Workspace revisions prevent concurrent edits from overwriting one another. Review authorization, auditing, backups and retention before using real student data. Rotate any credentials exposed during setup.
 
 ## Checks
 

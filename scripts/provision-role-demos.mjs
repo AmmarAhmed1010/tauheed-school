@@ -20,22 +20,24 @@ async function request(path, options = {}) {
 }
 const { createManagementSeed } = await import("../lib/management.ts");
 const { populateDemo } = await import("../lib/demo-population.ts");
-const data = populateDemo(createManagementSeed());
+const { ensureAcademic } = await import("../lib/academic.ts");
+const data = ensureAcademic(populateDemo(createManagementSeed()));
 const teacher = data.teachers.find(t => t.id === "t1");
 const student = data.students.find(s => s.id === "s1");
 if (!teacher || !student) throw Error("Demo seed identities are missing.");
 teacher.email = "teacher.roles-demo@tauheed-school.example";
 student.email = "student.roles-demo@tauheed-school.example";
-await request("/rest/v1/school_state?on_conflict=id", {
-  method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-  body: JSON.stringify({ id: "role-demo", revision: 0, data }),
+await request("/rest/v1/rpc/school_initialize_workspace", {
+  method: "POST", body: JSON.stringify({ p_school: "role-demo", p_data: data }),
 });
-const states = await request("/rest/v1/school_state?id=eq.role-demo&select=data");
-if (!states[0]?.data.teachers.some(t => t.id === "t1" && t.status !== "Inactive") ||
-    !states[0]?.data.students.some(s => s.id === "s1" && s.status === "Active"))
+const state = await request("/rest/v1/rpc/school_read_workspace", {
+  method: "POST", body: JSON.stringify({ p_school: "role-demo" }),
+});
+if (!state?.data.teachers.some(t => t.id === "t1" && t.status !== "Inactive") ||
+    !state?.data.students.some(s => s.id === "s1" && s.status === "Active"))
   throw Error("Demo identities are unavailable in the isolated state.");
 for (const [role, person_id] of [
-  ["Management", null], ["Principal", null], ["IT", null], ["Teacher", "t1"], ["Student", "s1"],
+  ["Management", null], ["IT", null], ["Teacher", "t1"], ["Parent", null],
 ]) {
   const email = role.toLowerCase() + ".roles-demo@tauheed-school.example";
   let user;
@@ -66,4 +68,4 @@ for (const [role, person_id] of [
   const mapping = await request(`/rest/v1/school_accounts?user_id=eq.${user.id}&select=user_id`);
   if (mapping.length) throw Error("A demo account unexpectedly has a main-school mapping.");
 }
-console.log("Five isolated role demo accounts are ready.");
+console.log("Four isolated role demo accounts are ready.");

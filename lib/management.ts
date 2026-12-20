@@ -97,7 +97,7 @@ export type Request = {
   status: "Pending" | "Approved" | "Declined";
   decisionNote: string;
   decidedOn?: string;
-  requesterRole?: "Teacher" | "Student";
+  requesterRole?: "Teacher" | "Student" | "Parent";
   requesterId?: string;
   classId?: string;
 };

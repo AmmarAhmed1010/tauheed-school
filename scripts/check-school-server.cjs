@@ -20,7 +20,7 @@ const A = require("../lib/academic.ts");
 const S = require("../lib/school-hosted.ts");
 const management = { role: "Management", person_id: null };
 const teacher = { role: "Teacher", person_id: "t1" };
-const student = { role: "Student", person_id: "s1" };
+const parent = { role: "Parent", person_id: null, student_ids: ["s1", "s2"] };
 let state = A.ensureAcademic(M.createManagementSeed());
 function save(account, proposed) {
   state = S.applySchool(state, account, proposed);
@@ -55,14 +55,14 @@ manage(d => M.addRequest(d, { name: "Integration request", person: "Teacher", br
 const request = state.requests.at(-1);
 manage(d => M.decideRequest(d, request.id, "Approved", "Reviewed"));
 const teacherActor = { role: "Teacher", id: "t1" };
-const studentActor = { role: "Student", id: "s1" };
 let view = S.viewSchool(state, teacher);
 save(teacher, A.saveTeacherRegister(view, teacherActor, "c1", M.today(), { s1: "Present", s2: "Absent" }));
 assert.equal(state.registers.find(r => r.classId === "c1" && r.date === M.today()).marks.s2, "Absent");
-view = S.viewSchool(state, student);
-save(student, A.sendRequest(view, studentActor, {
-  kind: "Leave", from: M.today(), to: M.today(), reason: "Integration leave",
-}));
+view = S.viewSchool(state, parent);
+save(parent, A.ensureAcademic(M.addRequest(view, {
+  name: "Student leave", person: "Child", branchId: "b1", requesterRole: "Parent",
+  requesterId: "s1", from: M.today(), to: M.today(), reason: "Integration leave",
+})));
 assert.ok(state.requests.some(r => r.requesterId === "s1" && r.reason === "Integration leave"));
 view = S.viewSchool(state, teacher);
 save(teacher, A.updateTeacherProfile(view, teacherActor, { phone: "03000000001", email: view.teachers.find(t => t.id === "t1").email }));
@@ -83,7 +83,7 @@ save(teacher, A.saveExamMarks(view, teacherActor, exam.id, [
 ]));
 view = S.viewSchool(state, teacher);
 save(teacher, A.publishExam(view, teacherActor, exam.id));
-assert.equal(S.viewSchool(state, student).academic.marks.find(m => m.examId === exam.id).score, 40);
+assert.equal(S.viewSchool(state, parent).academic.marks.find(m => m.examId === exam.id && m.studentId === "s1").score, 40);
 view = S.viewSchool(state, teacher);
 view = save(teacher, A.createHomework(view, teacherActor, {
   classId: "c1", title: "Integration homework", subject: "Mathematics",
@@ -91,15 +91,24 @@ view = save(teacher, A.createHomework(view, teacherActor, {
 }));
 const homework = state.academic.homework.find(h => h.title === "Integration homework");
 assert.ok(homework);
-view = S.viewSchool(state, student);
-save(student, A.submitHomework(view, studentActor, homework.id, "Answer"));
+state = A.submitHomework(state, { role: "Student", id: "s1" }, homework.id, "Answer");
 const submission = state.academic.submissions.find(s => s.homeworkId === homework.id);
 assert.ok(submission);
 view = S.viewSchool(state, teacher);
 save(teacher, A.gradeHomework(view, teacherActor, submission.id, 8, "Good work"));
 assert.equal(state.academic.submissions.find(s => s.id === submission.id).score, 8);
-assert.equal(S.viewSchool(state, student).students.length, 1);
-assert.ok(S.viewSchool(state, student).students.every(s => s.id === "s1"));
+assert.deepEqual(S.viewSchool(state, parent).students.map(s => s.id).sort(), ["s1", "s2"]);
+assert.ok(S.viewSchool(state, parent).academic.marks.every(m => ["s1", "s2"].includes(m.studentId)));
+assert.ok(S.viewSchool(state, parent).academic.exams.every(e => e.published));
+assert.ok(S.viewSchool(state, parent).registers.every(r => Object.keys(r.marks).every(id => ["s1", "s2"].includes(id))));
 assert.ok(S.viewSchool(state, teacher).students.every(s => s.email === ""));
-assert.throws(() => S.applySchool(state, student, S.viewSchool(state, student)), /not permitted/);
+assert.throws(() => S.applySchool(state, parent, S.viewSchool(state, parent)), /permitted/);
+const restricted = { role: "Parent", person_id: null, student_ids: ["s1"] };
+const restrictedView = S.viewSchool(state, restricted);
+assert.deepEqual(restrictedView.students.map(s => s.id), ["s1"]);
+assert.ok(restrictedView.academic.marks.every(m => m.studentId === "s1"));
+assert.throws(() => S.applySchool(state, restricted, A.ensureAcademic(M.addRequest(restrictedView, {
+  name: "Student leave", person: "Other", branchId: "b1", requesterRole: "Parent",
+  requesterId: "s2", from: M.today(), to: M.today(), reason: "Unauthorized",
+}))), /linked child/);
 console.log("Passed server persistence rules for management modules, attendance, requests, exams, homework and role scope.");

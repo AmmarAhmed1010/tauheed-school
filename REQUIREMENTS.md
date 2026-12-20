@@ -1,55 +1,65 @@
-# Tauheed School desktop and Android requirements
+# Tauheed School scope
 
 ## Goal
 
-Ship the existing school demo as an installable Windows desktop app and an Android app published on Google Play. Both apps use the same school workflows and bundled sample data.
+Keep the school management portal focused on the four roles below. Each role sees only its permitted tabs and records.
 
-## Technology and deliverables
+## School Admin
 
-| Component | Technology | Deliverable |
-| --- | --- | --- |
-| Shared application | Existing Next.js, React and TypeScript | Static build bundled into both apps |
-| Windows desktop | Tauri 2 with the Windows system webview | An installable Windows `.exe` or `.msi` |
-| Android mobile | Capacitor with Android Studio | A signed Android App Bundle (`.aab`) for Google Play |
+The School Admin has only these main tabs.
 
-Tauri is a framework that packages a web frontend into a desktop application. It displays the bundled interface in a system webview within its own application window. The school screens and rules stay in React and TypeScript. Tauri supplies the desktop window, installer and access to operating system features when needed. [Tauri overview](https://v2.tauri.app/start/) · [Tauri Windows packaging](https://v2.tauri.app/distribute/windows-installer/)
+| Tab | Scope |
+| --- | --- |
+| Fees | Issue student fee vouchers, record payments, and view balances and receipts. |
+| Calendar | Create and view school events and important dates. |
+| Teacher | Manage teacher records, contact details, and status. |
+| Student | Admit and manage students, class assignments, roll numbers, and guardian details. |
+| Classes | Manage classes, assigned teachers, student rosters, subjects, and timetables. |
+| Attendance | View and save dated class attendance registers. |
+| Approval Center | Review, approve, or decline requests with a review note. |
+| Notification | Create and publish school announcements for the intended audience. |
 
-Use the existing Next.js static build as the input for both packages. Bundle the application assets so the installed demo can launch and run its core workflows without a hosted Next.js server or internet connection. Windows packaging uses the Tauri prerequisites, including Rust and the Windows build tools. Android packaging uses the Capacitor-supported Android Studio and SDK toolchain. [Tauri Next.js guide](https://v2.tauri.app/start/frontend/nextjs/) · [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) · [Capacitor Android setup](https://capacitorjs.com/docs/android)
+## Teacher
 
-## Functional requirements
+Show only the work related to the signed-in teacher.
 
-- Preserve the Management, Teacher and Student roles and their existing demo workflows. These include admissions, classes, attendance, fees, homework, examinations, library loans, requests, notices and result cards.
-- Preserve the rules for Excel marks imports and result publication. A student can see only their own published results within the demo UI.
-- Seed each installation with fictional school records. Persist changes locally across app restarts and retain them on a normal app update. Changes on one device stay on that device.
-- Label the app as a demo. The existing role selector and demo sign-in are for previewing workflows. Real school records and cross-device sync require a separate backend with authentication and server-side access control.
+- **My Classes** — assigned classes, subjects, students, and timetables.
+- **My Students** — students in assigned classes and relevant guardian details.
+- **Attendance** — mark and save attendance for assigned classes.
+- **Homework** — set assignments, review responses, and record marks and feedback.
+- **Exams** — manage assigned exams, enter or import marks, and publish completed results.
+- **Result Cards** — view, print, and download published results for assigned students.
+- **Leave Requests** — submit leave requests and view decisions.
+- **Calendar** and **Notifications** — view school events and relevant announcements.
+- **My Profile** — view and update permitted personal contact details.
 
-## Platform requirements
+## Parent
 
-### Windows
+Show the names of the children linked to the signed-in parent. Let the parent select a child and view that child's information.
 
-- Install and launch Tauheed School in its own desktop window through the Windows installer.
-- Support keyboard and mouse use for registers, tables and forms.
-- Verify Excel template downloads and marks imports, PDF exports, and printing of result cards and fee vouchers.
+- **Overview** — child name, class, roll number, and key school information.
+- **Attendance** — the selected child's attendance records.
+- **Homework** — assignments, due dates, marks, and teacher feedback.
+- **Timetable** — the child's class schedule.
+- **Results** — published result cards, with print and PDF download.
+- **Fees** — vouchers, payments, outstanding balances, and voucher downloads.
+- **Leave** — submit a request for the child and view its status.
+- **Notifications** — announcements relevant to the family.
 
-### Android
+Parents can access only their linked children's records. Students remain school records and have no separate login.
 
-- Provide touch-friendly navigation, forms and readable layouts for the existing roles. Support the Android Back action.
-- Allow teachers to select an Excel marks file through the Android file picker. Let users save or share generated PDFs and Excel exports through Android.
-- Test a release build on a physical Android device, including fresh install, relaunch, file handling and use without a network connection.
+## IT
 
-## Release acceptance
+The IT role has only these main tabs.
 
-- The existing checks and shared static build pass.
-- A fresh Windows installation can launch the demo and complete an attendance or marks workflow, then reopen with the saved changes.
-- An Android build installed through a Play test track can sign in with demo access, load a student's published result, and share its PDF. Verify local changes survive an app update.
-- The production Android release uses a stable application ID and a signed `.aab`. Complete the required Play Console testing for the publisher account, store listing, app access instructions, content rating, target audience, privacy policy and Data safety declarations. Verify the target Android API required at submission and complete the Google Play production rollout. [Android app signing](https://developer.android.com/studio/publish/app-signing) · [Play target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878) · [Play Console app content](https://support.google.com/googleplay/android-developer/answer/9859455)
+- **Teacher** — teacher records.
+- **Student** — student records.
+- **Attendance** — class attendance registers.
+- **Approval Center** — review and decide requests.
 
-The first release targets Windows and Android with fictional data and no cross-device sync.
+## Scope boundaries
 
-## Role navigation
-
-- Principal can open Calendar, Fee collection, Teachers, Students, Classes, Attendance, Approval center and Notice board.
-- IT can open Teachers, Students, Attendance and Approval center.
-- Teacher uses the existing teacher workspace for assigned classes, attendance, homework, exams and requests.
-- Principal and IT have a dashboard and can switch roles through demo sign-in. Their navigation uses the existing management screens.
-- Role selection and page restrictions are for the demo UI. Production access requires server-side authorization.
+- Keep the listed tabs and their supporting workflows. Use details within a tab where appropriate.
+- Dashboard, Library, Expenses, Branches, standalone Exams and Result Cards for School Admin, and other unlisted modules are outside the current navigation scope.
+- Account settings and sign-out may remain available as account controls.
+- Enforce role permissions and parent-child links on the server. Keep unpublished results private and validate imported marks before saving or publishing.

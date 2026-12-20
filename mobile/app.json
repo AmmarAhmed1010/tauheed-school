@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Tauheed School",
+    "slug": "tauheed-school-mobile",
+    "scheme": "tauheed-school",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/tauheed-icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#5849D3",
+        "foregroundImage": "./assets/tauheed-foreground.png"
+      },
+      "package": "app.tauheed.school.mobile",
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-router",
+      "expo-status-bar"
+    ]
+  }
+}
