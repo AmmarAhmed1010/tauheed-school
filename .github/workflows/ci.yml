@@ -133,6 +133,9 @@ jobs:
           ((github.event_name == 'push' && vars.ENABLE_WEB_RELEASE == 'true') ||
            (github.event_name == 'workflow_dispatch' && inputs.release_web)) }}
     uses: ./.github/workflows/web-release.yml
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PRIMARY_BYPASS_SECRET: ${{ secrets.VERCEL_PRIMARY_BYPASS_SECRET }}
 
   android-build:
     name: Android build
