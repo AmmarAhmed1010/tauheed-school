@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
-import * as M from '../lib/management.ts';
-import {populateDemo} from '../lib/demo-population.ts';
+import * as M from './fixtures/management.ts';
+import {populateDemo} from './fixtures/population.ts';
 import {resultSessions,buildResultCard} from '../lib/result-cards.ts';
 import {createResultCardPdf} from '../lib/result-card-pdf.ts';
 import {PDFDocument} from 'pdf-lib';

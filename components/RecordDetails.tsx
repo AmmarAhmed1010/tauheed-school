@@ -3,21 +3,27 @@ import { useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { useRecordQuery, useSearchText } from "@/lib/records-client";
 import { balance, currency, dateLabel, type Branch } from "@/lib/management";
-import type { ClassDetail, ClassItem, ClassItems, FeeDetail, RecordRole, SearchPage, StudentDetail } from "@/lib/school-records-types";
+import type { ClassDetail, ClassItem, ClassItems, FeeDetail, RecordRole, SearchPage, SearchRecord, StudentDetail } from "@/lib/school-records-types";
 import { Badge } from "./SchoolBadge";
 import { RecordModal } from "./RecordModal";
 import { RecordFeedback, SearchInput } from "./RecordControls";
 import { ClassRecordForm, PaymentRecordForm, StudentRecordForm, SubjectRecordForm } from "./RecordForms";
+import { StudentReportView } from "./StudentReports";
+import { StudentIdCard } from "./StudentIdCard";
 
 export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onResults }: {
   id: string; role: RecordRole; campus: string; onClose: () => void; onChanged: () => void; onResults: (studentId: string) => void;
 }) {
   const query = useRecordQuery<StudentDetail>("student", { id });
   const [edit, setEdit] = useState(false);
+  const [report, setReport] = useState(false);
   function reload() {
     if (!edit || window.confirm("Discard this draft and load the latest student record?")) query.refresh();
   }
   const student = query.data?.record;
+  if (report) return <RecordModal title={`${student?.name || "Student"}’s report`} onClose={onClose}>
+    <StudentReportView id={id} onBack={() => setReport(false)} />
+  </RecordModal>;
   return <RecordModal title={student?.name || "Student record"} onClose={onClose}>
     <RecordFeedback {...query} onRetry={query.refresh}>
       {student && query.data && (edit ? <StudentRecordForm key={query.data.revision} record={student} classroom={query.data.class}
@@ -30,8 +36,11 @@ export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onRe
             {role === "Management" && <><div><dt>Contact email</dt><dd>{student.email || "Not provided"}</dd></div>
               <div><dt>Notes</dt><dd>{student.note || "None"}</dd></div></>}
           </dl>
+          <StudentIdCard student={student} className={query.data.class.name} />
           <div className="dialog-actions">{role === "Management" && <><button className="primary" onClick={() => setEdit(true)}>Edit student</button>
             <button className="secondary" onClick={() => onResults(id)}>View result card</button></>}
+            {role !== "IT" && <button className="secondary" onClick={() => setReport(true)}>
+              {role === "Teacher" && student.status === "Active" ? `Update ${student.name}’s report` : `View ${student.name}’s report`}</button>}
             <button className="secondary" onClick={query.refresh}>Refresh record</button></div>
         </div>)}
     </RecordFeedback>
@@ -90,16 +99,21 @@ export function ClassRecordDialog({ id, branches, role, onClose, onChanged }: {
   const [tab, setTab] = useState("Overview");
   const [edit, setEdit] = useState(false);
   const [admit, setAdmit] = useState(false);
+  const [admittedId, setAdmittedId] = useState("");
   const [subjectEdit, setSubjectEdit] = useState<ClassItem | null>(null);
   const [subjectNew, setSubjectNew] = useState(false);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
+  const [reportStudent, setReportStudent] = useState<SearchRecord | null>(null);
   const { query: text, ready } = useSearchText(search);
   const roster = useRecordQuery<SearchPage>("class-students", { id, q: text, limit: 20, offset }, tab === "Students" && ready && !edit);
   const subjects = useRecordQuery<ClassItems>("class-subjects", { id }, tab === "Subjects" && !edit);
   const timetable = useRecordQuery<ClassItems>("class-timetable", { id }, tab === "Timetable" && !edit);
   const classroom = query.data?.record;
   function reload() { if (!edit || window.confirm("Discard this draft and load the latest class?")) query.refresh(); }
+  if (reportStudent) return <RecordModal title={`${reportStudent.name}’s report`} onClose={onClose}>
+    <StudentReportView id={reportStudent.id} onBack={() => setReportStudent(null)} />
+  </RecordModal>;
   return <RecordModal title={classroom?.name || "Class details"} onClose={onClose}>
     <RecordFeedback {...query} onRetry={query.refresh}>
       {classroom && query.data && (edit ? <ClassRecordForm key={query.data.revision} record={classroom} branches={branches} revision={query.data.revision}
@@ -107,19 +121,22 @@ export function ClassRecordDialog({ id, branches, role, onClose, onChanged }: {
         : <div className="management-detail">
           <nav className="records-detail-tabs" aria-label="Class information">{["Overview", "Students", "Subjects", "Timetable"].map(name =>
             <button type="button" key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>{name}</button>)}</nav>
-          {tab === "Overview" && <><dl><div><dt>Campus</dt><dd>{branches.find(item => item.id === classroom.branchId)?.name || "Not assigned"}</dd></div>
+          {tab === "Overview" && <><dl>
             <div><dt>Class teacher</dt><dd>{query.data.teacherName || "Not assigned"}</dd></div><div><dt>Active students</dt><dd>{query.data.studentCount}</dd></div></dl>
             {role === "Management" && <button className="primary" onClick={() => setEdit(true)}>Edit class</button>}
             <p className="scope-note">Open a section above to load its records.</p></>}
           {tab === "Students" && <>
-            {role === "Management" && !admit && <button className="primary" onClick={() => setAdmit(true)}>Admit student to this class</button>}
-            {admit ? <><StudentRecordForm revision={query.data.revision} classroom={classroom} campus={classroom.branchId}
+            {role === "Management" && !admit && !admittedId && <button className="primary" onClick={() => setAdmit(true)}>Admit student to this class</button>}
+            {admittedId ? <><CreatedStudentCard id={admittedId} /><button className="secondary" onClick={() => setAdmittedId("")}>Back to class</button></> :
+              admit ? <><StudentRecordForm revision={query.data.revision} classroom={classroom} campus={classroom.branchId}
               onReload={() => { if (window.confirm("Discard this admission draft and load the latest class?")) { setAdmit(false); query.refresh(); } }}
-              onSaved={() => { setAdmit(false); query.refresh(); roster.refresh(); onChanged(); }} />
+              onSaved={result => { setAdmit(false); setAdmittedId(result.id); query.refresh(); roster.refresh(); onChanged(); }} />
               <button className="secondary" onClick={() => setAdmit(false)}>Cancel admission</button></> : <>
             <SearchInput label="Search class students" value={search} onChange={value => { setSearch(value); setOffset(0); }} placeholder="Name, student ID or roll number" />
             <RecordFeedback loading={!ready || roster.loading} error={roster.error} onRetry={roster.refresh}>
-              {roster.data?.items.map(student => <article className="records-compact-row" key={student.id}><span><strong>{student.name}</strong><small>Roll {student.roll}</small></span><Badge text={student.status || "Active"} /></article>)}
+              {roster.data?.items.map(student => <article className="records-compact-row" key={student.id}><span><strong>{student.name}</strong><small>Roll {student.roll}</small></span><Badge text={student.status || "Active"} />
+                {role !== "IT" && <button className="secondary" onClick={() => setReportStudent(student)}>
+                  {role === "Teacher" && student.status === "Active" ? `Update ${student.name}’s report` : `View ${student.name}’s report`}</button>}</article>)}
               {roster.data?.items.length === 0 && <p>No matching students in this class.</p>}
               <div className="records-pagination"><button className="secondary" disabled={!offset} onClick={() => setOffset(n => Math.max(0, n - 20))}>Previous</button>
                 <span>Page {Math.floor(offset / 20) + 1}</span><button className="secondary" disabled={!roster.data?.hasMore} onClick={() => setOffset(n => n + 20)}>Next</button></div>
@@ -146,4 +163,11 @@ export function ClassRecordDialog({ id, branches, role, onClose, onChanged }: {
         </div>)}
     </RecordFeedback>
   </RecordModal>;
+}
+
+function CreatedStudentCard({ id }: { id: string }) {
+  const query = useRecordQuery<StudentDetail>("student", { id });
+  return <RecordFeedback {...query} onRetry={query.refresh}>
+    {query.data && <StudentIdCard student={query.data.record} className={query.data.class.name} />}
+  </RecordFeedback>;
 }

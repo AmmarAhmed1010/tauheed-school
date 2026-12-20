@@ -1,5 +1,5 @@
 export type Role = "Management" | "IT" | "Teacher" | "Parent";
-export type Account = { role: Role; person_id: string | null; student_ids?: string[] };
+export type Account = { role: Role; person_id: string | null; student_ids?: string[]; name?: string };
 export type Mark = "Present" | "Late" | "Absent" | "Excused";
 export type SchoolData = {
   version: 1;

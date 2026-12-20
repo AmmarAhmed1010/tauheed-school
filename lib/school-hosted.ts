@@ -150,6 +150,8 @@ export function applyPortal(d: A.SchoolData, account: Account, proposed: A.Schoo
 
 export function applySchool(d: A.SchoolData, account: Account, proposed: A.SchoolData): A.SchoolData {
   if (!proposed || proposed.version !== 1 || !proposed.academic) throw Error("Invalid school data.");
+  if (account.role === "Management" && !equal(d.branches, proposed.branches))
+    throw Error("School settings cannot be changed through this workspace.");
   if (account.role === "Parent") {
     const before = viewSchool(d, account);
     const added = additions(before.requests, proposed.requests);

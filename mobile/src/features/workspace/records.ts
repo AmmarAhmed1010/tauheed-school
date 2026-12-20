@@ -27,17 +27,17 @@ export function rowsFor(section: Section, d: SchoolData, profileId?: string): Ro
   const days = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   switch (section) {
     case "overview": return d.students.map(s => ({ id: s.id, title: s.name,
-      subtitle: classroom(s.classId) + " · Roll " + s.roll, detail: "School: " + name(d.branches, d.classes.find(c => c.id === s.classId)?.branchId || "") }));
+      subtitle: classroom(s.classId) + " · Roll " + s.roll }));
     case "calendar": return [...d.events].sort((a, b) => a.date.localeCompare(b.date)).map(e => ({
       id: e.id, title: e.title, subtitle: e.date + " · " + (e.time || "All day"), detail: [e.location, e.note].filter(Boolean).join("\n") }));
     case "teachers": return d.teachers.map(t => ({ id: t.id, title: t.name, subtitle: t.subject, status: t.status,
-      detail: [name(d.branches, t.branchId), t.email, t.phone].filter(Boolean).join("\n") }));
+      detail: [t.email, t.phone].filter(Boolean).join("\n") }));
     case "profile": return d.teachers.filter(t => t.id === profileId).map(t => ({ id: t.id, title: t.name,
       subtitle: t.subject, detail: [t.email, t.phone].filter(Boolean).join("\n"), status: t.status }));
-    case "students": return d.students.map(s => ({ id: s.id, title: s.name,
+    case "students": case "reports": return d.students.map(s => ({ id: s.id, title: s.name,
       subtitle: "Class " + classroom(s.classId) + " · Roll " + s.roll, status: s.status,
       detail: [s.guardian, s.phone, s.email].filter(Boolean).join("\n") }));
-    case "classes": return d.classes.map(c => ({ id: c.id, title: c.name, subtitle: name(d.branches, c.branchId),
+    case "classes": return d.classes.map(c => ({ id: c.id, title: c.name, subtitle: "Class teacher: " + teacher(c.teacherId),
       detail: ["Teacher: " + teacher(c.teacherId), "Students: " + d.students.filter(s => s.classId === c.id).map(s => s.name).join(", "),
         "Subjects: " + d.subjects.filter(s => s.classId === c.id).map(s => s.name + " · " + teacher(s.teacherId)).join(", "),
         "Timetable: " + d.academic.lessons.filter(l => l.classId === c.id).map(l =>

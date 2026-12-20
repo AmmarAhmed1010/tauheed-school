@@ -205,11 +205,10 @@ function portalRows(
       id: c.id,
       kind: "class",
       title: c.name,
-      info: d.branches.find((b) => b.id === c.branchId)?.name || "",
+      info: "Class",
       extra: `${d.students.filter((s) => s.classId === c.id && s.status === "Active").length} active students`,
       status: "Assigned",
       fields: [
-        ["Campus", d.branches.find((b) => b.id === c.branchId)?.name || ""],
         ["Class teacher", staff(c.teacherId)],
         [
           "Subjects",
@@ -551,13 +550,13 @@ function portalRows(
 }
 export function PortalWorkspace({
   role,
-  demo = false,
+  displayName,
   onSettings,
   lockedPersonId,
   onLogout,
 }: {
   role: ActorRole;
-  demo?: boolean;
+  displayName?: string;
   onSettings: () => void;
   onRoleChange: (r: Role) => void;
   lockedPersonId?: string;
@@ -581,18 +580,7 @@ export function PortalWorkspace({
         setData(next);
         const route = window.location.hash.slice(1),
           [path, q] = route.split("?");
-        const requested = new URLSearchParams(q).get("person");
-        const people =
-          role === "Teacher"
-            ? next.teachers.filter((t) => t.status !== "Inactive")
-            : next.students.filter((s) => s.status === "Active");
-        const fallback = role === "Teacher" ? "t1" : "s1";
-        setPersonId(
-          lockedPersonId || people.find((p) => p.id === requested)?.id ||
-            people.find((p) => p.id === fallback)?.id ||
-            people[0]?.id ||
-            "",
-        );
+        setPersonId(lockedPersonId || "");
         setPage(
           (role === "Student" && path.split("/")[1] === "academic-record"
             ? "Result card"
@@ -726,14 +714,9 @@ export function PortalWorkspace({
             <span><b>Tauheed School</b><small>{role} workspace</small></span>
           </button>
           <div className="top-right">
-            {!lockedPersonId && <label className="management-campus"><span>Viewing</span>
-              <select aria-label="Preview person" value={personId} onChange={event => go("Dashboard", event.target.value)}>
-                {(role === "Teacher" ? data?.teachers : data?.students)?.filter(person => person.status !== "Inactive").map(person => <option value={person.id} key={person.id}>{person.name}</option>)}
-              </select>
-            </label>}
-            <span className="workspace-person">{person?.name || role}</span>
+            <span className="workspace-person">{displayName || person?.name || role}</span>
             <button className="icon" aria-label="Open notices" onClick={() => go("Notice board")}><Bell size={21} /></button>
-            {!demo && <button className="icon" aria-label="Account settings" onClick={onSettings}><Users size={21} /></button>}
+            <button className="icon" aria-label="Account settings" onClick={onSettings}><Users size={21} /></button>
             <button className="icon" aria-label="Sign out" onClick={onLogout}><LogOut size={21} /></button>
           </div>
         </header>
@@ -1103,10 +1086,6 @@ function Profile({
       ? [
           ["Name", teacher.name],
           ["Subject", teacher.subject],
-          [
-            "Campus",
-            d.branches.find((b) => b.id === teacher.branchId)?.name || "—",
-          ],
           ["Phone", teacher.phone || "Not provided"],
           ["Email", teacher.email || "Not provided"],
           ["Status", teacher.status],
@@ -1864,7 +1843,7 @@ function PortalDetail({
           </p>
         )}
         <p className="print-note">
-          Tauheed School · demo record · printed {M.dateLabel(M.today())}
+          Tauheed School · printed {M.dateLabel(M.today())}
         </p>
       </div>
     </Modal>

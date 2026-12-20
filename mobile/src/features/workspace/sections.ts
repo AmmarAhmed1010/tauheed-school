@@ -3,7 +3,7 @@ import type { IconName } from "../../ui/theme";
 
 export type Section = "overview" | "fees" | "calendar" | "teachers" | "students" |
   "classes" | "attendance" | "approvals" | "notifications" | "homework" |
-  "exams" | "results" | "leave" | "timetable" | "profile";
+  "exams" | "results" | "leave" | "timetable" | "profile" | "reports";
 type Tab = { id: Section; label: string; icon: IconName };
 const tabs: Record<Section, Tab> = {
   overview: { id: "overview", label: "Overview", icon: "person-outline" },
@@ -18,14 +18,15 @@ const tabs: Record<Section, Tab> = {
   homework: { id: "homework", label: "Homework", icon: "book-outline" },
   exams: { id: "exams", label: "Exams", icon: "document-text-outline" },
   results: { id: "results", label: "Result Cards", icon: "ribbon-outline" },
+  reports: { id: "reports", label: "Student reports", icon: "document-text-outline" },
   leave: { id: "leave", label: "Leave", icon: "calendar-outline" },
   timetable: { id: "timetable", label: "Timetable", icon: "time-outline" },
   profile: { id: "profile", label: "My Profile", icon: "person-circle-outline" }
 };
 const byRole: Record<Role, Section[]> = {
-  Management: ["fees", "calendar", "teachers", "students", "classes", "attendance", "approvals", "notifications"],
+  Management: ["fees", "calendar", "teachers", "students", "classes", "attendance", "reports", "approvals", "notifications"],
   IT: ["teachers", "students", "attendance", "approvals"],
-  Teacher: ["classes", "students", "attendance", "homework", "exams", "results", "leave", "calendar", "notifications", "profile"],
+  Teacher: ["classes", "students", "reports", "attendance", "homework", "exams", "results", "leave", "calendar", "notifications", "profile"],
   Parent: ["overview", "attendance", "homework", "timetable", "results", "fees", "leave", "notifications"]
 };
 export function available(role: Role): Tab[] {

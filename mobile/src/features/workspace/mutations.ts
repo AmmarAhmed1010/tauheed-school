@@ -1,6 +1,6 @@
 import { Account, balance, localDay, Mark, SchoolData } from "../../types/school";
 export type Action = "attendance" | "approve" | "decline" | "payment" | "notice" | "event" | "leave" |
-  "teacherLeave" | "teacher" | "student" | "class" | "campus" | "fees" | "editTeacher" |
+  "teacherLeave" | "teacher" | "student" | "class" | "fees" | "editTeacher" |
   "editStudent" | "editClass" | "subject" | "lesson" | "homework" | "grade" | "exam" |
   "examMarks" | "publishExam" | "profile" | "editSubject" | "editLesson";
 export type Values = Record<string, string>;
@@ -15,7 +15,7 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
   const need = (key: string) => { if (!v(key)) throw new Error(`Enter ${key}.`); return v(key); };
   const day = localDay();
   const admin = account.role === "Management";
-  if (["notice", "event", "payment", "teacher", "student", "class", "campus", "fees",
+  if (["notice", "event", "payment", "teacher", "student", "class", "fees",
     "editClass", "subject", "lesson", "editSubject", "editLesson"].includes(action) && !admin) throw new Error("Access denied.");
   if (["editTeacher", "editStudent"].includes(action) && !admin && account.role !== "IT") throw new Error("Access denied.");
   if (["homework", "grade", "exam", "examMarks", "publishExam", "profile"].includes(action) && account.role !== "Teacher")
@@ -69,10 +69,6 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
     if (account.role !== "Teacher" || !t || to < from) throw new Error("Choose valid leave dates.");
     d.requests.unshift({ id: id(), name: "Teacher leave", branchId: t.branchId, person: t.name,
       from, to, reason: need("reason"), status: "Pending", decisionNote: "", requesterRole: "Teacher", requesterId: t.id });
-  } else if (action === "campus") {
-    const name = need("name");
-    if (d.branches.some(b => b.name.toLowerCase() === name.toLowerCase())) throw new Error("Campus already exists.");
-    d.branches.push({ id: id(), name, address: need("address"), active: true });
   } else if (action === "fees") {
     const classId = need("classId"), month = need("month"), amount = Number(need("amount"));
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isFinite(amount) || amount <= 0 ||
@@ -84,7 +80,7 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
     students.forEach(s => d.fees.push({ id: id(), studentId: s.id, month, amount, payments: [] }));
   } else if (action === "teacher") {
     const branchId = need("branchId");
-    if (!d.branches.some(b => b.id === branchId && b.active)) throw new Error("Choose an active campus.");
+    if (!d.branches.some(b => b.id === branchId && b.active)) throw new Error("School settings are unavailable. Please retry.");
     const email = v("email").toLowerCase();
     if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || [...d.teachers, ...d.students].some(p => p.email?.toLowerCase() === email)))
       throw new Error("Enter a unique valid email.");
@@ -101,7 +97,7 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
     if (!d.branches.some(b => b.id === branchId && b.active) ||
       d.classes.some(c => c.branchId === branchId && c.name.toLowerCase() === name.toLowerCase()) ||
       (teacherId && !d.teachers.some(t => t.id === teacherId && t.branchId === branchId && t.status !== "Inactive")))
-      throw new Error("Choose an active campus, unique class name and matching teacher.");
+      throw new Error("Enter a unique class name and select an assigned teacher.");
     d.classes.push({ id: id(), name, branchId, teacherId });
   } else if (action === "editTeacher") {
     const t = d.teachers.find(t => t.id === v("id"));
@@ -121,7 +117,7 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
   } else if (action === "editClass") {
     const c = d.classes.find(c => c.id === v("id"));
     if (!c || (v("teacherId") && !d.teachers.some(t => t.id === v("teacherId") && t.branchId === c.branchId && t.status !== "Inactive")))
-      throw new Error("Choose a teacher from this campus.");
+      throw new Error("Choose a teacher assigned to this class.");
     c.name = need("name"); c.teacherId = v("teacherId");
   } else if (action === "subject" || action === "editSubject") {
     const classId = need("classId"), teacherId = need("teacherId");

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       release_web:
-        description: Release both web projects after checks
+        description: Release Tauheed School after checks
         type: boolean
         default: false
       android_profile:
@@ -44,6 +44,8 @@ jobs:
       - run: npm run check
       - run: npm run check:master
       - run: npm run check:records
+      - run: npm run check:student-id
+      - run: npm run check:reports
       - run: node --test scripts/ci/*.test.mjs
       - run: npm run build
 

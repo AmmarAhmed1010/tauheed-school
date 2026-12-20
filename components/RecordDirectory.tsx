@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Download, GraduationCap, Plus, Search, Wallet } from "lucide-react";
 import { fetchRecords, useRecordQuery, useSearchText } from "@/lib/records-client";
 import { currency, today, type Branch } from "@/lib/management";
-import type { Bootstrap, FeeSummary, RecordRole, SearchPage, SearchRecord } from "@/lib/school-records-types";
+import type { Bootstrap, CommandResult, FeeSummary, RecordRole, SearchPage, SearchRecord } from "@/lib/school-records-types";
 import { Badge } from "./SchoolBadge";
 import { RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
 import { RecordModal } from "./RecordModal";
@@ -27,7 +27,7 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
   const [formVersion, setFormVersion] = useState(0);
   const [exporting, setExporting] = useState(false);
   const { query, ready } = useSearchText(state.search);
-  const requested = !!(state.search.trim() || state.classroom || state.month || state.status || (kind === "classes" && campus));
+  const requested = !!(state.search.trim() || state.classroom || state.month || state.status || kind === "classes");
   const result = useRecordQuery<SearchPage>(kind, { q: query, campus, classId: state.classroom?.id || "", month: state.month, status: state.status, offset: state.offset, limit: 20 }, requested && ready);
   const summary = useRecordQuery<FeeSummary>("fee-summary", { campus, month: state.month }, kind === "fees");
   const title = kind === "students" ? "Students" : kind === "classes" ? (role === "Teacher" ? "My classes" : "Classes") : "School fees";
@@ -61,12 +61,12 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
     if (window.confirm("Discard this draft and reload the latest school information?")) { onChanged(); setFormVersion(n => n + 1); }
   }
   return <>
-    <div className="pagehead"><div><h1>{title}</h1><p>{kind === "classes" ? "Choose a campus or search for a class." : kind === "students" ? "Search for a student or browse a selected class." : "Find a student or enter a voucher number."}</p></div>
+    <div className="pagehead"><div><h1>{title}</h1><p>{kind === "classes" ? "Browse classes or search by name." : kind === "students" ? "Search for a student or browse a selected class." : "Find a student or enter a voucher number."}</p></div>
       {role === "Management" && <button type="button" className="primary" onClick={() => { setCreate(true); setMessage(""); }}><Plus size={18} />{addLabel}</button>}
     </div>
     {message && <p className="records-notice" role="status">{message}</p>}
     {kind === "fees" && <RecordFeedback {...summary} onRetry={summary.refresh}>
-      {summary.data && <><p className="scope-note">School totals · {state.month || "All fee months"} · {campus ? "Selected campus" : "All campuses"}</p>
+      {summary.data && <><p className="scope-note">School totals · {state.month || "All fee months"}</p>
         <section className="records-fee-summary" aria-label="Fee summary"><div><span>Total issued</span><strong>{currency(summary.data.issued)}</strong></div>
         <div><span>Collected</span><strong>{currency(summary.data.paid)}</strong></div><div><span>Outstanding</span><strong>{currency(summary.data.balance)}</strong></div></section></>}
     </RecordFeedback>}
@@ -84,13 +84,13 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
       {requested && ready && !!result.data?.items.length && <button type="button" className="secondary records-export" disabled={exporting} onClick={() => void exportMatches()}>
         <Download size={17} />{exporting ? "Exporting matching records…" : "Export matching records"}</button>}
     </section>
-    {!requested ? <div className="records-start"><span><Search size={30} /></span><h2>{kind === "classes" ? "Find a class" : kind === "students" ? "Find a student" : "Find a fee voucher"}</h2>
-      <p>{kind === "classes" ? "Choose a campus above or enter at least one character to search." : "Enter at least one character, or choose a filter to load matching records."}</p></div>
+    {!requested ? <div className="records-start"><span><Search size={30} /></span><h2>{kind === "students" ? "Find a student" : "Find a fee voucher"}</h2>
+      <p>Enter at least one character, or choose a filter to load matching records.</p></div>
       : <RecordFeedback loading={!ready || result.loading} error={result.error} onRetry={result.refresh}>
         {result.data?.items.length === 0 && <div className="records-start"><h2>No matching records</h2><p>Try a different search or clear a filter.</p></div>}
         <div className="records-result-grid">{result.data?.items.map(item => <button type="button" className="records-result-card" key={item.id} onClick={() => setSelected(item.id)}>
           <span className="records-result-icon">{kind === "fees" ? <Wallet size={25} /> : <GraduationCap size={25} />}</span>
-          <strong>{item.name}</strong><span>{kind === "classes" ? item.campusName : `${item.className} · Roll ${item.roll}`}</span>
+          <strong>{item.name}</strong><span>{kind === "classes" ? "Class" : `${item.className} · Roll ${item.roll}`}</span>
           {kind === "classes" ? <span>{item.teacherName || "No class teacher"} · {item.studentCount} students</span>
             : kind === "fees" ? <><span>{item.month}</span><strong className="records-balance">{currency(item.balance || 0)}</strong><span>Balance remaining</span></> : null}
           <footer>{item.status ? <Badge text={item.status} /> : <span>Open class</span>}<ChevronRight size={19} /></footer>
@@ -106,14 +106,15 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
         : <ClassRecordDialog id={selected} role={role} branches={bootstrap.branches} onClose={() => setSelected("")} onChanged={changed} />)}
     {create && <RecordModal title={addLabel} onClose={() => setCreate(false)}>
       <CreateRecordForm key={bootstrap.revision + ":" + formVersion} kind={kind} revision={bootstrap.revision} branches={bootstrap.branches} campus={campus}
-        onReload={reloadForm} onSaved={created => { setCreate(false); setMessage(kind === "fees" ? `${created} fee vouchers created. Existing vouchers were kept.` : "Record saved."); changed(); }} />
+        onReload={reloadForm} onSaved={result => { setCreate(false); setMessage(kind === "fees" ? `${result.created} fee vouchers created. Existing vouchers were kept.` : "Record saved.");
+          if (kind === "students" && result.id) setSelected(result.id); changed(); }} />
     </RecordModal>}
   </>;
 }
 
 function CreateRecordForm({ kind, revision, branches, campus, onReload, onSaved }: {
-  kind: DirectoryKind; revision: number; branches: Branch[]; campus: string; onReload: () => void; onSaved: (created: number) => void;
+  kind: DirectoryKind; revision: number; branches: Branch[]; campus: string; onReload: () => void; onSaved: (result: CommandResult) => void;
 }) {
-  const props = { revision, campus, onReload, onSaved: (result: { created: number }) => onSaved(result.created) };
+  const props = { revision, campus, onReload, onSaved };
   return kind === "students" ? <StudentRecordForm {...props} /> : kind === "classes" ? <ClassRecordForm {...props} branches={branches} /> : <IssueFeesForm {...props} />;
 }

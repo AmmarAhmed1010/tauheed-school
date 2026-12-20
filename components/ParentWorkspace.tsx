@@ -13,8 +13,8 @@ const tabIcons = { Overview: Grid2X2, Attendance: ClipboardCheck, Homework: Book
   Results: Award, Fees: Wallet, Leave: CalendarDays, Books: Library, Notices: Bell };
 const parentSections = tabs.map(name => ({ name, icon: tabIcons[name] }));
 
-export function ParentWorkspace({ onSettings, onLogout }: {
-  onSettings?: () => void; onLogout: () => void;
+export function ParentWorkspace({ onSettings, onLogout, displayName }: {
+  onSettings?: () => void; onLogout: () => void; displayName?: string;
 }) {
   const [data, setData] = useState<SchoolData | null>(() => hostedSnapshot());
   const [selected, setSelected] = useState("");
@@ -68,7 +68,7 @@ export function ParentWorkspace({ onSettings, onLogout }: {
     } catch { setError("Could not create the voucher PDF."); }
   }
   return <main className="parent-workspace">
-    <header className="parent-header"><div><GraduationCap size={26} /><strong>Tauheed School</strong><span>Parent portal</span></div>
+    <header className="parent-header"><div><GraduationCap size={26} /><strong>Tauheed School</strong><span>{displayName ? displayName + " · " : ""}Parent portal</span></div>
       <div>{onSettings && <button className="secondary" onClick={onSettings}><Settings size={16} /> Settings</button>}
       <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sign out</button></div></header>
     <WorkspaceNavigation sections={parentSections} primary={["Overview", "Attendance", "Homework", "Timetable"]}

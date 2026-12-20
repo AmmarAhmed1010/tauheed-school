@@ -6,7 +6,7 @@ import type { RecordCommand, RecordKind, RecordParams } from "@/lib/school-recor
 import { validateRecordCommand } from "@/lib/records-validation";
 
 export const dynamic = "force-dynamic";
-const kinds: RecordKind[] = ["bootstrap", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance"];
+const kinds: RecordKind[] = ["bootstrap", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report"];
 function failure(error: unknown) {
   return error instanceof RecordServiceError ? json({ error: error.message }, error.status)
     : json({ error: "Could not reach the school record service." }, 503);

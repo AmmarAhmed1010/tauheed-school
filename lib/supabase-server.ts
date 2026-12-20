@@ -1,9 +1,8 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
-import { namedDemo } from "./named-role-demo";
 
 export type SchoolRole = "Management" | "IT" | "Teacher" | "Parent";
-export type Account = { role: SchoolRole; person_id: string | null; student_ids?: string[]; state_id?: "role-demo" };
+export type Account = { role: SchoolRole; person_id: string | null; student_ids?: string[]; name?: string };
 type Session = { access_token: string; refresh_token: string; expires_in: number };
 
 export function configured() {
@@ -93,18 +92,10 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
     user = await auth("user", undefined, token);
   }
   if (!user?.ok) return null;
-  const { id, email, email_confirmed_at, app_metadata } = await user.json();
+  const { id, email, email_confirmed_at, app_metadata, user_metadata } = await user.json();
   if (!id) return null;
-  if (app_metadata?.school_demo_scope === "role-demo") {
-    const storedRole = app_metadata.school_demo_role;
-    const role = (storedRole === "Principal" ? "Management" : storedRole) as SchoolRole;
-    const person_id = app_metadata.school_demo_person_id || null;
-    if (!["Management", "IT", "Teacher", "Parent"].includes(role) ||
-        (role === "Teacher" && person_id !== "t1" && person_id !== namedDemo.teacherId)) return null;
-    const namedParent = app_metadata.school_demo_provision === "tauheed-named-roles-v1";
-    const student_ids = namedParent ? namedDemo.children.map(child => child.id) : ["s1", "s2"];
-    return { account: { role, person_id, ...(role === "Parent" ? { student_ids } : {}), state_id: "role-demo" }, userId: id, email, session };
-  }
+  // Former demonstration identities never receive access to the school workspace.
+  if (app_metadata?.school_demo_scope || app_metadata?.school_demo_bootstrap) return null;
   const accountPath = `school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`;
   let rows = await database(accountPath);
   if (!rows[0] && email && email_confirmed_at) {
@@ -128,7 +119,8 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
   if (!["Management", "IT", "Teacher", "Parent"].includes(role)) return null;
   const links = role === "Parent"
     ? await database(`parent_children?user_id=eq.${encodeURIComponent(id)}&select=student_id`) : [];
-  return { account: { ...row, role, ...(role === "Parent" ? { student_ids: links.map((l: { student_id: string }) => l.student_id) } : {}) }, userId: id, email, session };
+  const name = typeof user_metadata?.full_name === "string" ? user_metadata.full_name.trim().slice(0, 120) : "";
+  return { account: { ...row, role, ...(name ? { name } : {}), ...(role === "Parent" ? { student_ids: links.map((l: { student_id: string }) => l.student_id) } : {}) }, userId: id, email, session };
 }
 export function sameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");

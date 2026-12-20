@@ -1,14 +1,15 @@
-import { Account, localDay, Role, SchoolData } from "../types/school";
+// Test fixtures only. Never bundled into the application.
+import { Account, localDay, Role, SchoolData } from "../../src/types/school";
 
-export function demoAccount(role: Role): Account {
+export function fixtureAccount(role: Role): Account {
   return { role, person_id: role === "Teacher" ? "t1" : null,
     ...(role === "Parent" ? { student_ids: ["s1", "s2"] } : {}) };
 }
-export function makeDemo(role: Role): SchoolData {
+export function makeFixture(role: Role): SchoolData {
   const day = localDay();
   const d: SchoolData = {
     version: 1,
-    branches: [{ id: "b1", name: "Main Campus", address: "Demo campus", active: true }],
+    branches: [{ id: "b1", name: "Tauheed School", address: "", active: true }],
     teachers: [
       { id: "t1", name: "Ayesha Khan", subject: "Mathematics", branchId: "b1", email: "", phone: "", status: "Active", note: "" },
       { id: "t2", name: "Hamza Ali", subject: "Science", branchId: "b1", email: "", phone: "", status: "Active", note: "" }
@@ -23,7 +24,7 @@ export function makeDemo(role: Role): SchoolData {
       { id: "sub2", name: "Science", classId: "c2", teacherId: "t2", books: "" }], registers: [{ id: "r1", classId: "c1", date: day,
       marks: { s1: "Present", s2: "Present", s3: "Late" } }],
     fees: [1, 2, 3, 4].map(i => ({ id: `f${i}`, studentId: `s${i}`, month: day.slice(0, 7),
-      amount: 5000, payments: i === 1 ? [{ id: "p1", amount: 5000, date: day, reference: "Demo receipt" }] : [] })),
+      amount: 5000, payments: i === 1 ? [{ id: "p1", amount: 5000, date: day, reference: "Receipt 1" }] : [] })),
     expenses: [], books: [], loans: [],
     requests: [{ id: "q1", name: "Student leave", branchId: "b1", person: "Omar Khan",
       from: day, to: day, reason: "Family appointment", status: "Pending", decisionNote: "",

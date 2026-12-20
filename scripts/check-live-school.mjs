@@ -1,13 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
-// Uses the dedicated demo Management account. The optional write probe creates
+// Uses the local school administrator credentials. The optional write probe creates
 // one draft notice and removes only that notice using the current revision.
-const origin = process.argv.includes("--local") ? "http://localhost:3100" :
-  process.argv.includes("--secondary") ? "https://school-demo-olive.vercel.app" : "https://tauheed-school.vercel.app";
-let credentials;
-try { credentials = await readFile(".env.client-admin", "utf8"); }
-catch { credentials = await readFile(".env.demo-login", "utf8"); }
+const origin = process.argv.includes("--local") ? "http://localhost:3100" : "https://tauheed-school.vercel.app";
+const credentials = await readFile(".env.client-admin", "utf8");
 const env = Object.fromEntries(credentials
   .split(/\r?\n/).filter(line => line && !line.startsWith("#")).map(line => {
     const i = line.indexOf("=");
@@ -30,8 +27,8 @@ async function call(path, method = "GET", body) {
   return res.json();
 }
 await call("session", "POST", {
-  email: env.CLIENT_ADMIN_EMAIL || env.TAUHEED_DEMO_EMAIL,
-  password: env.CLIENT_ADMIN_PASSWORD || env.TAUHEED_DEMO_PASSWORD,
+  email: env.CLIENT_ADMIN_EMAIL,
+  password: env.CLIENT_ADMIN_PASSWORD,
 });
 const session = await call("session");
 if (session.account?.role !== "Management") throw Error("Management access required.");

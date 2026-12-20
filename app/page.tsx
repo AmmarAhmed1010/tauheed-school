@@ -1,7 +1,7 @@
 "use client";
 
-import { SchoolDemo } from "@/components/SchoolDemo";
+import { SchoolApp } from "@/components/SchoolApp";
 
 export default function Home() {
-  return <SchoolDemo />;
+  return <SchoolApp />;
 }

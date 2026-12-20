@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 import * as A from "../lib/academic.ts";
-import { populateDemo } from "../lib/demo-population.ts";
+import { populateDemo } from "./fixtures/population.ts";
 import { validateMarkImport } from "../lib/exam-import.ts";
 import ExcelJS from "exceljs";
 const base = populateDemo(M.createManagementSeed({})),

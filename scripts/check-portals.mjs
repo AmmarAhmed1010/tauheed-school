@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 import * as A from "../lib/academic.ts";
 const base = M.createManagementSeed({ original: "preserved" }),
   before = JSON.stringify(base),

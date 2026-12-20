@@ -4,7 +4,7 @@ import { Modal } from "./ManagementWorkspace";
 import { hostedSnapshot } from "@/lib/hosted-client";
 import { roleLabel, type LoginRole } from "./LoginScreen";
 
-type Account = { user_id: string; email: string; role: LoginRole; person_id: string | null; student_ids?: string[] };
+type Account = { user_id: string; email: string; name?: string; role: LoginRole; person_id: string | null; student_ids?: string[] };
 export function AccountSettings({ manage, onClose }: { manage: boolean; onClose: () => void }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [currentId, setCurrentId] = useState("");
@@ -14,6 +14,7 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
   const [editing, setEditing] = useState("");
   const [linkedChildren, setLinkedChildren] = useState<string[]>([]);
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -38,8 +39,8 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
   async function create(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
-      await request("accounts", "POST", { email, password, role, person_id: person || null, student_ids: children });
-      setEmail(""); setPassword(""); setPerson(""); setChildren([]); setMessage("Account created."); await reload();
+      await request("accounts", "POST", { name, email, password, role, person_id: person || null, student_ids: children });
+      setName(""); setEmail(""); setPassword(""); setPerson(""); setChildren([]); setMessage("Account created."); await reload();
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not create account."); }
     finally { setBusy(false); }
   }
@@ -73,7 +74,7 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
           change(e.target.checked ? [...value, s.id] : value.filter(id => id !== s.id))} />
         {" "}{s.name} · {data.classes.find(c => c.id === s.classId)?.name} · {s.roll}
       </label>)}
-      {!data?.students.length && <small>Add students before creating a parent account.</small>}
+      {!data?.students.length && <small>Add students, then link them to this parent account.</small>}
     </fieldset>;
   }
   return <Modal title="Account settings" onClose={onClose}>
@@ -89,6 +90,7 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
     {manage && <>
       <form className="management-form" onSubmit={create}>
         <h3>Create school account</h3>
+        <label className="field">Full name<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
         <label className="field">Email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label className="field">Temporary password<input type="password" autoComplete="new-password" required minLength={12}
           maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
@@ -100,18 +102,18 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
           {data?.teachers.filter(p => p.status !== "Inactive").map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></label>}
         {role === "Parent" && childPicker(children, setChildren)}
-        <button className="primary" disabled={busy || (role === "Parent" && !children.length)}>Create account</button>
+        <button className="primary" disabled={busy}>Create account</button>
       </form>
       <h3>School accounts</h3>
       {accounts.map(a => <div className="history-line" key={a.user_id}>
-        <span>{a.email}<small>{roleLabel(a.role)}</small></span>
+        <span>{a.name || a.email}<small>{a.name ? a.email + " · " : ""}{roleLabel(a.role)}</small></span>
         {a.role === "Parent" && <button className="secondary" onClick={() => {
           setEditing(a.user_id); setLinkedChildren(a.student_ids || []);
         }}>Edit children</button>}
         {a.user_id !== currentId && <button className="secondary" disabled={busy} onClick={() => void revoke(a.user_id)}>Revoke</button>}
       </div>)}
       {editing && <div className="management-form">{childPicker(linkedChildren, setLinkedChildren)}
-        <button className="primary" disabled={busy || !linkedChildren.length} onClick={() => void saveChildren()}>Save children</button>
+        <button className="primary" disabled={busy} onClick={() => void saveChildren()}>Save children</button>
         <button className="secondary" onClick={() => setEditing("")}>Cancel</button>
       </div>}
     </>}

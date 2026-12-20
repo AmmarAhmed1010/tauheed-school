@@ -18,8 +18,7 @@ function ResultPaper({ card }: { card: StudentResultCard }) {
         </span>
         <div>
           <h2>Tauheed School</h2>
-          <p>{card.branch}</p>
-          <small>{card.address}</small>
+          {card.address && <small>{card.address}</small>}
         </div>
         <span className="rc-document-label">
           STUDENT

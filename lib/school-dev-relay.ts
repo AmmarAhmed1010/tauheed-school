@@ -2,8 +2,7 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "./supabase-server";
 
-// Development uses the deployed school's authenticated API when direct
-// Supabase credentials are unavailable. Never relay from a deployed server.
+// Local development can use the deployed school's authenticated API.
 const REMOTE = "https://tauheed-school.vercel.app";
 export function shouldRelaySchool(req: NextRequest) {
   const host = req.headers.get("host")?.toLowerCase() || "";
@@ -12,9 +11,8 @@ export function shouldRelaySchool(req: NextRequest) {
     !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
     !process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!noDirectConfig) return false;
-  if (process.env.NODE_ENV === "development" && !process.env.VERCEL && local) return true;
-  // A secondary deployment can explicitly use the school's authenticated API.
-  return process.env.SCHOOL_API_ORIGIN === REMOTE && host !== new URL(REMOTE).host;
+  return process.env.NODE_ENV === "development" && !process.env.VERCEL && local &&
+    process.env.SCHOOL_API_ORIGIN === REMOTE;
 }
 
 export async function relaySchool(req: NextRequest, endpoint: "session" | "data" | "accounts" | "password" | "records") {

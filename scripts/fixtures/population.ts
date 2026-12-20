@@ -1,6 +1,8 @@
-import * as M from "./management.ts";
-import * as A from "./academic.ts";
-import { libraryCatalog } from "./library-catalog.ts";
+// Test fixtures only. Never imported by the application.
+import * as M from "../../lib/management.ts";
+import * as A from "../../lib/academic.ts";
+import { libraryCatalog } from "../../lib/library-catalog.ts";
+type ManagementDataWithEdition = M.ManagementData & { demoEdition?: number };
 export const classSizes = [32, 35, 31, 38, 34, 36, 33, 40, 37, 30];
 const given = [
   "Areeba",
@@ -111,7 +113,7 @@ function monthSchoolDay(month: { key: string; days: number }, day: number) {
 }
 /** Idempotent demo expansion: retains IDs, payments, decisions and user-entered records. */
 export function populateDemo(base: M.ManagementData): A.SchoolData {
-  if (base.demoEdition === 7) return A.ensureAcademic(base);
+  if ((base as ManagementDataWithEdition).demoEdition === 7) return A.ensureAcademic(base);
   const d = A.ensureAcademic(base);
   const timeline = demoMonths(M.today()),
     historyMonths = timeline.slice(0, -1);
@@ -640,6 +642,6 @@ export function populateDemo(base: M.ManagementData): A.SchoolData {
       }
     }
   }
-  d.demoEdition = 7;
+  (d as ManagementDataWithEdition).demoEdition = 7;
   return d;
 }

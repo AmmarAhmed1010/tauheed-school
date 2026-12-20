@@ -148,7 +148,7 @@ const esc = (s: string) =>
         "'": "&apos;",
       })[c]!,
   );
-/** Original editorial covers for the demo, not reproductions of publisher artwork. */
+/** Original editorial covers. */
 export function bookCover(book: Pick<Book, "title" | "author">) {
   const hash = [...book.title].reduce((n, c) => n + c.charCodeAt(0), 0),
     [bg, ink] = palettes[hash % palettes.length];

@@ -8,7 +8,7 @@ export type WorkspaceSection = { name: string; icon: LucideIcon };
 const labels: Record<string, string> = {
   Dashboard: "Home", "Fee collection": "Fees", "Approval center": "Approvals",
   "Notice board": "Notices", "My classes": "My classes", "Exam management": "Exams",
-  "Result cards": "Results", "Leave requests": "Leave requests", Branches: "Campuses",
+  "Result cards": "Results", "Leave requests": "Leave requests",
 };
 const descriptions: Record<string, string> = {
   "Fee collection": "Vouchers, payments and balances", Calendar: "School events and important dates",
@@ -18,8 +18,9 @@ const descriptions: Record<string, string> = {
   "My classes": "Your classes and weekly lessons", "My students": "Your students and guardian contacts",
   Homework: "Assignments, marks and feedback", "Exam management": "Exams and subject marks",
   "Result cards": "Published results and report cards", "Leave requests": "Your requests and decisions",
+  "Student reports": "Student attendance and teacher remarks",
   "My profile": "Your details and contact information", Library: "Books, loans and returns",
-  Books: "School books and reading lists", Branches: "School campuses and enrolment",
+  Books: "School books and reading lists",
   Expenses: "School expenses and costs", Exams: "Exam schedules and results",
   Reports: "Class attendance reports", "Request management": "Requests and decisions",
   Timetable: "Your weekly lessons", Fees: "Vouchers and recorded payments", Leave: "Leave requests and decisions",
@@ -34,8 +35,7 @@ export function WorkspaceNavigation({ sections, primary, current, onNavigate }: 
   const trigger = useRef<HTMLButtonElement>(null);
   const items = primary.flatMap(name => sections.filter(section => section.name === name));
   const secondary = sections.filter(section => !primary.includes(section.name));
-  const rest = [...secondary.filter(section => section.name === "Branches"),
-    ...secondary.filter(section => section.name !== "Branches")];
+  const rest = secondary;
   function navigate(name: string) { setMore(false); onNavigate(name); }
   function escape(event: KeyboardEvent) {
     if (event.key === "Escape") { setMore(false); trigger.current?.focus(); }

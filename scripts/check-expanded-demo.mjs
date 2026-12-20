@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 import * as A from "../lib/academic.ts";
-import { populateDemo, classSizes } from "../lib/demo-population.ts";
+import { populateDemo, classSizes } from "./fixtures/population.ts";
 import { bookCover, libraryCatalog } from "../lib/library-catalog.ts";
 const base = A.ensureAcademic(M.createManagementSeed({ preserved: true }));
 const original = JSON.stringify(base),

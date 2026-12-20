@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 const seed = M.createManagementSeed({
   Students: [{ name: "Original preview row" }],
 });

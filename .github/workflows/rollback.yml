@@ -3,11 +3,6 @@ name: Roll back web production
 on:
   workflow_dispatch:
     inputs:
-      project:
-        description: Vercel project to roll back
-        type: choice
-        options: [primary, secondary]
-        required: true
       deployment_id:
         description: Ready production deployment ID (dpl_...)
         type: string
@@ -18,7 +13,7 @@ permissions:
 
 jobs:
   rollback:
-    name: Roll back selected project
+    name: Roll back Tauheed School
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -28,8 +23,8 @@ jobs:
       cancel-in-progress: false
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ inputs.project == 'primary' && vars.VERCEL_PRIMARY_PROJECT_ID || vars.VERCEL_SECONDARY_PROJECT_ID }}
-      EXPECTED_PROJECT_NAME: ${{ inputs.project == 'primary' && 'tauheed-school' || 'school-demo' }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
+      EXPECTED_PROJECT_NAME: tauheed-school
       DEPLOYMENT_ID: ${{ inputs.deployment_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -5,13 +5,14 @@ import { Account, balance, localDay, SchoolData } from "../../types/school";
 import { Button, Field, Icon, SearchField, s } from "../../ui/kit";
 import { colors as C } from "../../ui/theme";
 import { Action, mutate, Values } from "./mutations";
+import { StudentIdCard } from "./StudentIdCard";
 
 type Option = { id: string; name: string };
 type Input = { key: string; label: string; options?: Option[]; optional?: boolean; multiline?: boolean; numeric?: boolean };
 export const actionTitles: Record<Action, string> = {
   attendance: "Mark attendance", approve: "Approve request", decline: "Decline request", payment: "Record payment",
   notice: "Publish notice", event: "Add calendar event", leave: "Request student leave",
-  teacher: "Add teacher", student: "Add student", class: "Add class", campus: "Add campus",
+  teacher: "Add teacher", student: "Add student", class: "Add class",
   fees: "Issue fee vouchers", teacherLeave: "Request leave", editTeacher: "Edit teacher",
   editStudent: "Edit student", editClass: "Edit class", subject: "Add subject", lesson: "Add timetable lesson",
   homework: "Set homework", grade: "Review response", exam: "Schedule exam",
@@ -20,7 +21,6 @@ export const actionTitles: Record<Action, string> = {
 };
 const options = (names: string[]) => names.map(name => ({ id: name, name }));
 function fields(action: Action, d: SchoolData, values: Values): Input[] {
-  const campuses = d.branches.filter(b => b.active);
   const classes = d.classes;
   switch (action) {
     case "attendance": return [{ key: "classId", label: "Class", options: classes }, { key: "date", label: "Date" }];
@@ -34,15 +34,14 @@ function fields(action: Action, d: SchoolData, values: Values): Input[] {
     case "leave": return [{ key: "from", label: "From date" }, { key: "to", label: "To date" }, { key: "reason", label: "Reason", multiline: true }];
     case "teacherLeave": return [{ key: "from", label: "From date" }, { key: "to", label: "To date" },
       { key: "reason", label: "Reason", multiline: true }];
-    case "campus": return [{ key: "name", label: "Campus name" }, { key: "address", label: "Address" }];
     case "fees": return [{ key: "classId", label: "Class", options: classes }, { key: "month", label: "Month (YYYY-MM)" },
       { key: "amount", label: "Fee per student (PKR)", numeric: true }];
     case "teacher": return [{ key: "name", label: "Name" }, { key: "subject", label: "Subject" },
-      { key: "branchId", label: "Campus", options: campuses }, { key: "email", label: "Email", optional: true },
+      { key: "email", label: "Email", optional: true },
       { key: "phone", label: "Phone", optional: true }];
     case "student": return [{ key: "name", label: "Name" }, { key: "classId", label: "Class", options: classes },
       { key: "roll", label: "Roll number" }, { key: "guardian", label: "Guardian name" }, { key: "phone", label: "Guardian phone" }];
-    case "class": return [{ key: "name", label: "Class name" }, { key: "branchId", label: "Campus", options: campuses },
+    case "class": return [{ key: "name", label: "Class name" },
       { key: "teacherId", label: "Teacher", options: d.teachers, optional: true }];
     case "editTeacher": return [{ key: "name", label: "Name" }, { key: "subject", label: "Subject" },
       { key: "email", label: "Email", optional: true }, { key: "phone", label: "Phone", optional: true },
@@ -76,6 +75,7 @@ export function ActionSheet({ action, target, data, account, busy, error, onClos
   const [values, setValues] = useState<Values>(() => {
     const day = localDay();
     const defaults: Values = { id: target || "", date: day, month: day.slice(0, 7), from: day, to: day, time: "09:00", audience: "Whole school" };
+    if (action === "teacher" || action === "class") defaults.branchId = data.branches.find(b => b.active)?.id || "";
     if (action === "payment") defaults.amount = String(balance(data.fees.find(f => f.id === target) || { id: "", studentId: "", month: "", amount: 0, payments: [] }));
     if (action === "editTeacher") {
       const item = data.teachers.find(t => t.id === target);
@@ -112,6 +112,7 @@ export function ActionSheet({ action, target, data, account, busy, error, onClos
     return defaults;
   });
   const [localError, setLocalError] = useState("");
+  const [createdStudent, setCreatedStudent] = useState<SchoolData["students"][number] | null>(null);
   function change(key: string, value: string) {
     setValues(old => {
       const next = { ...old, [key]: value };
@@ -128,7 +129,10 @@ export function ActionSheet({ action, target, data, account, busy, error, onClos
     try {
       const next = mutate(data, account, action, values);
       setLocalError("");
-      if (await onSave(next)) onClose();
+      if (await onSave(next)) {
+        if (action === "student") setCreatedStudent(next.students.find(s => !data.students.some(old => old.id === s.id)) || null);
+        else onClose();
+      }
     } catch (e) { setLocalError(e instanceof Error ? e.message : "Check the form."); }
   }
   async function importMarks() {
@@ -148,6 +152,11 @@ export function ActionSheet({ action, target, data, account, busy, error, onClos
     action === "publishExam" ? "Publish results" :
     action === "approve" ? "Approve request" : action === "decline" ? "Decline request" :
     action.startsWith("edit") || action === "profile" ? "Save changes" : actionTitles[action];
+  if (createdStudent) return <ScrollView contentContainerStyle={form.content}>
+    <Text style={s.subtitle}>Student admitted. The ID card is ready.</Text>
+    <StudentIdCard student={createdStudent} className={data.classes.find(c => c.id === createdStudent.classId)?.name || "Class"} />
+    <Button label="Done" onPress={onClose} />
+  </ScrollView>;
   return <>
     <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled contentContainerStyle={form.content}>
       {action === "leave" && <View style={form.context}>

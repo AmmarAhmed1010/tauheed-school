@@ -7,17 +7,17 @@ school tools retain the compatibility `/api/school/data` endpoint.
 ## Release order
 
 1. Back up the database and apply migrations through
-   `supabase/migrations/202612200004_on_demand_records.sql` in a test project.
+   `supabase/migrations/202612200005_single_school.sql` in a test project.
 2. Run `npm run check:records`, `npm run check`, `npm run check:master`,
    `npm run lint` and `npm run build`.
 3. Apply the additive migration to the production Supabase project, then deploy
-   the website/API. Deploy the primary API before a secondary relay site.
+   the website/API.
 4. Verify each role and the four sections. No Tauri rebuild is needed.
 
-Local development without Supabase credentials relays to the hosted API. The
-hosted API must include the new records route and the migration before this
-feature can work against live data. There is no silent fallback to downloading
-the full workspace.
+Local development can explicitly relay to the hosted API by setting
+`SCHOOL_API_ORIGIN` as described in the root README. The hosted API must
+include the records route and migration before this feature can work against
+live data. Relay requests can change live records.
 
 ## Query contract
 

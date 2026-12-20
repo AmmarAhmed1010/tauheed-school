@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Redirect, router } from "expo-router";
+import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandMark, Button, Field, Icon, s } from "../ui/kit";
 import { colors as C } from "../ui/theme";
@@ -42,9 +42,6 @@ export default function SignIn() {
         {!!school.error && <Text accessibilityRole="alert" style={s.error}>{school.error}</Text>}
         <Button label="Sign in" icon="log-in-outline" busy={school.busy}
           disabled={!school.ready || !email.trim() || !password} onPress={submit} />
-        <View style={a.separator}><View style={a.rule} /><Text style={s.small}>or</Text><View style={a.rule} /></View>
-        <Button secondary icon="phone-portrait-outline" label="Explore offline demo" disabled={!school.ready || school.busy}
-          onPress={() => router.push("/demo")} />
       </View>
     </ScrollView>
   </KeyboardAvoidingView></SafeAreaView>;
@@ -61,6 +58,4 @@ const a = StyleSheet.create({
     borderRadius: 12, backgroundColor: C.surface, paddingLeft: 14 },
   passwordInput: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 11 },
   eye: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  separator: { flexDirection: "row", alignItems: "center", gap: 12 },
-  rule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.line },
 });

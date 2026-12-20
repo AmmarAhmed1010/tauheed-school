@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);
-    if (!auth?.email || auth.account.state_id) return json({ error: "A school account is required." }, 403);
+    if (!auth?.email) return json({ error: "A school account is required." }, 403);
     const { currentPassword, newPassword } = await req.json();
     if (typeof currentPassword !== "string" || typeof newPassword !== "string" ||
         newPassword.length < 12 || newPassword.length > 128)

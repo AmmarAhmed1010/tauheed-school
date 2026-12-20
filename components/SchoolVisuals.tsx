@@ -1081,7 +1081,7 @@ function DataTable({
                   : "Name / record"}
             </th>
             <th scope="col">{financial ? "Category & date" : "Details"}</th>
-            <th scope="col">{financial ? "Campus" : "Information"}</th>
+            <th scope="col">{"Information"}</th>
             <th scope="col">{financial ? "Amount" : "Status"}</th>
             <th scope="col">
               <span className="sr-only">Open record</span>
@@ -1100,7 +1100,7 @@ function DataTable({
                 </button>
               </td>
               <td data-label="Details">{r.info}</td>
-              <td data-label={financial ? "Campus" : "Information"}>
+              <td data-label={"Information"}>
                 {r.extra}
               </td>
               <td>

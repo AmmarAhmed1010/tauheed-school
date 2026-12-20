@@ -11,6 +11,7 @@ export const sectionTitles: Record<Section, string> = {
   overview: "Overview", fees: "School fees", calendar: "Calendar", teachers: "Teachers",
   students: "Students", classes: "Classes", attendance: "Attendance", approvals: "Approvals",
   notifications: "Notices", homework: "Homework", exams: "Exams", results: "Results",
+  reports: "Student reports",
   leave: "Leave requests", timetable: "Timetable", profile: "My profile",
 };
 export const sectionIcons: Record<Section, IconName> = {
@@ -19,10 +20,12 @@ export const sectionIcons: Record<Section, IconName> = {
   attendance: "checkmark-done-outline", approvals: "shield-checkmark-outline",
   notifications: "megaphone-outline", homework: "book-outline", exams: "document-text-outline",
   results: "ribbon-outline", leave: "calendar-outline", timetable: "time-outline", profile: "person-circle-outline",
+  reports: "document-text-outline",
 };
 const tintIndex: Record<Section, number> = {
   overview: 0, fees: 0, calendar: 2, teachers: 1, students: 1, classes: 1, attendance: 0,
   approvals: 2, notifications: 2, homework: 1, exams: 3, results: 0, leave: 3, timetable: 2, profile: 0,
+  reports: 0,
 };
 export function SectionIntro({ section, title }: { section: Section; title?: string }) {
   return <View style={v.intro}>
@@ -47,6 +50,7 @@ export const listTitles: Record<Section, string> = {
   teachers: "Teacher directory", students: "Student directory", classes: "Class list",
   attendance: "Attendance registers", approvals: "Requests", notifications: "School notices",
   homework: "Assignments", exams: "Exam schedule", results: "Published results",
+  reports: "Student reports",
   leave: "Leave requests", timetable: "Scheduled lessons", profile: "Contact details",
 };
 function DateTile({ date }: { date: string }) {
@@ -59,7 +63,7 @@ function DateTile({ date }: { date: string }) {
 export function RecordRow({ row, section, data, last, onPress }: {
   row: Row; section: Section; data: SchoolData; last: boolean; onPress: () => void;
 }) {
-  const person = section === "students" || section === "teachers" || section === "profile";
+  const person = section === "students" || section === "teachers" || section === "profile" || section === "reports";
   const date = (section === "calendar" || section === "attendance") ? row.subtitle.match(/\d{4}-\d{2}-\d{2}/)?.[0] : undefined;
   const lesson = section === "timetable" ? data.academic.lessons.find(l => l.id === row.id) : undefined;
   const lessonClass = lesson && data.classes.find(c => c.id === lesson.classId)?.name;

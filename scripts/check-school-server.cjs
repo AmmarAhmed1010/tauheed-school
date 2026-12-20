@@ -15,7 +15,7 @@ require.extensions[".ts"] = (module, filename) => {
   }).outputText;
   module._compile(output, filename);
 };
-const M = require("../lib/management.ts");
+const M = require("./fixtures/management.ts");
 const A = require("../lib/academic.ts");
 const S = require("../lib/school-hosted.ts");
 const management = { role: "Management", person_id: null };

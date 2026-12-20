@@ -2,8 +2,8 @@ import type { Branch, ClassRoom, Fee, Mark, Student } from "./management";
 
 export type RecordRole = "Management" | "IT" | "Teacher";
 export type RecordKind = "bootstrap" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
-  "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance";
-export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fee.pay" | "attendance.save";
+  "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report";
+export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fee.pay" | "attendance.save" | "report.save";
 export type RecordParams = Record<string, string | number>;
 export type Bootstrap = { revision: number; branches: Branch[]; personName: string | null;
   summary: { students: number; classes: number; teachers: number; registers: number; pending: number } };

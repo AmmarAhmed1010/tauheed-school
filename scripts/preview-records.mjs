@@ -4,9 +4,9 @@ import http from "node:http";
 import net from "node:net";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 import * as A from "../lib/academic.ts";
-import { populateDemo } from "../lib/demo-population.ts";
+import { populateDemo } from "./fixtures/population.ts";
 import { validateRecordCommand } from "../lib/records-validation.ts";
 
 const db = new PGlite();

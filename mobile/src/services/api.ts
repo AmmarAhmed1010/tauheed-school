@@ -31,3 +31,8 @@ export const refresh = (refreshToken: string) =>
 export const getData = (token: string) => request<Snapshot>("data", "GET", undefined, token);
 export const putData = (token: string, snapshot: Snapshot) =>
   request<Snapshot>("data", "POST", snapshot, token);
+export const getStudentReport = (token: string, id: string) =>
+  request<import("../types/student-report").StudentReport>(`records?kind=student-report&id=${encodeURIComponent(id)}`, "GET", undefined, token);
+export type ReportCommand = { revision: number; action: "report.save"; input: Record<string, unknown> };
+export const saveStudentReport = (token: string, command: ReportCommand) =>
+  request<{ revision: number; id: string }>("records", "POST", command, token);

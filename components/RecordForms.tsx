@@ -68,12 +68,12 @@ export function ClassRecordForm({ record, branches, revision, campus, onSaved, o
   record?: ClassRoom; branches: Branch[]; revision: number; campus: string;
   onSaved: (result: CommandResult) => void; onReload: () => void;
 }) {
-  const [branch, setBranch] = useState(record?.branchId || campus);
+  const branch = record?.branchId || branches.find(item => item.active)?.id || campus;
   const [teacher, setTeacher] = useState<SearchRecord | null>(record?.teacherId ? { id: record.teacherId, name: "Current class teacher" } : null);
   const action = useRecordCommand();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!branch) { action.setError("Choose an active campus."); return; }
+    if (!branch) { action.setError("School settings are unavailable. Please retry."); return; }
     const values = new FormData(event.currentTarget);
     const saved = await action.send({ revision, action: record ? "class.update" : "class.create", input: {
       id: record?.id || "", name: String(values.get("name") || ""), branchId: branch, teacherId: teacher?.id || "",
@@ -82,9 +82,6 @@ export function ClassRecordForm({ record, branches, revision, campus, onSaved, o
   }
   return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} submitLabel={record ? "Save class" : "Create class"}>
     <label className="field">Class name<input name="name" defaultValue={record?.name} required maxLength={120} /></label>
-    <label className="field">Campus<select value={branch} disabled={!!record} required onChange={event => { setBranch(event.target.value); setTeacher(null); }}>
-      <option value="">Choose a campus</option>{branches.filter(item => item.active || item.id === record?.branchId).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-    </select></label>
     {branch && <RecordPicker label="Class teacher" kind="teachers" value={teacher} onChange={setTeacher} campus={branch} />}
     <p className="scope-note">Students, subjects and timetable entries stay attached to this class.</p>
   </FormFrame>;

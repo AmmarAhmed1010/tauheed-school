@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 import * as A from "../lib/academic.ts";
 import * as V from "../lib/presentation.ts";
 const d = A.ensureAcademic(M.createManagementSeed({}));

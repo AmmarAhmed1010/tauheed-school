@@ -1,6 +1,7 @@
 import type { RecordAction, RecordCommand } from "./school-records-types";
+import { classRatingAreas, reportRatings } from "./student-report.ts";
 
-const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fee.pay", "attendance.save"];
+const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fee.pay", "attendance.save", "report.save"];
 export function validateRecordCommand(value: unknown): RecordCommand {
   if (!value || typeof value !== "object") throw Error("Invalid record command.");
   const body = value as RecordCommand;
@@ -14,6 +15,7 @@ export function validateRecordCommand(value: unknown): RecordCommand {
     "subject.save": ["id", "name", "classId", "teacherId", "books"],
     "fees.issue": ["classId", "month", "amount"], "fee.pay": ["id", "requestId", "amount", "date", "reference"],
     "attendance.save": ["classId", "date", "marks"],
+    "report.save": ["studentId", "section", "subjectId", "rating", "ratings", "comment"],
   };
   if (Object.keys(input).some(key => !allowed[body.action].includes(key))) throw Error("Unexpected record fields.");
   function text(key: string, required = true, max = 200) {
@@ -51,6 +53,20 @@ export function validateRecordCommand(value: unknown): RecordCommand {
     if (!input.marks || typeof input.marks !== "object" || Array.isArray(input.marks) || Object.keys(input.marks).length > 5000 ||
       Object.entries(input.marks).some(([id, mark]) => !id || id.length > 200 || !["Present", "Late", "Absent", "Excused"].includes(String(mark))))
       throw Error("Check the attendance marks.");
+  }
+  if (body.action === "report.save") {
+    text("studentId"); text("comment", false, 2000);
+    const validRating = (value: unknown) => typeof value === "string" && (reportRatings as readonly string[]).includes(value);
+    if (input.section === "subject") {
+      text("subjectId");
+      if (!validRating(input.rating) || input.ratings !== undefined) throw Error("Choose a valid subject rating.");
+    } else if (input.section === "class") {
+      if (!input.ratings || typeof input.ratings !== "object" || Array.isArray(input.ratings) || input.subjectId !== undefined || input.rating !== undefined)
+        throw Error("Choose valid class ratings.");
+      const entries = Object.entries(input.ratings);
+      if (entries.some(([key, value]) => !classRatingAreas.some(([area]) => area === key) || !validRating(value)) || (!entries.length && !String(input.comment || "").trim()))
+        throw Error("Choose valid class ratings or enter a comment.");
+    } else throw Error("Choose a valid report section.");
   }
   return body;
 }

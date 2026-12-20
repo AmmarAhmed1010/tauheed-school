@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await authenticate(req);
     if (!auth) return json({ error: "Sign in required." }, 401);
-    const row = await readWorkspace(auth.account.state_id || "main");
+    const row = await readWorkspace("main");
     if (!row) return json({ error: "School workspace has not been initialized." }, 503);
     const res = json({ data: viewSchool(row.data, auth.account), revision: row.revision });
     if (auth.session) setSession(res, auth.session);
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const auth = await authenticate(req);
     if (!auth) return json({ error: "Sign in required." }, 401);
     const body = await req.json();
-    const stateId = auth.account.state_id || "main";
+    const stateId = "main" as const;
     const row = await readWorkspace(stateId);
     if (!row) return json({ error: "School workspace has not been initialized." }, 503);
     if (body.revision !== row.revision)

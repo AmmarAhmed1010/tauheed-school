@@ -6,8 +6,8 @@ import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
 import { AccountSettings } from "./AccountSettings";
 import { ParentWorkspace } from "./ParentWorkspace";
 
-type Account = { role: LoginRole; person_id: string | null; student_ids?: string[]; state_id?: "role-demo" };
-export function SchoolDemo() {
+type Account = { role: LoginRole; person_id: string | null; student_ids?: string[]; name?: string };
+export function SchoolApp() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState("");
@@ -90,10 +90,10 @@ export function SchoolDemo() {
     catch { setSync({ message: "Could not open account settings. Please try again.", busy: false }); }
   }
   return <>
-    {role === "Parent" ? <ParentWorkspace onSettings={account.state_id ? undefined : () => void openSettings()} onLogout={() => void logout()} />
-      : <OnDemandWorkspace key={role} role={role} personId={account.person_id} demo={!!account.state_id}
+    {role === "Parent" ? <ParentWorkspace displayName={account.name} onSettings={() => void openSettings()} onLogout={() => void logout()} />
+      : <OnDemandWorkspace key={role} role={role} personId={account.person_id} displayName={account.name}
         onSettings={() => void openSettings()} onLogout={() => void logout()} />}
-    {settings && !account.state_id && <AccountSettings manage={role === "Management"} onClose={() => { setSettings(false); if (role !== "Parent") clearHosted(); }} />}
+    {settings && <AccountSettings manage={role === "Management"} onClose={() => { setSettings(false); if (role !== "Parent") clearHosted(); }} />}
     {sync.message && <div className="school-sync-status" role="status">
       {sync.message} {!sync.busy && <button onClick={() => setSync({ message: "", busy: false })}>Dismiss</button>}
     </div>}

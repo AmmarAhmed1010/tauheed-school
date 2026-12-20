@@ -11,7 +11,7 @@ type Tab = { id: Section; label: string; icon: import("../../ui/theme").IconName
 const primary: Record<Role, Section[]> = {
   Management: ["fees", "attendance", "students", "classes"],
   IT: ["teachers", "students", "attendance", "approvals"],
-  Teacher: ["classes", "attendance", "homework", "exams"],
+  Teacher: ["classes", "students", "reports", "attendance"],
   Parent: ["overview", "attendance", "homework", "timetable"],
 };
 const shortLabels: Partial<Record<Section, string>> = {
@@ -25,6 +25,7 @@ export const descriptions: Record<Section, string> = {
   calendar: "School events and important dates.",
   teachers: "Browse and manage teacher records.",
   students: "Find student records and class assignments.",
+  reports: "View student attendance and update assigned teacher remarks.",
   classes: "View classes, subjects and timetables.",
   attendance: "Review dated class attendance registers.",
   approvals: "Review requests awaiting a decision.",
@@ -36,12 +37,12 @@ export const descriptions: Record<Section, string> = {
   timetable: "View scheduled lessons and rooms.",
   profile: "View and update your contact details.",
 };
-export function WorkspaceHeader({ account, demo, onAccount }: { account: Account; demo: boolean; onAccount: () => void }) {
+export function WorkspaceHeader({ account, onAccount }: { account: Account; onAccount: () => void }) {
   return <View style={c.header}>
     <View style={[s.brand, { flex: 1 }]}>
       <BrandMark size={40} />
       <View style={{ flex: 1 }}><Text style={c.schoolName}>Tauheed School</Text>
-        <Text style={s.small}>{roleName(account.role)}{demo ? " · Demo" : ""}</Text></View>
+        <Text style={s.small} numberOfLines={1}>{account.name ? account.name + " · " : ""}{roleName(account.role)}</Text></View>
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={onAccount}
       style={({ pressed }) => [c.accountButton, pressed && s.pressed]}>
@@ -89,15 +90,15 @@ export function WorkspaceNav({ role, tabs, section, navigate }: {
     </MobileSheet>}
   </>;
 }
-export function AccountSheet({ account, demo, busy, onClose, onRefresh, onSignOut }: {
-  account: Account; demo: boolean; busy: boolean; onClose: () => void; onRefresh: () => void; onSignOut: () => void;
+export function AccountSheet({ account, busy, onClose, onRefresh, onSignOut }: {
+  account: Account; busy: boolean; onClose: () => void; onRefresh: () => void; onSignOut: () => void;
 }) {
   return <MobileSheet title="Account" onClose={onClose}>
     <ScrollView contentContainerStyle={c.menuContent}>
-      <View style={[s.row, { paddingVertical: 12 }]}><Avatar name={roleName(account.role)} size={52} />
-        <View style={{ flex: 1 }}><Text style={s.heading}>{roleName(account.role)}</Text>
-          <Text style={s.small}>{demo ? "Offline demo account" : "Signed in to Tauheed School"}</Text></View></View>
-      {!demo && <Button secondary icon="refresh-outline" label="Refresh school records" busy={busy} onPress={onRefresh} />}
+      <View style={[s.row, { paddingVertical: 12 }]}><Avatar name={account.name || roleName(account.role)} size={52} />
+        <View style={{ flex: 1 }}><Text style={s.heading}>{account.name || roleName(account.role)}</Text>
+          <Text style={s.small}>{roleName(account.role)} · Tauheed School</Text></View></View>
+      <Button secondary icon="refresh-outline" label="Refresh school records" busy={busy} onPress={onRefresh} />
       <Button secondary icon="log-out-outline" label="Sign out" disabled={busy} onPress={onSignOut} />
     </ScrollView>
   </MobileSheet>;

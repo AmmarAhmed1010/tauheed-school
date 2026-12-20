@@ -4,9 +4,25 @@ import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { balance, SchoolData } from "../../types/school";
 import type { Section } from "./sections";
+import { studentQr } from "./student-qr";
 
 const escape = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+export function studentIdDocument(student: SchoolData["students"][number], className: string) {
+  const qr = studentQr(student.id);
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>body{font-family:Arial,sans-serif;color:#22243a}.card{box-sizing:border-box;width:85.6mm;border:0.4mm solid #6051cf;border-radius:3mm;padding:3mm}
+    header{border-bottom:0.5mm solid #6051cf;padding-bottom:2mm;color:#5143bb;font-weight:bold}
+    .content{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding:2mm 0}
+    svg{width:25mm;height:25mm;flex-shrink:0}h2,p{margin:1mm 0}h2{font-size:12pt}p,footer{font-size:8pt}
+    footer{border-top:0.3mm solid #d5d1ee;padding-top:1mm;overflow-wrap:anywhere}</style></head><body>
+    <article class="card"><header>Tauheed School · Student ID</header><div class="content"><div><h2>${escape(student.name)}</h2>
+    <p>Class · ${escape(className)}</p><p>Roll · ${escape(student.roll)}</p></div>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${qr.dimension} ${qr.dimension}" shape-rendering="crispEdges">
+    <rect width="${qr.dimension}" height="${qr.dimension}" fill="white"/><path d="${qr.path}" fill="black"/></svg></div>
+    <footer>Student ID · ${escape(student.id)}</footer></article></body></html>`;
+}
 
 export function documentHtml(section: Section, id: string, d: SchoolData) {
   let title = "";

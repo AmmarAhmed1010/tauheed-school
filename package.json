@@ -9,6 +9,8 @@
     "lint": "eslint app components lib --max-warnings=0",
     "check:master": "node --experimental-strip-types scripts/check-master-schema.mjs",
     "check:records": "node --experimental-strip-types scripts/check-on-demand.mjs",
+    "check:student-id": "node --experimental-strip-types scripts/check-student-id.mjs",
+    "check:reports": "node --experimental-strip-types scripts/check-student-reports.mjs",
     "preview:records": "node --experimental-strip-types scripts/preview-records.mjs",
     "check": "tsc --noEmit && node --experimental-strip-types scripts/check-management.mjs && node --experimental-strip-types scripts/check-portals.mjs && node --experimental-strip-types scripts/check-presentation.mjs && node --experimental-strip-types scripts/check-expanded-demo.mjs && node --experimental-strip-types scripts/check-exams.mjs && node --experimental-strip-types scripts/check-result-cards.mjs && node --experimental-strip-types scripts/check-school-identity.mjs && node scripts/check-school-server.cjs"
   },
@@ -18,7 +20,8 @@
     "next": "^15.1.0",
     "pdf-lib": "^1.17.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "toqr": "0.1.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

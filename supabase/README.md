@@ -15,6 +15,7 @@ role and child access before returning records.
 | Attendance | `school_attendance_registers`, `school_attendance_marks` |
 | Finance | `school_fees`, `school_fee_payments`, `school_expenses` |
 | Academics | `school_homework`, `school_homework_submissions`, `school_exams`, `school_exam_marks`, `school_lessons` |
+| Student reports | `school_subject_remarks`, `school_class_remarks` |
 | Library | `school_books`, `school_loans` |
 | Operations | `school_requests`, `school_notices`, `school_events` |
 
@@ -37,16 +38,21 @@ It does not record field-level changes.
    reported missing references and duplicate IDs. Review duplicate teacher
    account links and the legacy data before proceeding.
 3. Apply migrations in order through
-   `202612200004_on_demand_records.sql`. The parent-role migration archives old
+   `202612200006_student_reports.sql`. The parent-role migration archives old
    student account mappings before removing their access. It promotes Principal
    mappings to Management.
 4. Run `supabase/operations/master_backfill.sql`. It copies the main and
-   role-demo workspaces without overwriting an existing relational workspace.
+   historical workspaces without overwriting an existing relational workspace.
    Review the comparison results. Investigate any mismatch before deployment.
    Other legacy snapshots remain in `school_state`.
 5. Deploy this application version and verify School Admin, IT, Teacher and
    Parent access. Test sibling switching, attendance, fee payments and published
    results. Resume writes after verification.
+
+The single-school migration permits parent accounts without linked children and
+initializes the internal school reference when the main workspace is empty.
+Existing school references are preserved. If applying SQL manually in the
+dashboard, reconcile migration history before pushing further migrations.
 
 The old `school_state` rows remain available as a cutover snapshot. The new
 application writes to the relational tables. Rolling back the application alone
@@ -66,3 +72,10 @@ mobile clients and other tools. The four on-demand web sections use bounded
 database queries and atomic record commands instead; see
 [the records guide](../docs/on-demand-records.md). Both paths use the same
 workspace revision lock and audit history.
+
+Student reports use separate, versioned records for each subject and class
+teacher section. Teachers can update their assigned sections for active students.
+School Admins can view reports. Attendance summarizes saved marks for the
+student's current class across all recorded dates. Late marks count as attended,
+and excused marks are excluded from the rate. Run `npm run check:reports` to
+verify report permissions, attendance and concurrent edits.

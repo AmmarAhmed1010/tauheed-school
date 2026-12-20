@@ -26,10 +26,14 @@ async function procedure(name: string, body: Record<string, unknown>) {
 
 function identity(account: Account) {
   if (!["Management", "IT", "Teacher"].includes(account.role)) throw new RecordServiceError("School access required.", 403);
-  return { p_school: account.state_id || "main", p_role: account.role, p_person: account.person_id };
+  return { p_school: "main", p_role: account.role, p_person: account.person_id };
 }
 
 export async function queryRecords(account: Account, kind: RecordKind, params: RecordParams) {
+  if (kind === "student-report") {
+    if (!["Management", "Teacher"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
+    return procedure("school_student_report", { ...identity(account), p_student: params.id || "" });
+  }
   if (["fees", "fee", "fee-summary", "teachers"].includes(kind) && account.role !== "Management")
     throw new RecordServiceError("School management access required.", 403);
   return procedure("school_query_records", { ...identity(account), p_kind: kind, p_params: params });
@@ -37,6 +41,10 @@ export async function queryRecords(account: Account, kind: RecordKind, params: R
 
 export async function writeRecords(account: Account, actor: string, command: RecordCommand) {
   const who = identity(account);
+  if (command.action === "report.save") {
+    if (account.role !== "Teacher") throw new RecordServiceError("Teacher access required.", 403);
+    return procedure("school_save_student_report", { ...who, p_actor: actor, p_version: command.revision, p_input: command.input });
+  }
   if (command.action !== "attendance.save" && account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
   return procedure("school_write_records", { ...who, p_actor: actor, p_revision: command.revision, p_action: command.action, p_input: command.input });
 }

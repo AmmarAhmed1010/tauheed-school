@@ -5,10 +5,8 @@ import {
   ArrowRight,
   BookOpen,
   GraduationCap,
-  MapPin,
   Plus,
   Search,
-  Building2,
   ArrowUpRight,
 } from "lucide-react";
 import * as M from "@/lib/management";
@@ -34,8 +32,7 @@ export function ClassDetail({ data, id, onBack, onAction }: Base) {
     [lessonId, setLessonId] = useState("");
   const c = data.classes.find((c) => c.id === id);
   if (!c) return <p>Class no longer available.</p>;
-  const branch = data.branches.find((b) => b.id === c.branchId),
-    teacher = data.teachers.find((t) => t.id === c.teacherId),
+  const teacher = data.teachers.find((t) => t.id === c.teacherId),
     students = data.students.filter((s) => s.classId === id),
     subjects = data.subjects.filter((s) => s.classId === id),
     active = students.filter((s) => s.status === "Active");
@@ -63,8 +60,7 @@ export function ClassDetail({ data, id, onBack, onAction }: Base) {
           <span className="sv-overline">CLASS WORKSPACE</span>
           <h1>{c.name}</h1>
           <p>
-            <MapPin size={13} />
-            {branch?.name} <span>·</span> Class teacher:{" "}
+            Class teacher:{" "}
             {teacher?.name || "Unassigned"}
           </p>
         </div>
@@ -122,10 +118,6 @@ export function ClassDetail({ data, id, onBack, onAction }: Base) {
           <section className="sv-panel">
             <h3 className="sd-panel-title">Class information</h3>
             <dl className="sd-info">
-              <div>
-                <dt>Branch</dt>
-                <dd>{branch?.name}</dd>
-              </div>
               <div>
                 <dt>Class teacher</dt>
                 <dd>{teacher?.name || "Not assigned"}</dd>
@@ -392,214 +384,6 @@ export function Pagination({
           Next
         </button>
       </div>
-    </div>
-  );
-}
-export function BranchDetail({
-  data,
-  id,
-  onBack,
-  onAction,
-  onClass,
-}: Base & { onClass: (id: string) => void }) {
-  const [tab, setTab] = useState("Overview");
-  const b = data.branches.find((b) => b.id === id);
-  if (!b) return <p>Campus no longer available.</p>;
-  const classes = data.classes.filter((c) => c.branchId === id),
-    students = data.students.filter((s) =>
-      classes.some((c) => c.id === s.classId),
-    ),
-    staff = data.teachers.filter((t) => t.branchId === id),
-    active = students.filter((s) => s.status === "Active").length;
-  return (
-    <div className="school-detail">
-      <button className="sd-back" onClick={onBack}>
-        <ArrowLeft size={15} />
-        Back to campuses
-      </button>
-      <section className="sd-hero">
-        <span className="sd-hero-icon branch">
-          <Building2 size={30} />
-        </span>
-        <div>
-          <span className="sv-overline">BRANCH WORKSPACE</span>
-          <h1>{b.name}</h1>
-          <p>
-            <MapPin size={13} />
-            {b.city || b.address}
-          </p>
-        </div>
-        {onAction && (
-          <button
-            className="secondary"
-            onClick={() => onAction({ page: "Branches", id })}
-          >
-            Edit campus details
-          </button>
-        )}
-      </section>
-      <div className="sd-metrics">
-        <span>
-          <small>Students</small>
-          <strong>{students.length}</strong>
-        </span>
-        <span>
-          <small>Classes</small>
-          <strong>{classes.length}</strong>
-        </span>
-        <span>
-          <small>Teaching staff</small>
-          <strong>{staff.length}</strong>
-        </span>
-        <span>
-          <small>Campus status</small>
-          <strong className="sd-text-value">
-            {b.active ? "Active" : "Inactive"}
-          </strong>
-        </span>
-      </div>
-      <nav className="sd-tabs" aria-label="Campus sections">
-        {["Overview", "Classes", "Staff"].map((name) => (
-          <button
-            key={name}
-            aria-current={tab === name ? "page" : undefined}
-            onClick={() => setTab(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      {tab === "Overview" && (
-        <div className="sd-overview">
-          <section className="sv-panel">
-            <h3 className="sd-panel-title">Campus information</h3>
-            <p className="sd-description">
-              {b.description ||
-                "Add information about this campus, its facilities and student support."}
-            </p>
-            <dl className="sd-info">
-              <div>
-                <dt>Campus head</dt>
-                <dd>{b.principal || "Not assigned"}</dd>
-              </div>
-              <div>
-                <dt>Address</dt>
-                <dd>{b.address}</dd>
-              </div>
-              <div>
-                <dt>Phone</dt>
-                <dd>{b.phone || "Not provided"}</dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd>{b.email || "Not provided"}</dd>
-              </div>
-              <div>
-                <dt>Opened</dt>
-                <dd>{b.openedOn ? M.dateLabel(b.openedOn) : "Not provided"}</dd>
-              </div>
-            </dl>
-          </section>
-          <section className="sv-panel">
-            <h3 className="sd-panel-title">Enrolment & capacity</h3>
-            <div className="sd-capacity">
-              <strong>
-                {active}
-                <small> / {b.capacity || "—"}</small>
-              </strong>
-              <span>Active students / campus capacity</span>
-            </div>
-            {b.capacity && (
-              <progress
-                value={active}
-                max={Math.max(active, b.capacity)}
-                aria-label={`${active} active students, capacity ${b.capacity}`}
-              />
-            )}
-            <p className="sd-description">
-              {b.capacity
-                ? `${Math.max(0, b.capacity - active)} places available across ${classes.length} classes.`
-                : "Set campus capacity to track available places."}
-            </p>
-            <button
-              className="sv-text-button"
-              onClick={() => setTab("Classes")}
-            >
-              Explore campus classes
-              <ArrowRight size={14} />
-            </button>
-          </section>
-        </div>
-      )}
-      {tab === "Classes" && (
-        <>
-          <div className="sd-section-header">
-            <div>
-              <h3>Classes at {b.name}</h3>
-              <p>
-                Open a class to see students, subjects and teaching assignments.
-              </p>
-            </div>
-            {onAction && (
-              <button
-                className="primary"
-                onClick={() => onAction({ page: "Classes", branchId: id })}
-              >
-                <Plus size={15} />
-                Create class
-              </button>
-            )}
-          </div>
-          <div className="sd-subject-grid">
-            {classes.map((c) => (
-              <button
-                key={c.id}
-                className="sd-class-link"
-                onClick={() => onClass(c.id)}
-              >
-                <GraduationCap size={24} />
-                <h3>{c.name}</h3>
-                <p>
-                  {data.teachers.find((t) => t.id === c.teacherId)?.name ||
-                    "Teacher unassigned"}
-                </p>
-                <footer>
-                  <span>
-                    {students.filter((s) => s.classId === c.id).length} students
-                  </span>
-                  <ArrowRight size={16} />
-                </footer>
-              </button>
-            ))}
-          </div>
-          {!classes.length && (
-            <p className="scope-note">
-              No classes yet. Create the first class for this campus.
-            </p>
-          )}
-        </>
-      )}
-      {tab === "Staff" && (
-        <div className="sd-subject-grid">
-          {staff.map((t) => (
-            <article className="sd-subject-card" key={t.id}>
-              <h3>{t.name}</h3>
-              <p className="sd-description">{t.subject}</p>
-              <Badge text={t.status} />
-              <dl className="sd-info">
-                <div>
-                  <dt>Email</dt>
-                  <dd>{t.email || "Not provided"}</dd>
-                </div>
-                <div>
-                  <dt>Phone</dt>
-                  <dd>{t.phone || "Not provided"}</dd>
-                </div>
-              </dl>
-            </article>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

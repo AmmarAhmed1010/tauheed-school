@@ -1,49 +1,74 @@
 import * as SecureStore from "expo-secure-store";
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import * as api from "../services/api";
-import { demoAccount } from "../data/demo";
-import { loadDemo, saveDemo } from "../data/demo-store";
-import { Account, Role, SchoolData } from "../types/school";
+import { accountNameFromToken } from "../services/account-name";
+import { Account, SchoolData } from "../types/school";
 
 type SchoolState = {
-  ready: boolean; busy: boolean; account: Account | null; demo: boolean;
+  ready: boolean; busy: boolean; account: Account | null;
   snapshot: api.Snapshot | null; error: string;
   signIn: (email: string, password: string) => Promise<boolean>;
-  enterDemo: (role: Role) => Promise<boolean>;
   signOut: () => Promise<void>;
   reload: () => Promise<void>;
   save: (data: SchoolData) => Promise<boolean>;
+  getReport: (id: string) => Promise<import("../types/student-report").StudentReport>;
+  saveReport: (command: api.ReportCommand) => Promise<void>;
 };
 const Context = createContext<SchoolState | null>(null);
 const refreshKey = "tauheed.refresh";
+const syncInterval = 15000;
 export function SchoolProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
-  const [demo, setDemo] = useState(false);
   const [snapshot, setSnapshot] = useState<api.Snapshot | null>(null);
   const [error, setError] = useState("");
   const session = useRef<api.Session | null>(null);
   const inFlight = useRef(false);
+  const generation = useRef(0);
+  const polling = useRef(false);
+  const refreshing = useRef<{ session: api.Session; promise: Promise<api.Session> } | null>(null);
   function message(e: unknown) { setError(e instanceof Error ? e.message : "Something went wrong."); }
-  async function remember(result: api.Login) {
-    await SecureStore.setItemAsync(refreshKey, result.session.refreshToken);
+  const remember = useCallback(async (result: api.Login, expected?: api.Session) => {
+    if (expected && session.current !== expected) throw new Error("Please sign in again.");
     session.current = result.session;
-  }
-  async function authenticated<T>(action: (token: string) => Promise<T>): Promise<T> {
-    if (!session.current) throw new Error("Please sign in again.");
-    try { return await action(session.current.accessToken); }
+    try { await SecureStore.setItemAsync(refreshKey, result.session.refreshToken); }
+    catch (e) {
+      if (session.current === result.session) session.current = null;
+      throw e;
+    }
+    if (session.current !== result.session) throw new Error("Please sign in again.");
+  }, []);
+  const authenticated = useCallback(async <T,>(action: (token: string) => Promise<T>): Promise<T> => {
+    const current = session.current;
+    if (!current) throw new Error("Please sign in again.");
+    try { return await action(current.accessToken); }
     catch (e) {
       if (!(e instanceof api.ApiError) || e.status !== 401) throw e;
-      const result = await api.refresh(session.current.refreshToken);
-      await remember(result);
-      return action(result.session.accessToken);
+      if (session.current !== current) {
+        if (!session.current) throw new Error("Please sign in again.");
+        return action(session.current.accessToken);
+      }
+      if (refreshing.current?.session !== current) {
+        const promise = (async () => {
+          const result = await api.refresh(current.refreshToken);
+          if (session.current !== current) throw new Error("Please sign in again.");
+          await remember(result, current);
+          return result.session;
+        })();
+        refreshing.current = { session: current, promise };
+      }
+      const pending = refreshing.current;
+      try { return await action((await pending.promise).accessToken); }
+      finally { if (refreshing.current === pending) refreshing.current = null; }
     }
-  }
+  }, [remember]);
   async function accept(result: api.Login) {
     await remember(result);
     const data = await authenticated(api.getData);
-    setSnapshot(data); setAccount(result.account); setDemo(false);
+    setSnapshot(data); setAccount({ ...result.account,
+      name: result.account.name || accountNameFromToken(result.session.accessToken) });
   }
   useEffect(() => {
     let active = true;
@@ -62,9 +87,41 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
     // Restore once when the provider mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (!account) return;
+    const isParent = account.role === "Parent";
+    let active = true;
+    let appState = AppState.currentState;
+    async function sync() {
+      if (!active || (appState && appState !== "active") || inFlight.current || polling.current || !session.current) return;
+      const started = generation.current;
+      polling.current = true;
+      try {
+        const result = await authenticated(api.getData);
+        if (active && !inFlight.current && generation.current === started) {
+          setSnapshot(previous => previous?.revision === result.revision &&
+            JSON.stringify(previous.data.students.map(s => s.id)) === JSON.stringify(result.data.students.map(s => s.id))
+            ? previous : result);
+          if (isParent) {
+            const ids = result.data.students.map(s => s.id);
+            setAccount(previous => previous?.role === "Parent" &&
+              JSON.stringify(previous.student_ids || []) !== JSON.stringify(ids)
+              ? { ...previous, student_ids: ids } : previous);
+          }
+        }
+      } catch { /* Keep the last confirmed records and retry when connected. */ }
+      finally { polling.current = false; }
+    }
+    const timer = setInterval(() => { void sync(); }, syncInterval);
+    const listener = AppState.addEventListener("change", state => {
+      appState = state;
+      if (state === "active") void sync();
+    });
+    return () => { active = false; clearInterval(timer); listener.remove(); };
+  }, [account, authenticated]);
   async function run(action: () => Promise<void>) {
     if (inFlight.current) return false;
-    inFlight.current = true; setBusy(true); setError("");
+    inFlight.current = true; generation.current++; setBusy(true); setError("");
     try { await action(); return true; }
     catch (e) { message(e); return false; }
     finally { inFlight.current = false; setBusy(false); }
@@ -72,32 +129,33 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
   const signIn = (email: string, password: string) => run(async () => {
     await accept(await api.login(email.trim(), password));
   });
-  const enterDemo = (role: Role) => run(async () => {
-    const data = await loadDemo(role);
-    session.current = null; setAccount(demoAccount(role)); setDemo(true); setSnapshot({ data, revision: 0 });
-  });
   async function signOut() {
     if (inFlight.current) return;
-    session.current = null; setAccount(null); setSnapshot(null); setDemo(false); setError("");
+    generation.current++;
+    session.current = null; setAccount(null); setSnapshot(null); setError("");
     await SecureStore.deleteItemAsync(refreshKey).catch(() => {});
   }
   async function reload() {
-    if (demo) return;
     await run(async () => setSnapshot(await authenticated(api.getData)));
   }
   async function save(data: SchoolData) {
     if (!account || !snapshot) return false;
     return run(async () => {
-      if (demo) {
-        await saveDemo(account.role, data);
-        setSnapshot({ data, revision: snapshot.revision + 1 });
-      } else {
-        const result = await authenticated(token => api.putData(token, { data, revision: snapshot.revision }));
-        setSnapshot(result);
-      }
+      const result = await authenticated(token => api.putData(token, { data, revision: snapshot.revision }));
+      setSnapshot(result);
     });
   }
-  return <Context.Provider value={{ ready, busy, account, demo, snapshot, error, signIn, enterDemo, signOut, reload, save }}>
+  const getReport = useCallback((id: string) => authenticated(token => api.getStudentReport(token, id)), [authenticated]);
+  const saveReport = useCallback(async (command: api.ReportCommand) => {
+    await authenticated(token => api.saveStudentReport(token, command));
+    const started = ++generation.current;
+    // Refresh the workspace revision for subsequent snapshot edits.
+    try {
+      const data = await authenticated(api.getData);
+      if (generation.current === started && !inFlight.current) setSnapshot(data);
+    } catch { /* The regular refresh will retry when connected. */ }
+  }, [authenticated]);
+  return <Context.Provider value={{ ready, busy, account, snapshot, error, signIn, signOut, reload, save, getReport, saveReport }}>
     {children}
   </Context.Provider>;
 }

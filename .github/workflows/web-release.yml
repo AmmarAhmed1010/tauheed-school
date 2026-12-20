@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   release:
-    name: Stage and promote both Vercel projects
+    name: Stage and promote Tauheed School
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -29,12 +29,9 @@ jobs:
       - name: Validate project configuration
         env:
           PRIMARY_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
-          SECONDARY_ID: ${{ vars.VERCEL_SECONDARY_PROJECT_ID }}
         run: |
           [[ "$VERCEL_ORG_ID" =~ ^team_[A-Za-z0-9]+$ ]]
           [[ "$PRIMARY_ID" =~ ^prj_[A-Za-z0-9]+$ ]]
-          [[ "$SECONDARY_ID" =~ ^prj_[A-Za-z0-9]+$ ]]
-          [[ "$PRIMARY_ID" != "$SECONDARY_ID" ]]
       - name: Verify current main commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -43,10 +40,8 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           PRIMARY_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
-          SECONDARY_ID: ${{ vars.VERCEL_SECONDARY_PROJECT_ID }}
         run: |
           VERCEL_PROJECT_ID="$PRIMARY_ID" EXPECTED_PROJECT_NAME=tauheed-school node scripts/ci/vercel.mjs project
-          VERCEL_PROJECT_ID="$SECONDARY_ID" EXPECTED_PROJECT_NAME=school-demo node scripts/ci/vercel.mjs project
       - name: Install Vercel CLI
         run: npm install --global vercel@69.6.0
       - name: Stage primary project
@@ -55,23 +50,11 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
         run: bash scripts/ci/stage-vercel.sh
-      - name: Stage secondary project
-        id: secondary
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_SECONDARY_PROJECT_ID }}
-        run: bash scripts/ci/stage-vercel.sh
       - name: Smoke test primary staging deployment
         env:
           DEPLOYMENT_URL: ${{ steps.primary.outputs.url }}
           SMOKE_KIND: stage
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_PRIMARY_BYPASS_SECRET }}
-        run: node scripts/ci/smoke.mjs
-      - name: Smoke test secondary staging deployment
-        env:
-          DEPLOYMENT_URL: ${{ steps.secondary.outputs.url }}
-          SMOKE_KIND: stage
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_SECONDARY_BYPASS_SECRET }}
         run: node scripts/ci/smoke.mjs
       - name: Recheck main before promotion
         env:
@@ -90,28 +73,13 @@ jobs:
           DEPLOYMENT_URL: https://tauheed-school.vercel.app
           SMOKE_KIND: live
         run: node scripts/ci/smoke.mjs
-      - name: Promote secondary
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_SECONDARY_PROJECT_ID }}
-          DEPLOYMENT_URL: ${{ steps.secondary.outputs.url }}
-        run: |
-          node scripts/ci/vercel.mjs stage
-          vercel promote "$DEPLOYMENT_URL" --yes
-      - name: Verify secondary production
-        env:
-          DEPLOYMENT_URL: https://school-demo-olive.vercel.app
-          SMOKE_KIND: live
-        run: node scripts/ci/smoke.mjs
       - name: Record release details
         if: ${{ always() }}
         env:
           PRIMARY_URL: ${{ steps.primary.outputs.url }}
-          SECONDARY_URL: ${{ steps.secondary.outputs.url }}
         run: |
           {
             echo "## Web release"
             echo "Commit: $RELEASE_SHA"
             echo "Primary deployment: ${PRIMARY_URL:-not staged}"
-            echo "Secondary deployment: ${SECONDARY_URL:-not staged}"
           } >> "$GITHUB_STEP_SUMMARY"

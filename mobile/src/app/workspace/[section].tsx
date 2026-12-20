@@ -13,8 +13,10 @@ import { forChild, Row, rowsFor } from "../../features/workspace/records";
 import { Action } from "../../features/workspace/mutations";
 import { actionTitles, ActionSheet } from "../../features/workspace/ActionSheet";
 import { documentHtml, printDocument, saveDocument } from "../../features/workspace/documents";
+import { StudentIdCard } from "../../features/workspace/StudentIdCard";
 import { AccountSheet, ChildPicker, WorkspaceHeader, WorkspaceNav } from "../../features/workspace/WorkspaceChrome";
 import { EmptyRecords, FeeSummary, listTitles, ParentOverview, RecordDetails, RecordRow, SectionIntro, TodayLessons, viewStyles } from "../../features/workspace/SectionViews";
+import { StudentReport } from "../../features/workspace/StudentReport";
 
 export default function Workspace() {
   const school = useSchool();
@@ -22,7 +24,8 @@ export default function Workspace() {
   const net = useNetInfo();
   const list = useRef<FlatList<Row>>(null);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Row | null>(null);
+  const [selectedRow, setSelected] = useState<Row | null>(null);
+  const [reportId, setReportId] = useState("");
   const [action, setAction] = useState<Action | null>(null);
   const [target, setTarget] = useState<string | undefined>();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -39,6 +42,7 @@ export default function Workspace() {
   const activeChild = children.find(c => c.id === params.child) || children[0];
   const visible = account.role === "Parent" ? forChild(data, activeChild?.id || "") : data;
   const allRows = rowsFor(section, visible, account.person_id || undefined);
+  const selected = selectedRow ? allRows.find(row => row.id === selectedRow.id) || null : null;
   if (section === "timetable") {
     const lessons = new Map(visible.academic.lessons.map(l => [l.id, l]));
     allRows.sort((a, b) => {
@@ -49,12 +53,12 @@ export default function Workspace() {
   const rows = allRows.filter(r => (r.title + " " + r.subtitle + " " + (r.status || "")).toLowerCase().includes(search.trim().toLowerCase()));
   function navigate(next: Section) {
     if (next === section) { list.current?.scrollToOffset({ offset: 0, animated: true }); return; }
-    setSearch(""); setSelected(null); setAction(null);
+    setSearch(""); setSelected(null); setAction(null); setReportId("");
     router.replace({ pathname: "/workspace/[section]", params: { section: next, ...(activeChild ? { child: activeChild.id } : {}) } });
   }
   function openAction(next: Action, id?: string) { setSelected(null); setTarget(id); setAction(next); }
   function signOut() {
-    Alert.alert("Sign out?", school.demo ? "Demo changes stay on this device." : "Your session will be removed from this device.",
+    Alert.alert("Sign out?", "Your session will be removed from this device.",
       [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => {
         setAccountOpen(false); void school.signOut().then(() => router.replace("/"));
       } }]);
@@ -88,8 +92,8 @@ export default function Workspace() {
       account.role === "Teacher" && section === "students" ? "My students" : undefined} />
     {account.role === "Parent" && <ChildPicker childrenList={children} selected={activeChild}
       onSelect={id => { setSelected(null); router.setParams({ child: id }); }} />}
-    {(school.demo || net.isConnected === false) && <View style={w.notice}>
-      <Text style={w.noticeText}>{school.demo ? "Offline demo · Fictional records" : "Offline · Live changes unavailable"}</Text>
+    {net.isConnected === false && <View style={w.notice}>
+      <Text style={w.noticeText}>Offline · Live changes unavailable</Text>
     </View>}
     {!!school.error && !action && <Text accessibilityRole="alert" style={s.error}>{school.error}</Text>}
     {section === "overview" ? <ParentOverview child={activeChild} data={visible} navigate={navigate} /> : <>
@@ -108,28 +112,33 @@ export default function Workspace() {
     </>}
   </View>;
   return <SafeAreaView style={s.page} edges={["top", "bottom"]}>
-    <WorkspaceHeader account={account} demo={school.demo} onAccount={() => setAccountOpen(true)} />
+    <WorkspaceHeader account={account} onAccount={() => setAccountOpen(true)} />
     <FlatList ref={list} key={section} data={section === "overview" ? [] : rows} keyExtractor={r => r.id}
       contentContainerStyle={w.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={15}
-      maxToRenderPerBatch={15} windowSize={7} refreshing={refreshing} onRefresh={school.demo ? undefined : () => { void refresh(); }}
+      maxToRenderPerBatch={15} windowSize={7} refreshing={refreshing} onRefresh={() => { void refresh(); }}
       ListHeaderComponent={listHeader}
       ListEmptyComponent={section === "overview" ? undefined : <EmptyRecords section={section} search={search} onClear={() => setSearch("")} />}
       renderItem={({ item, index }) => <View style={[w.listItem, index === 0 && w.firstItem, index === rows.length - 1 && w.lastItem]}>
         <RecordRow row={item} section={section} data={visible} last={index === rows.length - 1} onPress={() => setSelected(item)} />
       </View>} />
     <WorkspaceNav role={account.role} tabs={tabs} section={section} navigate={navigate} />
-    {accountOpen && <AccountSheet account={account} demo={school.demo} busy={school.busy} onClose={() => setAccountOpen(false)}
+    {accountOpen && <AccountSheet account={account} busy={school.busy} onClose={() => setAccountOpen(false)}
       onRefresh={() => { void refresh(); }} onSignOut={signOut} />}
-    {(selected || action) && <MobileSheet title={action ? actionTitles[action] : selected?.title || "Details"}
+    {(selected || action) && <MobileSheet title={reportId || section === "reports" ? `${selected?.title || "Student"}’s report` : action ? actionTitles[action] : selected?.title || "Details"}
       subtitle={action ? undefined : selected?.subtitle} onClose={() => {
-        if (!school.busy) { setAction(null); setSelected(null); }
+        if (!school.busy) { setAction(null); setSelected(null); setReportId(""); }
       }}>
-      {action ? <ActionSheet key={action + (target || "")} action={action}
+      {reportId || (section === "reports" && selected) ? <StudentReport key={reportId || selected!.id} id={reportId || selected!.id}
+        onBack={reportId ? () => setReportId("") : undefined} /> : action ? <ActionSheet key={action + (target || "")} action={action}
         target={target || (action === "leave" ? activeChild?.id : undefined)}
         data={data} account={account} busy={school.busy} error={school.error} onClose={() => setAction(null)} onSave={school.save} /> :
       selected && <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={viewStyles.detailContent}>
         {selected.status && <Pill text={selected.status} />}
         {!!selected.detail && <RecordDetails detail={selected.detail} />}
+        {section === "students" && (() => {
+          const student = visible.students.find(s => s.id === selected.id);
+          return student ? <StudentIdCard student={student} className={visible.classes.find(c => c.id === student.classId)?.name || "Class"} /> : null;
+        })()}
         {section === "approvals" && selected.status === "Pending" && ["Management", "IT"].includes(account.role) &&
           <><Button label="Approve" icon="checkmark-outline" onPress={() => openAction("approve", selected.id)} />
             <Button secondary label="Decline" onPress={() => openAction("decline", selected.id)} /></>}
@@ -143,6 +152,9 @@ export default function Workspace() {
           <Button label="Edit teacher" onPress={() => openAction("editTeacher", selected.id)} />}
         {["Management", "IT"].includes(account.role) && section === "students" &&
           <Button label="Edit student" onPress={() => openAction("editStudent", selected.id)} />}
+        {["Management", "Teacher"].includes(account.role) && section === "students" &&
+          <Button secondary icon="document-text-outline" label={account.role === "Teacher" && selected.status === "Active"
+            ? `Update ${selected.title}’s report` : `View ${selected.title}’s report`} onPress={() => setReportId(selected.id)} />}
         {account.role === "Management" && section === "classes" && <>
           <Button label="Edit class" onPress={() => openAction("editClass", selected.id)} />
           <Button secondary label="Add subject" onPress={() => openAction("subject", selected.id)} />

@@ -113,7 +113,7 @@ export function buildResultCard(
     fatherName: student.fatherName || "Not provided",
     roll: student.roll,
     className: c.name,
-    branch: branch?.name || "School campus",
+    branch: branch?.name || "Tauheed School",
     address: branch?.address || "",
     assessment: session.title,
     sessionKey,

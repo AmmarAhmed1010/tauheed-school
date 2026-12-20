@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import * as M from "../lib/management.ts";
+import * as M from "./fixtures/management.ts";
 import * as A from "../lib/academic.ts";
-import { populateDemo } from "../lib/demo-population.ts";
+import { populateDemo } from "./fixtures/population.ts";
 const modulePath = process.env.PGLITE_MODULE;
 const { PGlite } = await import(modulePath ? pathToFileURL(modulePath).href : "@electric-sql/pglite");
 const db = new PGlite();
@@ -61,5 +61,13 @@ try {
   assert.equal((await db.query("select count(*)::int as n from public.parent_children")).rows[0].n, 1);
   assert.deepEqual((await db.query("select public.school_backfill_legacy() as result")).rows[0].result.copied, []);
   assert.equal((await read()).revision, 8, "Backfill must never overwrite newer records");
+  await db.exec(await readFile(new URL("../supabase/migrations/202612200005_single_school.sql", import.meta.url), "utf8"));
+  assert.equal((await read()).revision, 8, "Existing school records must be preserved");
+  const pendingParent = "00000000-0000-0000-0000-000000000003";
+  await db.query("insert into auth.users values ($1)", [pendingParent]);
+  await db.query("insert into public.school_accounts(user_id,role) values ($1,'Parent')", [pendingParent]);
+  await db.query("select public.school_set_parent_children($1, $2)", [pendingParent, ["s1"]]);
+  await db.query("select public.school_set_parent_children($1, $2)", [pendingParent, []]);
+  assert.equal((await db.query("select count(*)::int n from public.parent_children where user_id=$1", [pendingParent])).rows[0].n, 0);
   console.log("Passed relational migration, round trip, parent links, revision conflict and backfill checks.");
 } finally { await db.close(); }
