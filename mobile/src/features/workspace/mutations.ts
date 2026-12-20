@@ -1,6 +1,8 @@
 import { Account, balance, localDay, Mark, SchoolData } from "../../types/school";
 export type Action = "attendance" | "approve" | "decline" | "payment" | "notice" | "event" | "leave" |
-  "teacherLeave" | "teacher" | "student" | "class" | "campus" | "fees";
+  "teacherLeave" | "teacher" | "student" | "class" | "campus" | "fees" | "editTeacher" |
+  "editStudent" | "editClass" | "subject" | "lesson" | "homework" | "grade" | "exam" |
+  "examMarks" | "publishExam" | "profile" | "editSubject" | "editLesson";
 export type Values = Record<string, string>;
 const id = () => `mobile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 function validDate(value: string) {
@@ -13,7 +15,11 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
   const need = (key: string) => { if (!v(key)) throw new Error(`Enter ${key}.`); return v(key); };
   const day = localDay();
   const admin = account.role === "Management";
-  if (["notice", "event", "payment", "teacher", "student", "class", "campus", "fees"].includes(action) && !admin) throw new Error("Access denied.");
+  if (["notice", "event", "payment", "teacher", "student", "class", "campus", "fees",
+    "editClass", "subject", "lesson", "editSubject", "editLesson"].includes(action) && !admin) throw new Error("Access denied.");
+  if (["editTeacher", "editStudent"].includes(action) && !admin && account.role !== "IT") throw new Error("Access denied.");
+  if (["homework", "grade", "exam", "examMarks", "publishExam", "profile"].includes(action) && account.role !== "Teacher")
+    throw new Error("Access denied.");
   if (action === "attendance") {
     if (account.role === "Parent") throw new Error("Access denied.");
     const classId = need("classId"), date = need("date"); validDate(date);
@@ -97,6 +103,102 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
       (teacherId && !d.teachers.some(t => t.id === teacherId && t.branchId === branchId && t.status !== "Inactive")))
       throw new Error("Choose an active campus, unique class name and matching teacher.");
     d.classes.push({ id: id(), name, branchId, teacherId });
+  } else if (action === "editTeacher") {
+    const t = d.teachers.find(t => t.id === v("id"));
+    if (!t || !["Active", "On leave", "Inactive"].includes(v("status"))) throw new Error("Choose a valid teacher and status.");
+    const email = v("email").toLowerCase();
+    if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      d.teachers.some(x => x.id !== t.id && x.email?.toLowerCase() === email)))
+      throw new Error("Enter a unique valid email.");
+    Object.assign(t, { name: need("name"), subject: need("subject"), email: v("email"), phone: v("phone"), status: v("status") });
+  } else if (action === "editStudent") {
+    const s = d.students.find(s => s.id === v("id"));
+    if (!s || !d.classes.some(c => c.id === v("classId")) || !["Active", "Inactive"].includes(v("status")) ||
+      d.students.some(x => x.id !== s.id && x.classId === v("classId") && x.roll.toLowerCase() === v("roll").toLowerCase()))
+      throw new Error("Choose a valid class, status and unique roll number.");
+    Object.assign(s, { name: need("name"), classId: need("classId"), roll: need("roll"),
+      guardian: need("guardian"), phone: need("phone"), status: v("status") });
+  } else if (action === "editClass") {
+    const c = d.classes.find(c => c.id === v("id"));
+    if (!c || (v("teacherId") && !d.teachers.some(t => t.id === v("teacherId") && t.branchId === c.branchId && t.status !== "Inactive")))
+      throw new Error("Choose a teacher from this campus.");
+    c.name = need("name"); c.teacherId = v("teacherId");
+  } else if (action === "subject" || action === "editSubject") {
+    const classId = need("classId"), teacherId = need("teacherId");
+    if (!d.classes.some(c => c.id === classId) || !d.teachers.some(t => t.id === teacherId && t.status !== "Inactive"))
+      throw new Error("Choose a class and active teacher.");
+    const subject = { id: action === "editSubject" ? need("id") : id(), classId, teacherId, name: need("name"), books: v("books") };
+    if (action === "editSubject") {
+      const index = d.subjects.findIndex(s => s.id === subject.id);
+      if (index < 0) throw new Error("Subject not found.");
+      d.subjects[index] = subject;
+    } else d.subjects.push(subject);
+  } else if (action === "lesson" || action === "editLesson") {
+    const classId = need("classId"), teacherId = need("teacherId"), weekday = Number(need("weekday"));
+    const start = need("start"), end = need("end");
+    if (!d.classes.some(c => c.id === classId) || !d.teachers.some(t => t.id === teacherId) ||
+      !Number.isInteger(weekday) || weekday < 1 || weekday > 7 || !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(start) ||
+      !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(end) || end <= start) throw new Error("Choose a valid lesson schedule.");
+    const lesson = { id: action === "editLesson" ? need("id") : id(), classId, teacherId, weekday, start, end, subject: need("subject"), room: need("room") };
+    if (action === "editLesson") {
+      const index = d.academic.lessons.findIndex(l => l.id === lesson.id);
+      if (index < 0) throw new Error("Lesson not found.");
+      d.academic.lessons[index] = lesson;
+    } else d.academic.lessons.push(lesson);
+  } else if (action === "profile") {
+    const t = d.teachers.find(t => t.id === account.person_id);
+    if (!t) throw new Error("Teacher profile unavailable.");
+    const email = v("email");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email.");
+    t.phone = need("phone"); t.email = email;
+  } else if (action === "homework" || action === "exam") {
+    const classId = need("classId"), maxMarks = Number(need("maxMarks")), due = need("date");
+    validDate(due);
+    if (!d.classes.some(c => c.id === classId) || !Number.isInteger(maxMarks) || maxMarks < 1 || maxMarks > 1000)
+      throw new Error("Choose a class and valid maximum marks.");
+    if (action === "homework") d.academic.homework.unshift({ id: id(), teacherId: account.person_id!,
+      classId, title: need("title"), subject: need("subject"), due, maxMarks, instructions: need("instructions") });
+    else {
+      const subject = d.subjects.find(s => s.id === v("subjectId") && s.classId === classId);
+      if (!subject) throw new Error("Choose a subject assigned to the class.");
+      d.academic.exams.unshift({ id: id(), teacherId: subject.teacherId, createdBy: account.person_id!,
+        subjectId: subject.id, classId, title: need("title"), subject: subject.name, date: due,
+        maxMarks, location: need("location"), published: false });
+    }
+  } else if (action === "grade") {
+    const sub = d.academic.submissions.find(s => s.id === v("id"));
+    const hw = d.academic.homework.find(h => h.id === sub?.homeworkId && h.teacherId === account.person_id);
+    const score = Number(need("score"));
+    if (!sub || !hw || !validScore(score, hw.maxMarks)) throw new Error("Enter valid marks for this submission.");
+    sub.score = score; sub.feedback = need("feedback"); sub.gradedOn = day;
+  } else if (action === "examMarks" || action === "publishExam") {
+    const e = d.academic.exams.find(e => e.id === v("id") && (e.teacherId === account.person_id || e.createdBy === account.person_id));
+    if (!e || e.published || e.date > day) throw new Error("Choose an unpublished exam on or before today.");
+    const students = d.students.filter(s => s.classId === e.classId && s.status === "Active");
+    if (action === "publishExam") {
+      if (!students.length || students.some(s => !d.academic.marks.some(m => m.examId === e.id && m.studentId === s.id)))
+        throw new Error("Enter marks for every active student before publishing.");
+      e.published = true;
+    } else {
+      const seen = new Set<string>();
+      const lines = need("marks").split(/\r?\n/).filter(Boolean);
+      const parsed = lines.map(line => {
+        const [identifier, raw, ...feedback] = line.split(",").map(x => x.trim());
+        const student = students.find(s => s.id === identifier || s.roll === identifier);
+        const score = Number(raw);
+        if (!student || !raw || seen.has(student.id) || !validScore(score, e.maxMarks))
+          throw new Error("Invalid or duplicate student/score in marks.");
+        seen.add(student.id);
+        return { examId: e.id, studentId: student.id, score, feedback: feedback.join(",") };
+      });
+      for (const mark of parsed) {
+        const existing = d.academic.marks.find(m => m.examId === e.id && m.studentId === mark.studentId);
+        if (existing) Object.assign(existing, mark); else d.academic.marks.push(mark);
+      }
+    }
   }
   return d;
+}
+function validScore(score: number, max: number) {
+  return Number.isFinite(score) && score >= 0 && score <= max && Math.abs(score * 100 - Math.round(score * 100)) < 0.000001;
 }

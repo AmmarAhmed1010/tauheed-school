@@ -22,7 +22,8 @@
       "expo-secure-store",
       "expo-sqlite",
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sharing"
     ]
   }
 }

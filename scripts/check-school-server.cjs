@@ -111,4 +111,31 @@ assert.throws(() => S.applySchool(state, restricted, A.ensureAcademic(M.addReque
   name: "Student leave", person: "Other", branchId: "b1", requesterRole: "Parent",
   requesterId: "s2", from: M.today(), to: M.today(), reason: "Unauthorized",
 }))), /linked child/);
+// Exercise the mobile payloads against the server's authorization and domain rules.
+const { mutate: mobileChange } = require("../mobile/src/features/workspace/mutations.ts");
+let mobileView = S.viewSchool(state, teacher);
+save(teacher, mobileChange(mobileView, teacher, "homework", {
+  classId: "c1", title: "Mobile assignment", subject: "Math", date: M.today(),
+  maxMarks: "20", instructions: "Show your work",
+}));
+assert.ok(state.academic.homework.some(h => h.title === "Mobile assignment" && h.teacherId === "t1"));
+mobileView = S.viewSchool(state, teacher);
+save(teacher, mobileChange(mobileView, teacher, "exam", {
+  classId: "c1", subjectId: subject.id, title: "Mobile exam", date: M.today(),
+  maxMarks: "20", location: "Hall",
+}));
+const mobileExam = state.academic.exams.find(e => e.title === "Mobile exam");
+assert.ok(mobileExam);
+mobileView = S.viewSchool(state, teacher);
+save(teacher, mobileChange(mobileView, teacher, "examMarks", { id: mobileExam.id, marks: "s1,18,Good\ns2,16" }));
+mobileView = S.viewSchool(state, teacher);
+save(teacher, mobileChange(mobileView, teacher, "publishExam", { id: mobileExam.id }));
+assert.equal(state.academic.exams.find(e => e.id === mobileExam.id).published, true);
+const teacherView = S.viewSchool(state, teacher);
+for (const student of teacherView.students) {
+  const original = state.students.find(s => s.id === student.id);
+  assert.equal(student.guardian, original.guardian);
+  assert.equal(student.phone, original.phone);
+  assert.equal(student.email, "");
+}
 console.log("Passed server persistence rules for management modules, attendance, requests, exams, homework and role scope.");

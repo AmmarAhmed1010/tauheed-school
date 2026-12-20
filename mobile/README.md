@@ -59,6 +59,25 @@ Refresh tokens are kept in SecureStore. Live records are held in memory and
 live sign-in, refresh and saves require internet. Conflicting saves require
 refreshing the records before retrying.
 
+## Role navigation
+
+The workspace tabs follow the root `REQUIREMENTS.md`. School Admin has Fees,
+Calendar, Teacher, Student, Classes, Attendance, Approval Center and Notification.
+IT has Teacher, Student, Attendance and Approval Center. Teachers have their
+assigned classes and students, attendance, homework, exams, published result
+cards, leave, calendar, notifications and profile. Parents select a linked child
+to view overview, attendance, homework, timetable, published results, fees,
+leave and notifications.
+
+Teachers can enter exam marks or import a CSV with columns `roll,score,feedback`
+or `studentId,score,feedback`. Rows are checked before saving. Results can be
+published after every active student has a valid mark. Result cards and fee
+vouchers support native printing and PDF saving or sharing.
+
+The print, sharing and file-system modules require a new native build. The
+existing repository preview APK predates these changes. Deploy the updated
+school API for teachers to receive assigned students' guardian contact details.
+
 Deploy the updated Next.js API before testing live mobile sign-in against the
 hosted site. Keep Supabase service-role keys on the server. No server secrets
 belong in the mobile bundle. The offline demo works without that deployment.

@@ -15,3 +15,6 @@ android/*.p12
 
 # Local Supabase CLI state
 supabase/.temp/
+
+# Local emulator build and screenshot
+artifacts/Tauheed-School-Mobile-emulator*

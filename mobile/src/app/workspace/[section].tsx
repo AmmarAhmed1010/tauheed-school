@@ -1,140 +1,178 @@
-import React, { useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import React, { useRef, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useSchool } from "../../state/SchoolProvider";
-import { roleName, balance } from "../../types/school";
-import { Brand, Button, Field, Icon, Pill, s } from "../../ui/kit";
-import { colors as C, IconName } from "../../ui/theme";
-import { available, Section } from "../../features/workspace/sections";
-import { Row, rowsFor } from "../../features/workspace/records";
+import { balance } from "../../types/school";
+import { Button, Pill, SearchField, s } from "../../ui/kit";
+import { MobileSheet } from "../../ui/MobileSheet";
+import { colors as C } from "../../ui/theme";
+import { available, firstSection, Section } from "../../features/workspace/sections";
+import { forChild, Row, rowsFor } from "../../features/workspace/records";
 import { Action } from "../../features/workspace/mutations";
-import { ActionSheet } from "../../features/workspace/ActionSheet";
+import { actionTitles, ActionSheet } from "../../features/workspace/ActionSheet";
+import { documentHtml, printDocument, saveDocument } from "../../features/workspace/documents";
+import { AccountSheet, ChildPicker, WorkspaceHeader, WorkspaceNav } from "../../features/workspace/WorkspaceChrome";
+import { EmptyRecords, FeeSummary, listTitles, ParentOverview, RecordDetails, RecordRow, SectionIntro, TodayLessons, viewStyles } from "../../features/workspace/SectionViews";
 
-const go = (section: Section) => router.replace({ pathname: "/workspace/[section]", params: { section } });
-const nav: { id: Section; label: string; icon: IconName }[] = [
-  { id: "home", label: "Home", icon: "home-outline" },
-  { id: "attendance", label: "Attendance", icon: "checkmark-done-outline" },
-  { id: "notices", label: "Notices", icon: "megaphone-outline" },
-  { id: "more", label: "More", icon: "grid-outline" }
-];
 export default function Workspace() {
   const school = useSchool();
-  const params = useLocalSearchParams<{ section: string }>();
+  const params = useLocalSearchParams<{ section: string; child?: string }>();
   const net = useNetInfo();
-  const { width } = useWindowDimensions();
+  const list = useRef<FlatList<Row>>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [target, setTarget] = useState<string | undefined>();
-  if (!school.ready) return <View style={[s.page, { justifyContent: "center" }]}><ActivityIndicator color={C.primary} /></View>;
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  if (!school.ready) return <View style={[s.page, { justifyContent: "center", alignItems: "center" }]}>
+    <ActivityIndicator color={C.primary} size="large" /></View>;
   if (!school.account || !school.snapshot) return <Redirect href="/" />;
   const { account, snapshot: { data } } = school;
-  const modules = available(account.role);
+  const tabs = available(account.role);
   const section = params.section as Section;
-  const current = modules.find(m => m.id === section);
-  if (!current && section !== "home" && section !== "more") return <Redirect href="/workspace/home" />;
-  const rows = current ? rowsFor(section, data).filter(r =>
-    `${r.title} ${r.subtitle} ${r.status || ""}`.toLowerCase().includes(search.toLowerCase())) : [];
-  const visibleNav = nav.filter(n => n.id === "home" || n.id === "more" || modules.some(m => m.id === n.id));
-  const activeNav = visibleNav.some(n => n.id === section) ? section : "more";
-  function navigate(next: Section) { setSearch(""); setSelected(null); setAction(null); go(next); }
+  const tab = tabs.find(t => t.id === section);
+  if (!tab) return <Redirect href={{ pathname: "/workspace/[section]", params: { section: firstSection(account.role) } }} />;
+  const children = account.role === "Parent" ? data.students.filter(x => account.student_ids?.includes(x.id) && x.status === "Active") : [];
+  const activeChild = children.find(c => c.id === params.child) || children[0];
+  const visible = account.role === "Parent" ? forChild(data, activeChild?.id || "") : data;
+  const allRows = rowsFor(section, visible, account.person_id || undefined);
+  if (section === "timetable") {
+    const lessons = new Map(visible.academic.lessons.map(l => [l.id, l]));
+    allRows.sort((a, b) => {
+      const first = lessons.get(a.id), second = lessons.get(b.id);
+      return first && second ? first.weekday - second.weekday || first.start.localeCompare(second.start) : 0;
+    });
+  }
+  const rows = allRows.filter(r => (r.title + " " + r.subtitle + " " + (r.status || "")).toLowerCase().includes(search.trim().toLowerCase()));
+  function navigate(next: Section) {
+    if (next === section) { list.current?.scrollToOffset({ offset: 0, animated: true }); return; }
+    setSearch(""); setSelected(null); setAction(null);
+    router.replace({ pathname: "/workspace/[section]", params: { section: next, ...(activeChild ? { child: activeChild.id } : {}) } });
+  }
   function openAction(next: Action, id?: string) { setSelected(null); setTarget(id); setAction(next); }
   function signOut() {
-    Alert.alert("Sign out?", school.demo ? "Your offline demo changes stay on this device." : "Your session will be removed from this device.",
-      [{ text: "Cancel", style: "cancel" }, { text: "Sign out", onPress: () => { void school.signOut().then(() => router.replace("/")); } }]);
+    Alert.alert("Sign out?", school.demo ? "Demo changes stay on this device." : "Your session will be removed from this device.",
+      [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => {
+        setAccountOpen(false); void school.signOut().then(() => router.replace("/"));
+      } }]);
+  }
+  async function refresh() {
+    setRefreshing(true);
+    try { await school.reload(); } finally { setRefreshing(false); }
+  }
+  async function document(mode: "print" | "save", row: Row) {
+    try {
+      const html = documentHtml(section, row.id, visible);
+      if (mode === "print") await printDocument(html);
+      else {
+        const result = await saveDocument(html, section + "-" + Date.now());
+        if (result === "downloaded") Alert.alert("PDF downloaded", "The file was saved to your selected folder.");
+      }
+    } catch (e) { Alert.alert("Document unavailable", e instanceof Error ? e.message : "Please try again."); }
   }
   const create: Partial<Record<Section, Action>> = account.role === "Management"
-    ? { campuses: "campus", calendar: "event", teachers: "teacher", students: "student", classes: "class", attendance: "attendance", notices: "notice", fees: "fees" }
-    : account.role === "Teacher" ? { attendance: "attendance", approvals: "teacherLeave" }
-    : account.role === "IT" ? { attendance: "attendance" }
-    : account.role === "Parent" ? { approvals: "leave" } : {};
+    ? { fees: "fees", calendar: "event", teachers: "teacher", students: "student", classes: "class",
+      attendance: "attendance", notifications: "notice" }
+    : account.role === "Teacher" ? { attendance: "attendance", homework: "homework", exams: "exam", leave: "teacherLeave", profile: "profile" }
+    : account.role === "IT" ? { attendance: "attendance" } : { leave: "leave" };
   const createAction = create[section];
-  const tiles = <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-    {modules.map(m => <Pressable key={m.id} accessibilityRole="button" onPress={() => navigate(m.id)}
-      style={[s.card, { width: width > 600 ? "31%" : "47.8%", minHeight: 112, justifyContent: "space-between" }]}>
-      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: C.soft, alignItems: "center", justifyContent: "center" }}>
-        <Icon name={m.icon} /></View>
-      <View style={[s.row, { justifyContent: "space-between", gap: 2 }]}>
-        <Text style={[s.label, { flex: 1 }]}>{m.id === "approvals" && account.role === "Parent" ? "My requests" : m.label}</Text>
-        <Icon name="chevron-forward" size={16} color={C.muted} />
-      </View>
-    </Pressable>)}
+  const labels: Partial<Record<Action, string>> = { fees: "Issue fee vouchers", event: "Add event", teacher: "Add teacher",
+    student: "Admit student", class: "Add class", attendance: "Mark attendance", notice: "Publish notice",
+    homework: "Set homework", exam: "Schedule exam", teacherLeave: "Request leave", leave: "Request leave",
+    profile: "Update contact details" };
+  const listHeader = <View style={w.headerContent}>
+    <SectionIntro section={section} title={account.role === "Teacher" && section === "classes" ? "My classes" :
+      account.role === "Teacher" && section === "students" ? "My students" : undefined} />
+    {account.role === "Parent" && <ChildPicker childrenList={children} selected={activeChild}
+      onSelect={id => { setSelected(null); router.setParams({ child: id }); }} />}
+    {(school.demo || net.isConnected === false) && <View style={w.notice}>
+      <Text style={w.noticeText}>{school.demo ? "Offline demo · Fictional records" : "Offline · Live changes unavailable"}</Text>
+    </View>}
+    {!!school.error && !action && <Text accessibilityRole="alert" style={s.error}>{school.error}</Text>}
+    {section === "overview" ? <ParentOverview child={activeChild} data={visible} navigate={navigate} /> : <>
+      {section === "fees" && <FeeSummary data={visible} />}
+      {account.role === "Teacher" && section === "classes" && account.person_id &&
+        <TodayLessons data={visible} teacherId={account.person_id} onOpenClass={id => {
+          const row = allRows.find(item => item.id === id);
+          if (row) setSelected(row);
+        }} />}
+      {createAction && (account.role !== "Parent" || activeChild) &&
+        <Button icon={createAction === "profile" ? "create-outline" : "add-circle-outline"}
+          label={labels[createAction] || "Add"} onPress={() => openAction(createAction)} />}
+      {section !== "profile" && <SearchField value={search} onChangeText={setSearch} placeholder="Search this section" />}
+      <View style={w.listHeading}><Text accessibilityRole="header" style={s.heading}>{listTitles[section]}</Text>
+        <Text style={s.small}>{rows.length} {rows.length === 1 ? "record" : "records"}</Text></View>
+    </>}
   </View>;
   return <SafeAreaView style={s.page} edges={["top", "bottom"]}>
-    <View style={[s.row, { paddingHorizontal: 18, paddingVertical: 12, justifyContent: "space-between", backgroundColor: C.surface }]}>
-      <Brand />
-      <View style={s.row}>
-        {!school.demo && <Pressable accessibilityLabel="Refresh records" onPress={() => { void school.reload(); }} disabled={school.busy}>
-          <Icon name="refresh-outline" /></Pressable>}
-        <Pressable accessibilityLabel="Sign out" onPress={signOut}><Icon name="log-out-outline" color={C.muted} /></Pressable>
-      </View>
-    </View>
-    <ScrollView key={section} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      {(school.demo || net.isConnected === false) && <View style={[s.pill, { backgroundColor: C.amberSoft }]}>
-        <Text style={{ color: C.amber, fontWeight: "700", fontSize: 12 }}>
-          {school.demo ? "OFFLINE DEMO · Fictional data" : "OFFLINE · Live changes unavailable"}</Text></View>}
-      {!!school.error && !action && <Text style={s.error}>{school.error}</Text>}
-      {section === "home" ? <>
-        <View style={{ backgroundColor: C.primary, borderRadius: 22, padding: 22, gap: 8 }}>
-          <Text style={{ color: "#DDD9FF", fontSize: 11, fontWeight: "800", letterSpacing: 1.4 }}>SCHOOL WORKSPACE</Text>
-          <Text style={{ color: "white", fontSize: 27, fontWeight: "800" }}>Welcome back</Text>
-          <Text style={{ color: "#E5E2FF", fontSize: 15 }}>{roleName(account.role)} workspace</Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 9 }}>
-          {[["Students", data.students.length], ["Classes", data.classes.length],
-            ["Pending", data.requests.filter(r => r.status === "Pending").length]].map(([label, count]) =>
-            <View key={label} style={[s.card, { flex: 1, padding: 12 }]}>
-              <Text style={{ color: C.primary, fontWeight: "800", fontSize: 23 }}>{count}</Text><Text style={s.small}>{label}</Text>
-            </View>)}
-        </View>
-        <Text style={s.heading}>Workspace tools</Text>{tiles}
-      </> : section === "more" ? <><Text style={s.title}>Workspace tools</Text>{tiles}</> : <>
-        <Text style={s.title}>{section === "approvals" && account.role === "Parent" ? "My requests" : current?.label}</Text>
-        {createAction && <Button label={{
-          event: "Add event", teacher: "Add teacher", student: "Add student", class: "Add class",
-          attendance: "Mark attendance", notice: "Publish notice", leave: "Request leave",
-          approve: "Approve", decline: "Decline", payment: "Record payment", campus: "Add campus",
-          fees: "Issue fee vouchers", teacherLeave: "Request leave"
-        }[createAction]} onPress={() => openAction(createAction)} />}
-        <Field label="Search" placeholder="Search records" value={search} onChangeText={setSearch} />
-        <Text style={s.small}>{rows.length} {rows.length === 1 ? "record" : "records"}</Text>
-        {!rows.length && <View style={s.card}><Text style={s.subtitle}>No records to show yet.</Text></View>}
-        {rows.map(row => <Pressable key={row.id} style={s.card} accessibilityRole="button" onPress={() => setSelected(row)}>
-          <View style={[s.row, { justifyContent: "space-between" }]}><Text style={[s.label, { flex: 1, fontSize: 16 }]}>{row.title}</Text>
-            <Icon name="chevron-forward" size={17} color={C.muted} /></View>
-          <Text style={s.small}>{row.subtitle}</Text>{row.status && <Pill text={row.status} />}
-        </Pressable>)}
-      </>}
-    </ScrollView>
-    <View style={{ flexDirection: "row", backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.line, paddingVertical: 8 }}>
-      {visibleNav.map(n => <Pressable key={n.id} accessibilityRole="button" accessibilityState={{ selected: n.id === activeNav }}
-        onPress={() => navigate(n.id)} style={{ flex: 1, alignItems: "center", gap: 3 }}>
-        <Icon name={n.icon} color={n.id === activeNav ? C.primary : C.muted} />
-        <Text style={{ fontSize: 11, fontWeight: n.id === activeNav ? "800" : "500", color: n.id === activeNav ? C.primary : C.muted }}>{n.label}</Text>
-      </Pressable>)}
-    </View>
-    <Modal visible={!!selected} transparent animationType="slide" onRequestClose={() => setSelected(null)}>
-      <View style={{ flex: 1, backgroundColor: "#22243A66", justifyContent: "flex-end" }}>
-        <View style={{ backgroundColor: C.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "85%" }}>
-          <ScrollView contentContainerStyle={s.content}>
-            {selected && <>
-              <Text style={s.heading}>{selected.title}</Text><Text style={s.subtitle}>{selected.subtitle}</Text>
-              {selected.status && <Pill text={selected.status} />}
-              {!!selected.detail && <Text style={s.subtitle}>{selected.detail}</Text>}
-              {section === "approvals" && selected.status === "Pending" && ["Management", "IT"].includes(account.role) &&
-                <><Button label="Approve" onPress={() => openAction("approve", selected.id)} />
-                  <Button secondary label="Decline" onPress={() => openAction("decline", selected.id)} /></>}
-              {section === "fees" && account.role === "Management" && data.fees.some(f => f.id === selected.id && balance(f) > 0) &&
-                <Button label="Record payment" onPress={() => openAction("payment", selected.id)} />}
-            </>}
-            <Button secondary label="Close" onPress={() => setSelected(null)} />
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-    {action && <ActionSheet key={action + (target || "")} action={action} target={target} data={data} account={account} busy={school.busy} error={school.error}
-      onClose={() => setAction(null)} onSave={school.save} />}
+    <WorkspaceHeader account={account} demo={school.demo} onAccount={() => setAccountOpen(true)} />
+    <FlatList ref={list} key={section} data={section === "overview" ? [] : rows} keyExtractor={r => r.id}
+      contentContainerStyle={w.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={15}
+      maxToRenderPerBatch={15} windowSize={7} refreshing={refreshing} onRefresh={school.demo ? undefined : () => { void refresh(); }}
+      ListHeaderComponent={listHeader}
+      ListEmptyComponent={section === "overview" ? undefined : <EmptyRecords section={section} search={search} onClear={() => setSearch("")} />}
+      renderItem={({ item, index }) => <View style={[w.listItem, index === 0 && w.firstItem, index === rows.length - 1 && w.lastItem]}>
+        <RecordRow row={item} section={section} data={visible} last={index === rows.length - 1} onPress={() => setSelected(item)} />
+      </View>} />
+    <WorkspaceNav role={account.role} tabs={tabs} section={section} navigate={navigate} />
+    {accountOpen && <AccountSheet account={account} demo={school.demo} busy={school.busy} onClose={() => setAccountOpen(false)}
+      onRefresh={() => { void refresh(); }} onSignOut={signOut} />}
+    {(selected || action) && <MobileSheet title={action ? actionTitles[action] : selected?.title || "Details"}
+      subtitle={action ? undefined : selected?.subtitle} onClose={() => {
+        if (!school.busy) { setAction(null); setSelected(null); }
+      }}>
+      {action ? <ActionSheet key={action + (target || "")} action={action}
+        target={target || (action === "leave" ? activeChild?.id : undefined)}
+        data={data} account={account} busy={school.busy} error={school.error} onClose={() => setAction(null)} onSave={school.save} /> :
+      selected && <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={viewStyles.detailContent}>
+        {selected.status && <Pill text={selected.status} />}
+        {!!selected.detail && <RecordDetails detail={selected.detail} />}
+        {section === "approvals" && selected.status === "Pending" && ["Management", "IT"].includes(account.role) &&
+          <><Button label="Approve" icon="checkmark-outline" onPress={() => openAction("approve", selected.id)} />
+            <Button secondary label="Decline" onPress={() => openAction("decline", selected.id)} /></>}
+        {section === "fees" && account.role === "Management" && data.fees.some(f => f.id === selected.id && balance(f) > 0) &&
+          <Button label="Record payment" onPress={() => openAction("payment", selected.id)} />}
+        {(section === "fees" || section === "results") && <>
+          <Button secondary icon="print-outline" label="Print" onPress={() => { void document("print", selected); }} />
+          <Button secondary icon="download-outline" label={Platform.OS === "android" ? "Download PDF" : "Save or share PDF"}
+            onPress={() => { void document("save", selected); }} /></>}
+        {["Management", "IT"].includes(account.role) && section === "teachers" &&
+          <Button label="Edit teacher" onPress={() => openAction("editTeacher", selected.id)} />}
+        {["Management", "IT"].includes(account.role) && section === "students" &&
+          <Button label="Edit student" onPress={() => openAction("editStudent", selected.id)} />}
+        {account.role === "Management" && section === "classes" && <>
+          <Button label="Edit class" onPress={() => openAction("editClass", selected.id)} />
+          <Button secondary label="Add subject" onPress={() => openAction("subject", selected.id)} />
+          {data.subjects.filter(x => x.classId === selected.id).map(x =>
+            <Button key={x.id} secondary label={"Edit subject · " + x.name} onPress={() => openAction("editSubject", x.id)} />)}
+          <Button secondary label="Add timetable lesson" onPress={() => openAction("lesson", selected.id)} />
+          {data.academic.lessons.filter(x => x.classId === selected.id).map(x =>
+            <Button key={x.id} secondary label={"Edit lesson · " + x.subject + " · " + x.start}
+              onPress={() => openAction("editLesson", x.id)} />)}</>}
+        {account.role === "Teacher" && section === "profile" &&
+          <Button label="Update contact details" onPress={() => openAction("profile")} />}
+        {account.role === "Teacher" && section === "homework" && data.academic.submissions
+          .filter(x => x.homeworkId === selected.id && data.academic.homework.some(h => h.id === x.homeworkId && h.teacherId === account.person_id))
+          .map(x => <Button key={x.id} secondary label={"Review " + (data.students.find(st => st.id === x.studentId)?.name || "response")}
+            onPress={() => openAction("grade", x.id)} />)}
+        {account.role === "Teacher" && section === "exams" && selected.status === "Draft" &&
+          data.academic.exams.some(e => e.id === selected.id && (e.teacherId === account.person_id || e.createdBy === account.person_id)) && <>
+            <Button label="Enter or import marks" onPress={() => openAction("examMarks", selected.id)} />
+            <Button secondary label="Publish results" onPress={() => openAction("publishExam", selected.id)} /></>}
+      </ScrollView>}
+    </MobileSheet>}
   </SafeAreaView>;
 }
+const w = StyleSheet.create({
+  listContent: { paddingHorizontal: 20, paddingBottom: 24 },
+  headerContent: { paddingTop: 20, gap: 16, marginBottom: 12 },
+  listHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+  listItem: { backgroundColor: C.surface, borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.line },
+  firstItem: { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  lastItem: { borderBottomWidth: 1, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  notice: { backgroundColor: C.amberSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
+  noticeText: { color: C.amber, fontSize: 13, fontWeight: "700" },
+});

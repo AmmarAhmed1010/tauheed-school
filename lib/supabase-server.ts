@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { namedDemo } from "./named-role-demo";
 
 export type SchoolRole = "Management" | "IT" | "Teacher" | "Parent";
 export type Account = { role: SchoolRole; person_id: string | null; student_ids?: string[]; state_id?: "role-demo" };
@@ -99,8 +100,10 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
     const role = (storedRole === "Principal" ? "Management" : storedRole) as SchoolRole;
     const person_id = app_metadata.school_demo_person_id || null;
     if (!["Management", "IT", "Teacher", "Parent"].includes(role) ||
-        (role === "Teacher" && person_id !== "t1")) return null;
-    return { account: { role, person_id, ...(role === "Parent" ? { student_ids: ["s1", "s2"] } : {}), state_id: "role-demo" }, userId: id, email, session };
+        (role === "Teacher" && person_id !== "t1" && person_id !== namedDemo.teacherId)) return null;
+    const namedParent = app_metadata.school_demo_provision === "tauheed-named-roles-v1";
+    const student_ids = namedParent ? namedDemo.children.map(child => child.id) : ["s1", "s2"];
+    return { account: { role, person_id, ...(role === "Parent" ? { student_ids } : {}), state_id: "role-demo" }, userId: id, email, session };
   }
   const accountPath = `school_accounts?user_id=eq.${encodeURIComponent(id)}&select=role,person_id`;
   let rows = await database(accountPath);

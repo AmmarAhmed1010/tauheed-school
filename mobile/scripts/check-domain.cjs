@@ -10,6 +10,8 @@ require.extensions[".ts"] = (module, filename) => {
 const { makeDemo, demoAccount } = require("../src/data/demo.ts");
 const { mutate } = require("../src/features/workspace/mutations.ts");
 const { localDay, balance } = require("../src/types/school.ts");
+const { available } = require("../src/features/workspace/sections.ts");
+const { forChild, rowsFor } = require("../src/features/workspace/records.ts");
 const admin = demoAccount("Management");
 const original = makeDemo("Management");
 const day = localDay();
@@ -30,4 +32,25 @@ const leave = mutate(parent, demoAccount("Parent"), "leave", { studentId: "s1", 
 assert.equal(leave.requests[0].requesterId, "s1");
 assert.equal(makeDemo("Teacher").classes.length, 1);
 assert.equal(mutate(original, admin, "notice", { title: "Test", content: "Hello", audience: "Whole school" }).notices[0].title, "Test");
+assert.deepEqual(available("Management").map(t => t.id), ["fees", "calendar", "teachers", "students", "classes", "attendance", "approvals", "notifications"]);
+assert.deepEqual(available("IT").map(t => t.id), ["teachers", "students", "attendance", "approvals"]);
+const child = forChild(parent, "s2");
+assert.equal(child.students.length, 1);
+assert.equal(child.students[0].id, "s2");
+assert.ok(child.academic.marks.every(m => m.studentId === "s2"));
+assert.ok(child.registers.every(r => Object.keys(r.marks).every(id => id === "s2")));
+assert.equal(rowsFor("results", child).length, 1);
+const teacher = makeDemo("Teacher");
+const teacherAccount = demoAccount("Teacher");
+assert.throws(() => mutate(teacher, teacherAccount, "examMarks", { id: "x2", marks: "1,21" }));
+assert.throws(() => mutate(teacher, teacherAccount, "examMarks", { id: "x2", marks: "1,10\n1,11" }));
+assert.throws(() => mutate(teacher, teacherAccount, "publishExam", { id: "x2" }));
+const graded = mutate(teacher, teacherAccount, "examMarks", { id: "x2", marks: "1,15,Good\n2,16\n3,20" });
+const published = mutate(graded, teacherAccount, "publishExam", { id: "x2" });
+assert.equal(published.academic.exams.find(e => e.id === "x2").published, true);
+const reviewed = mutate(teacher, teacherAccount, "grade", { id: "hs2", score: "17", feedback: "Good" });
+assert.equal(reviewed.academic.submissions.find(s => s.id === "hs2").score, 17);
+assert.throws(() => mutate(parent, demoAccount("Parent"), "homework", {}), /Access denied/);
+assert.equal(mutate(original, admin, "lesson", { classId: "c1", teacherId: "t1", weekday: "2",
+  start: "09:00", end: "09:45", subject: "Math", room: "1" }).academic.lessons.length, 2);
 console.log("Mobile domain checks passed.");
