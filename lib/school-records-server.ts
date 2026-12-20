@@ -1,6 +1,8 @@
 import "server-only";
-import type { Account } from "./supabase-server";
+import { database, type Account } from "./supabase-server";
 import type { RecordCommand, RecordKind, RecordParams } from "./school-records-types";
+import { dashboardNotices } from "./dashboard-notifications";
+import { today, type Notice } from "./management";
 
 export class RecordServiceError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -30,6 +32,20 @@ function identity(account: Account) {
 }
 
 export async function queryRecords(account: Account, kind: RecordKind, params: RecordParams) {
+  if (kind === "notifications") {
+    if (account.role === "IT") return { items: [] };
+    if (account.role !== "Management" && account.role !== "Teacher") throw new RecordServiceError("School access required.", 403);
+    if (account.role === "Teacher") {
+      const teachers = await database(`school_teachers?school_id=eq.main&id=eq.${encodeURIComponent(account.person_id || "")}&status=neq.Inactive&select=id`);
+      if (!teachers.length) throw new RecordServiceError("Active teacher access required.", 403);
+    }
+    const day = today();
+    const query = new URLSearchParams({ school_id: "eq.main", status: "eq.Published", date: `lte.${day}`,
+      select: "id,title,content,audience,date,status", order: "date.desc,sort_index.asc", limit: "3" });
+    if (account.role === "Teacher") query.set("audience", 'in.("All staff","Whole school")');
+    const notices: Notice[] = await database("school_notices?" + query.toString());
+    return dashboardNotices(notices, account.role, day);
+  }
   if (kind === "student-report") {
     if (!["Management", "Teacher"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
     return procedure("school_student_report", { ...identity(account), p_student: params.id || "" });

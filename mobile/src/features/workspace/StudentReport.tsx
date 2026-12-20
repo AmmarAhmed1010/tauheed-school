@@ -40,7 +40,7 @@ export function StudentReport({ id, onBack }: { id: string; onBack?: () => void 
       : !report ? <ActivityIndicator color={C.primary} size="large" /> : <>
         <View style={s.card}><Text style={s.eyebrow}>Student report</Text><Text style={s.heading}>{report.studentName}</Text>
           <Text style={s.subtitle}>{report.className} · Roll {report.roll}</Text></View>
-        {!!message && <Text accessibilityRole="status" style={s.subtitle}>{message}</Text>}
+        {!!message && <Text accessibilityLiveRegion="polite" style={s.subtitle}>{message}</Text>}
         <View style={s.card}><Text accessibilityRole="header" style={s.heading}>Attendance</Text>
           <Text style={s.small}>All recorded days in {report.className}</Text>
           <Text style={s.label}>Attendance rate · {rate(report.attendance)}</Text>

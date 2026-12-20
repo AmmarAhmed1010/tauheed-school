@@ -4,15 +4,28 @@ import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 import { queryRecords, RecordServiceError, writeRecords } from "@/lib/school-records-server";
 import type { RecordCommand, RecordKind, RecordParams } from "@/lib/school-records-types";
 import { validateRecordCommand } from "@/lib/records-validation";
+import { dashboardNotices } from "@/lib/dashboard-notifications";
+import { today } from "@/lib/management";
 
 export const dynamic = "force-dynamic";
-const kinds: RecordKind[] = ["bootstrap", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report"];
+const kinds: RecordKind[] = ["bootstrap", "notifications", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report"];
 function failure(error: unknown) {
   return error instanceof RecordServiceError ? json({ error: error.message }, error.status)
     : json({ error: "Could not reach the school record service." }, 503);
 }
 export async function GET(req: NextRequest) {
-  if (shouldRelaySchool(req)) return relaySchool(req, "records");
+  if (shouldRelaySchool(req)) {
+    if (req.nextUrl.searchParams.get("kind") !== "notifications") return relaySchool(req, "records");
+    try {
+      // The development relay can read notices from the already role-filtered workspace.
+      const upstream = await relaySchool(req, "data");
+      if (!upstream.ok) return upstream;
+      const body = await upstream.json();
+      const res = json(dashboardNotices(body.data?.notices, undefined, today()));
+      for (const cookie of upstream.headers.getSetCookie()) res.headers.append("Set-Cookie", cookie);
+      return res;
+    } catch { return json({ error: "Could not load notifications." }, 503); }
+  }
   if (!configured()) return json({ error: "The school record service is unavailable." }, 503);
   try {
     const auth = await authenticate(req);

@@ -3,20 +3,24 @@ import type { SchoolData } from "./academic";
 // The in-memory snapshot is refreshed from Supabase after each save.
 let snapshot: SchoolData | null = null;
 let revision = 0;
+let loadedAt = 0;
 let saving = false;
 export function isHosted() { return true; }
 export function hostedSnapshot() { return snapshot; }
-export function clearHosted() { snapshot = null; revision = 0; }
+export function clearHosted() { snapshot = null; revision = 0; loadedAt = 0; }
 function announce(message: string, busy: boolean) {
   window.dispatchEvent(new CustomEvent("school-sync", { detail: { message, busy } }));
 }
-export async function loadHosted(signal?: AbortSignal) {
+export async function loadHosted(signal?: AbortSignal, expectedRevision?: number) {
+  if (snapshot && expectedRevision !== undefined && revision === expectedRevision &&
+      Date.now() - loadedAt < 15000 && !signal?.aborted) return snapshot;
   const res = await fetch("/api/school/data", { cache: "no-store", signal });
   const body = await res.json();
   if (!res.ok) throw Error(body.error || "Could not load school records.");
   if (signal?.aborted) throw new DOMException("Request aborted", "AbortError");
   snapshot = body.data;
   revision = body.revision;
+  loadedAt = Date.now();
   return snapshot!;
 }
 export async function refreshHosted() {
@@ -35,6 +39,7 @@ export async function refreshHosted() {
         (body.revision === revision && JSON.stringify(body.data) === JSON.stringify(previous))) return;
     snapshot = body.data;
     revision = body.revision;
+    loadedAt = Date.now();
     window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
   } catch { /* Keep the last confirmed records while offline. */ }
 }
@@ -50,6 +55,7 @@ export function saveHosted(next: SchoolData, message = "School records saved.") 
       if (!res.ok) throw Error(body.error || "Could not save records.");
       snapshot = body.data;
       revision = body.revision;
+      loadedAt = Date.now();
       window.dispatchEvent(new CustomEvent("school-snapshot", { detail: snapshot }));
       announce("", false);
       window.dispatchEvent(new CustomEvent("school-saved", { detail: message }));

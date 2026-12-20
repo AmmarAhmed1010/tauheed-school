@@ -6,6 +6,8 @@ import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
 import { ResultCardsWorkspace } from "./ResultCards";
 import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
+import { DashboardNotifications } from "./DashboardNotifications";
+import { dashboardNotices } from "@/lib/dashboard-notifications";
 
 const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Results", "Fees", "Leave", "Books", "Notices"] as const;
 type Tab = typeof tabs[number];
@@ -68,13 +70,22 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
     } catch { setError("Could not create the voucher PDF."); }
   }
   return <main className="parent-workspace">
-    <header className="parent-header"><div><GraduationCap size={26} /><strong>Tauheed School</strong><span>{displayName ? displayName + " · " : ""}Parent portal</span></div>
+    <header className="parent-header"><div><GraduationCap size={26} /><strong>Tauheed School</strong><span>{displayName || "Name not set"} · Parent portal</span></div>
       <div>{onSettings && <button className="secondary" onClick={onSettings}><Settings size={16} /> Settings</button>}
       <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sign out</button></div></header>
     <WorkspaceNavigation sections={parentSections} primary={["Overview", "Attendance", "Homework", "Timetable"]}
       current={tab} onNavigate={name => { setTab(name as Tab); setError(""); }} />
     <div className="parent-body">
-      <h1>Family workspace</h1><p className="scope-note">Choose a child to view their school information.</p>
+      {tab === "Overview" ? <>
+        <section className="workspace-hero"><div><span>{M.dateLabel(M.today())}</span>
+          <h1>{displayName ? `Welcome, ${displayName}` : "Welcome to your dashboard"}</h1>
+          <p>Choose a child to view their school information.</p>
+          {!displayName && onSettings && <button type="button" onClick={onSettings}>Set your name</button>}
+        </div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" /></section>
+        <DashboardNotifications role="Parent" pending={requests.filter(r => r.status === "Pending").length}
+          providedItems={dashboardNotices(data?.notices || [], undefined, M.today()).items}
+          onNavigate={name => { setTab(name as Tab); setError(""); }} />
+      </> : <><h1>Family workspace</h1><p className="scope-note">Choose a child to view their school information.</p></>}
       {!child ? <p className="scope-note">No active children are linked to this account. Contact the school administrator.</p> : <>
         <div className="parent-children" aria-label="Select child">{children.map(s =>
           <button key={s.id} className={s.id === child.id ? "primary" : "secondary"}

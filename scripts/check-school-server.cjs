@@ -21,6 +21,7 @@ const S = require("../lib/school-hosted.ts");
 const management = { role: "Management", person_id: null };
 const teacher = { role: "Teacher", person_id: "t1" };
 const parent = { role: "Parent", person_id: null, student_ids: ["s1", "s2"] };
+const it = { role: "IT", person_id: null };
 let state = A.ensureAcademic(M.createManagementSeed());
 function save(account, proposed) {
   state = S.applySchool(state, account, proposed);
@@ -111,8 +112,30 @@ assert.throws(() => S.applySchool(state, restricted, A.ensureAcademic(M.addReque
   name: "Student leave", person: "Other", branchId: "b1", requesterRole: "Parent",
   requesterId: "s2", from: M.today(), to: M.today(), reason: "Unauthorized",
 }))), /linked child/);
+// IT can review a request, but cannot rewrite its submitted reason or delete records.
+const forgedIt = structuredClone(S.viewSchool(state, it));
+forgedIt.requests[0].reason = "Changed by reviewer";
+assert.throws(() => S.applySchool(state, it, forgedIt), /permitted|invalid|cannot/i);
+const deletedIt = structuredClone(S.viewSchool(state, it));
+deletedIt.students = [];
+assert.throws(() => S.applySchool(state, it, deletedIt), /permitted|invalid|cannot/i);
 // Exercise the mobile payloads against the server's authorization and domain rules.
 const { mutate: mobileChange } = require("../mobile/src/features/workspace/mutations.ts");
+let itView = S.viewSchool(state, it);
+const itTeacher = itView.teachers.find(t => t.id === "t1");
+save(it, mobileChange(itView, it, "editTeacher", { ...itTeacher, id: itTeacher.id, name: "Updated teacher" }));
+assert.equal(state.teachers.find(t => t.id === "t1").name, "Updated teacher");
+itView = S.viewSchool(state, it);
+const itStudent = itView.students.find(s => s.id === "s1");
+save(it, mobileChange(itView, it, "editStudent", { ...itStudent, id: itStudent.id, name: "Updated student" }));
+assert.equal(state.students.find(s => s.id === "s1").name, "Updated student");
+itView = S.viewSchool(state, it);
+const pending = itView.requests.find(r => r.status === "Pending");
+save(it, mobileChange(itView, it, "approve", { id: pending.id, note: "Reviewed" }));
+assert.equal(state.requests.find(r => r.id === pending.id).status, "Approved");
+itView = S.viewSchool(state, it);
+save(it, mobileChange(itView, it, "attendance", { classId: "c1", date: M.today(), s1: "Late", s2: "Present" }));
+assert.equal(state.registers.find(r => r.classId === "c1" && r.date === M.today()).marks.s1, "Late");
 let mobileView = S.viewSchool(state, teacher);
 save(teacher, mobileChange(mobileView, teacher, "homework", {
   classId: "c1", title: "Mobile assignment", subject: "Math", date: M.today(),

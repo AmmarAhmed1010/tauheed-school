@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { CommandResult, RecordCommand, RecordKind, RecordParams } from "./school-records-types";
+import { clearHosted } from "./hosted-client";
 
 export class RecordRequestError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -20,7 +21,9 @@ export async function fetchRecords<T>(kind: RecordKind, params: RecordParams = {
   return responseBody(await fetch("/api/school/records?" + query, { cache: "no-store", signal }));
 }
 export async function commandRecords(command: RecordCommand): Promise<CommandResult> {
-  return responseBody(await fetch("/api/school/records", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) }));
+  const result = await responseBody(await fetch("/api/school/records", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) }));
+  clearHosted();
+  return result;
 }
 export function useRecordQuery<T>(kind: RecordKind, params: RecordParams, enabled = true, keepPrevious = false) {
   const key = JSON.stringify(params);

@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { Modal } from "./ManagementWorkspace";
-import { hostedSnapshot } from "@/lib/hosted-client";
+import { Modal } from "./Modal";
+import { hostedSnapshot, loadHosted } from "@/lib/hosted-client";
 import { roleLabel, type LoginRole } from "./LoginScreen";
 
 type Account = { user_id: string; email: string; name?: string; role: LoginRole; person_id: string | null; student_ids?: string[] };
-export function AccountSettings({ manage, onClose }: { manage: boolean; onClose: () => void }) {
+export function AccountSettings({ manage, displayName, onNameChange, onClose }: {
+  manage: boolean; displayName?: string; onNameChange: (name: string) => void; onClose: () => void;
+}) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [currentId, setCurrentId] = useState("");
   const [role, setRole] = useState<LoginRole>("Teacher");
@@ -15,12 +17,13 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
   const [linkedChildren, setLinkedChildren] = useState<string[]>([]);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [profileName, setProfileName] = useState(displayName || "");
   const [password, setPassword] = useState("");
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const data = hostedSnapshot();
+  const [data, setData] = useState(hostedSnapshot);
   async function request(path: string, method = "GET", body?: unknown) {
     const res = await fetch("/api/school/" + path, { method, cache: "no-store",
       ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
@@ -33,9 +36,20 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
     setAccounts(result.accounts); setCurrentId(result.currentUserId);
   }
   useEffect(() => {
-    if (manage) void reload().catch(e => setMessage(e.message));
+    if (manage) {
+      void reload().catch(e => setMessage(e.message));
+      if (!hostedSnapshot()) void loadHosted().then(setData).catch(() => {});
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manage]);
+  async function changeName(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    try {
+      const result = await request("profile", "PUT", { name: profileName });
+      setProfileName(result.name); onNameChange(result.name); setMessage("Your name was updated.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not update your name."); }
+    finally { setBusy(false); }
+  }
   async function create(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
@@ -79,6 +93,12 @@ export function AccountSettings({ manage, onClose }: { manage: boolean; onClose:
   }
   return <Modal title="Account settings" onClose={onClose}>
     {message && <p role="status" className="scope-note">{message}</p>}
+    <form className="management-form" onSubmit={changeName}>
+      <h3>Your name</h3>
+      <label className="field">Full name<input autoComplete="name" required maxLength={120}
+        value={profileName} onChange={e => setProfileName(e.target.value)} /></label>
+      <button className="secondary" disabled={busy || !profileName.trim() || profileName.trim() === (displayName || "")}>Save name</button>
+    </form>
     <form className="management-form" onSubmit={changePassword}>
       <h3>Change your password</h3>
       <label className="field">Current password<input type="password" autoComplete="current-password" required

@@ -1,12 +1,14 @@
 import type { Branch, ClassRoom, Fee, Mark, Student } from "./management";
 
 export type RecordRole = "Management" | "IT" | "Teacher";
-export type RecordKind = "bootstrap" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
+export type RecordKind = "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
   "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report";
 export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fee.pay" | "attendance.save" | "report.save";
 export type RecordParams = Record<string, string | number>;
 export type Bootstrap = { revision: number; branches: Branch[]; personName: string | null;
   summary: { students: number; classes: number; teachers: number; registers: number; pending: number } };
+export type DashboardNotice = { id: string; title: string; content: string; date: string };
+export type DashboardNotifications = { items: DashboardNotice[] };
 export type SearchRecord = { id: string; name: string; roll?: string; classId?: string; className?: string; campusName?: string;
   branchId?: string; teacherName?: string; studentCount?: number; status?: string; studentId?: string;
   month?: string; amount?: number; paid?: number; balance?: number };

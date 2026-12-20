@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { metadataAccountName } from "./school-account-names";
 
 export type SchoolRole = "Management" | "IT" | "Teacher" | "Parent";
 export type Account = { role: SchoolRole; person_id: string | null; student_ids?: string[]; name?: string };
@@ -65,6 +66,15 @@ export async function updatePassword(token: string, password: string) {
   });
   if (!response.ok) throw Error("Password update failed.");
 }
+export async function updateAccountName(token: string, name: string) {
+  const response = await fetch(base() + "/auth/v1/user", {
+    method: "PUT", cache: "no-store", headers: {
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      Authorization: "Bearer " + token, "Content-Type": "application/json",
+    }, body: JSON.stringify({ data: { full_name: name } }),
+  });
+  if (!response.ok) throw Error("Name update failed.");
+}
 export function setSession(res: NextResponse, session: Session) {
   const common = { httpOnly: true, secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const, path: "/" };
@@ -119,7 +129,11 @@ export async function authenticate(req: NextRequest): Promise<{ account: Account
   if (!["Management", "IT", "Teacher", "Parent"].includes(role)) return null;
   const links = role === "Parent"
     ? await database(`parent_children?user_id=eq.${encodeURIComponent(id)}&select=student_id`) : [];
-  const name = typeof user_metadata?.full_name === "string" ? user_metadata.full_name.trim().slice(0, 120) : "";
+  let name = metadataAccountName(user_metadata);
+  if (!name && role === "Teacher" && row.person_id) {
+    const teachers = await database(`school_teachers?school_id=eq.main&id=eq.${encodeURIComponent(row.person_id)}&select=name`);
+    if (typeof teachers[0]?.name === "string") name = teachers[0].name.trim().slice(0, 120) || undefined;
+  }
   return { account: { ...row, role, ...(name ? { name } : {}), ...(role === "Parent" ? { student_ids: links.map((l: { student_id: string }) => l.student_id) } : {}) }, userId: id, email, session };
 }
 export function sameOrigin(req: NextRequest) {

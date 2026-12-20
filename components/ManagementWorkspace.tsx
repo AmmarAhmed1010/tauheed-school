@@ -6,7 +6,10 @@ import {
   attendanceLabels,
 } from "./SchoolBadge";
 export { Badge } from "./SchoolBadge";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Modal } from "./Modal";
+import { SignedInName } from "./SignedInName";
+export { Modal } from "./Modal";
 import {
   Activity,
   ArrowRight,
@@ -39,7 +42,7 @@ import { ClassDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { ResultCardsWorkspace } from "./ResultCards";
 import { roleLabel, type LoginRole } from "./LoginScreen";
-import { schoolStorage as schoolRecords } from "@/lib/hosted-client";
+import { hostedSnapshot, schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import * as A from "@/lib/academic";
 const KEY = "school-pk-management-v1";
 const pages = [
@@ -135,54 +138,6 @@ function csv(name: string, rows: (string | number)[][]) {
         )
         .join("\r\n"),
     "text/csv;charset=utf-8",
-  );
-}
-export function Modal({
-  title,
-  children,
-  onClose,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    el?.showModal();
-    const old = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      el?.close();
-      document.body.style.overflow = old;
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="management-dialog"
-      aria-labelledby="management-dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="dialog-head">
-        <h2 id="management-dialog-title">{title}</h2>
-        <button
-          type="button"
-          className="icon"
-          aria-label="Close dialog"
-          onClick={onClose}
-        >
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
   );
 }
 function ErrorMessage({ text }: { text: string }) {
@@ -378,11 +333,13 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
 export function ManagementWorkspace({
   role = "Management",
   displayName,
+  embedded = false,
   onSettings,
   onLogout,
 }: {
   role?: "Management" | "IT";
   displayName?: string;
+  embedded?: boolean;
   onSettings: () => void;
   onRoleChange: (r: LoginRole) => void;
   onLogout: () => void;
@@ -391,8 +348,12 @@ export function ManagementWorkspace({
     ? pages.filter((p) => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"].includes(p.name))
     : pages, [role]);
   const rolePrefix = role.toLowerCase();
-  const [data, setData] = useState<M.ManagementData | null>(null),
-    [page, setPage] = useState("Dashboard"),
+  const [data, setData] = useState<M.ManagementData | null>(() => embedded && typeof window !== "undefined" ? hostedSnapshot() : null),
+    [page, setPage] = useState(() => {
+      if (!embedded || typeof window === "undefined") return "Dashboard";
+      const slug = window.location.hash.split("?")[0].split("/")[1];
+      return rolePages.find(page => getSlug(page.name) === slug)?.name || "Dashboard";
+    }),
     [resultStudentId, setResultStudentId] = useState(""),
     [campus, setCampus] = useState(""),
     [search, setSearch] = useState(""),
@@ -405,9 +366,11 @@ export function ManagementWorkspace({
     [help, setHelp] = useState(false);
   useEffect(() => {
     try {
-      const raw = schoolRecords.getItem(KEY);
+      const cached = embedded ? hostedSnapshot() : null;
+      const raw = cached ? null : schoolRecords.getItem(KEY);
       let next: M.ManagementData;
-      if (raw) {
+      if (cached) next = cached;
+      else if (raw) {
         next = JSON.parse(raw);
         if (
           next.version !== 1 ||
@@ -490,7 +453,7 @@ export function ManagementWorkspace({
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
-  }, [role, rolePages, rolePrefix]);
+  }, [role, rolePages, rolePrefix, embedded]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4000);
@@ -565,12 +528,16 @@ export function ManagementWorkspace({
     ),
     selected = rows.find((r) => r.id === detail);
   const detailPage = !!selected && page === "Classes";
+  const MainTag = embedded ? "div" : "main";
   return (
-    <div className="shell management">
+    <div className={embedded ? "shell management embedded-workspace" : "shell management"}>
+      {!embedded && <>
       <a className="management-skip" href="#management-main">
         Skip to content
       </a>
-      <main className="main" id="management-main">
+      </>}
+      <MainTag className="main" id={embedded ? undefined : "management-main"}>
+        {!embedded && <>
         <header className="topbar">
           <button className="management-brand" onClick={() => go("Dashboard")} aria-label="Go to dashboard">
             <span className="brandmark"><GraduationCap size={21} /></span>
@@ -581,7 +548,7 @@ export function ManagementWorkspace({
               <CircleHelp size={18} />
             </button>
             <button className="icon" aria-label="Account settings" title="Account settings" onClick={onSettings}><Users size={18} /></button>
-            <span className="workspace-role">{displayName ? displayName + " · " : ""}{roleLabel(role)}</span>
+            <SignedInName name={displayName} role={roleLabel(role)} onSettings={onSettings} />
             <button
               className="icon notify"
               aria-label="Open notices"
@@ -602,6 +569,7 @@ export function ManagementWorkspace({
         <WorkspaceNavigation sections={rolePages} current={page} onNavigate={go}
           primary={role === "IT" ? ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"]
             : ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]} />
+        </>}
         <div className="content">
           {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
           {page !== "Dashboard" && (
@@ -820,7 +788,7 @@ export function ManagementWorkspace({
             <span>{roleLabel(role)} workspace</span>
           </footer>
         </div>
-      </main>
+      </MainTag>
       {data && form && (
         <ManagementForm
           key={form.page + (form.id || "")}

@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 :root {
   --ink: #202634;
   --muted: #87909e;
@@ -15,7 +14,7 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font:
-    14px/1.5 "DM Sans",
+    14px/1.5 system-ui,
     sans-serif;
 }
 button,
@@ -64,7 +63,7 @@ select:focus-visible {
 .user-card b {
   display: block;
   font:
-    700 14px Manrope,
+    700 14px system-ui,
     sans-serif;
 }
 .brand small,
@@ -317,7 +316,7 @@ select:focus-visible {
 }
 .pagehead h1 {
   font:
-    700 27px/1.2 Manrope,
+    700 27px/1.2 system-ui,
     sans-serif;
   letter-spacing: -0.7px;
   margin: 7px 0 5px;
@@ -382,7 +381,7 @@ select:focus-visible {
 }
 .welcome h2 {
   font:
-    700 20px Manrope,
+    700 20px system-ui,
     sans-serif;
   margin: 9px 0 5px;
   letter-spacing: -0.35px;
@@ -460,7 +459,7 @@ select:focus-visible {
 }
 .section-title h2 {
   font:
-    700 15px Manrope,
+    700 15px system-ui,
     sans-serif;
   margin: 0 0 3px;
 }
@@ -521,7 +520,7 @@ select:focus-visible {
 .stat > b {
   display: block;
   font:
-    700 20px Manrope,
+    700 20px system-ui,
     sans-serif;
   letter-spacing: -0.5px;
   margin: 3px 0;
@@ -568,7 +567,7 @@ select:focus-visible {
 }
 .card-head h3 {
   font:
-    700 13px Manrope,
+    700 13px system-ui,
     sans-serif;
   margin: 0 0 3px;
 }
@@ -593,7 +592,7 @@ select:focus-visible {
 }
 .chart-total b {
   font:
-    700 23px Manrope,
+    700 23px system-ui,
     sans-serif;
 }
 .chart-total span {
@@ -834,7 +833,7 @@ select:focus-visible {
 }
 .library-banner > span b {
   font:
-    700 16px Manrope,
+    700 16px system-ui,
     sans-serif;
 }
 .library-banner > span small {
@@ -894,7 +893,7 @@ select:focus-visible {
   color: #abb1ba;
 }
 .searchbox kbd {
-  font: 9px "DM Sans";
+  font: 9px system-ui;
   padding: 2px 4px;
   border: 1px solid #eceef1;
   border-radius: 4px;
@@ -1115,7 +1114,7 @@ select:focus-visible {
 }
 .dialog-head h2,
 .detail h2 {
-  font: 700 19px Manrope;
+  font: 700 19px system-ui;
   margin: 5px 0 0;
 }
 .field {
@@ -1873,7 +1872,7 @@ select:focus-visible {
 }
 .management-dialog .dialog-head h2 {
   font:
-    700 19px Manrope,
+    700 19px system-ui,
     sans-serif;
   margin: 0;
   overflow-wrap: anywhere;
@@ -1900,7 +1899,7 @@ select:focus-visible {
 .management-detail select,
 .management-detail textarea {
   font:
-    12px/1.6 "DM Sans",
+    12px/1.6 system-ui,
     sans-serif;
   width: 100%;
   display: block;
@@ -2674,7 +2673,7 @@ select:focus-visible {
 .school-login-brand strong {
   display: block;
   font:
-    700 16px Manrope,
+    700 16px system-ui,
     sans-serif;
   letter-spacing: -0.3px;
   color: #30334b;
@@ -2694,7 +2693,7 @@ select:focus-visible {
 }
 .school-login-card h1 {
   font:
-    700 29px/1.25 Manrope,
+    700 29px/1.25 system-ui,
     sans-serif;
   letter-spacing: -1px;
   margin: 0 0 10px;

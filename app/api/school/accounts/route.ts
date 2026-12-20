@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { adminAuth, authenticate, configured, database, json, sameOrigin, setSession } from "@/lib/supabase-server";
 import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 import { readWorkspace, setParentChildren } from "@/lib/school-repository";
+import { metadataAccountName } from "@/lib/school-account-names";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
       const user = await adminAuth("users/" + encodeURIComponent(row.user_id));
       const identity = user.user || user;
       accounts.push({ ...row, student_ids: links.filter(l => l.user_id === row.user_id).map(l => l.student_id),
-        email: identity.email || "", name: typeof identity.user_metadata?.full_name === "string" ? identity.user_metadata.full_name : "" });
+        email: identity.email || "", name: metadataAccountName(identity.user_metadata) || "" });
     }
     const res = json({ accounts, currentUserId: auth.userId });
     if (auth.session) setSession(res, auth.session);

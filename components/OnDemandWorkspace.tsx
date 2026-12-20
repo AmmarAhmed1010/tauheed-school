@@ -3,17 +3,21 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Bell, BookMarked, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap,
   Home, Library, LogOut, RefreshCw, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
 import { useRecordQuery } from "@/lib/records-client";
-import { clearHosted, loadHosted } from "@/lib/hosted-client";
+import { loadHosted } from "@/lib/hosted-client";
 import { dateLabel, today } from "@/lib/management";
 import type { Bootstrap, RecordRole } from "@/lib/school-records-types";
 import { sectionLabel, WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { RecordDirectory, emptyDirectory, type DirectoryKind, type DirectoryState } from "./RecordDirectory";
 import { RecordFeedback } from "./RecordControls";
+import { SignedInName } from "./SignedInName";
+import { DashboardNotifications } from "./DashboardNotifications";
 import { AttendanceWorkspace } from "./AttendanceWorkspace";
 import { StudentReportsWorkspace } from "./StudentReports";
 
-const LegacyManagement = lazy(() => import("./ManagementWorkspace").then(module => ({ default: module.ManagementWorkspace })));
-const LegacyTeacher = lazy(() => import("./PortalWorkspace").then(module => ({ default: module.PortalWorkspace })));
+const loadLegacyManagement = () => import("./ManagementWorkspace").then(module => ({ default: module.ManagementWorkspace }));
+const loadLegacyTeacher = () => import("./PortalWorkspace").then(module => ({ default: module.PortalWorkspace }));
+const LegacyManagement = lazy(loadLegacyManagement);
+const LegacyTeacher = lazy(loadLegacyTeacher);
 const managementSections = [
   { name: "Dashboard", icon: Home }, { name: "Fee collection", icon: Wallet }, { name: "Calendar", icon: CalendarDays },
   { name: "Teachers", icon: Users }, { name: "Students", icon: GraduationCap }, { name: "Classes", icon: BookMarked },
@@ -40,14 +44,31 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   const sections = role === "Teacher" ? teacherSections : role === "IT"
     ? managementSections.filter(section => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"].includes(section.name)) : managementSections;
   const sectionsKey = sections.map(section => section.name).join("|");
-  const [page, setPage] = useState("Dashboard");
-  const [initialRecordId, setInitialRecordId] = useState("");
+  const [page, setPage] = useState(() => {
+    if (typeof window === "undefined") return "Dashboard";
+    const [prefix, path] = window.location.hash.slice(1).split("?")[0].split("/");
+    return prefix === role.toLowerCase() ? sections.find(section => slug(section.name) === path)?.name || "Dashboard" : "Dashboard";
+  });
+  const [initialRecordId, setInitialRecordId] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.hash.split("?")[1]).get("record") || "");
   const campus = "";
   const [views, setViews] = useState<Record<DirectoryKind, DirectoryState>>({ students: emptyDirectory(), classes: emptyDirectory(), fees: emptyDirectory() });
+  const [refreshCount, setRefreshCount] = useState(0);
   const dirty = useRef(false);
   const lastHash = useRef("");
   const setDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
   const canLeave = useCallback(() => !dirty.current || window.confirm("Discard unsaved attendance marks and leave this register?"), []);
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const preload = () => { void (role === "Teacher" ? loadLegacyTeacher() : loadLegacyManagement()).catch(() => {}); };
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(preload, { timeout: 5000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(preload, 2000);
+    return () => window.clearTimeout(handle);
+  }, [role]);
   useEffect(() => {
     function hash() {
       const next = window.location.hash;
@@ -74,9 +95,9 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
     dirty.current = false; window.location.hash = `${role.toLowerCase()}/${slug(name)}${params ? "?" + new URLSearchParams(params) : ""}`;
   }
   const primary = primaryPages.has(page);
-  const bootstrap = useRecordQuery<Bootstrap>("bootstrap", { campus }, primary, true);
-  if (!primary) return <LegacySection role={role} personId={personId} displayName={displayName} onSettings={onSettings} onLogout={onLogout} />;
+  const bootstrap = useRecordQuery<Bootstrap>("bootstrap", { campus }, true, true);
   const data = bootstrap.data;
+  const signedInName = displayName || (role === "Teacher" ? data?.personName || undefined : undefined);
   const kind: DirectoryKind | null = ["Students", "My students"].includes(page) ? "students" : ["Classes", "My classes"].includes(page) ? "classes" : page === "Fee collection" ? "fees" : null;
   const mainNames = role === "Management" ? ["Fee collection", "Calendar", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board"]
     : role === "IT" ? ["Teachers", "Students", "Attendance", "Approval center"]
@@ -88,20 +109,28 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
       <header className="topbar"><button className="management-brand" onClick={() => navigate("Dashboard")} aria-label="Go to home">
         <span className="brandmark"><GraduationCap size={23} /></span><span><b>Tauheed School</b><small>{sectionLabel(page)}</small></span>
       </button><div className="top-right">
-        <span className="workspace-role">{displayName ? displayName + " · " : ""}{roleName(role)}</span>
-        {page === "Dashboard" && <button type="button" className="icon" aria-label="Refresh overview" onClick={bootstrap.refresh}><RefreshCw size={20} /></button>}
+        <SignedInName name={signedInName} role={roleName(role)} onSettings={() => { if (canLeave()) onSettings(); }} />
+        {page === "Dashboard" && <button type="button" className="icon" aria-label="Refresh overview" onClick={() => {
+          bootstrap.refresh(); setRefreshCount(n => n + 1);
+        }}><RefreshCw size={20} /></button>}
         <button type="button" className="icon" aria-label="Account settings" onClick={() => { if (canLeave()) onSettings(); }}><Settings size={20} /></button>
         <button type="button" className="icon" aria-label="Sign out" onClick={() => { if (canLeave()) { dirty.current = false; onLogout(); } }}><LogOut size={20} /></button>
       </div></header>
       <WorkspaceNavigation sections={sections} primary={role === "Management" ? ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]
         : role === "IT" ? ["Dashboard", "Students", "Attendance", "Teachers"] : ["Dashboard", "My classes", "Attendance", "Homework"]} current={page} onNavigate={navigate} />
-      <div className="content">
+      {!primary ? <RecordFeedback loading={!bootstrap.data && bootstrap.loading} error={!bootstrap.data ? bootstrap.error : ""} onRetry={bootstrap.refresh}>
+        {bootstrap.data && <LegacySection role={role} personId={personId} displayName={displayName} revision={bootstrap.data.revision}
+          onSettings={onSettings} onLogout={onLogout} />}
+      </RecordFeedback> : <div className="content">
         {data && bootstrap.error && <p className="records-error" role="alert">Could not refresh the overview. Your open section has been kept.</p>}
         <RecordFeedback loading={bootstrap.loading && !data} error={!data ? bootstrap.error : ""} onRetry={bootstrap.refresh}>
         {data && (page === "Dashboard" ? <>
-          <h1 className="sr-only">Home</h1>
-          <section className="workspace-hero"><div><span>{dateLabel(today())}</span><h2>{role === "Teacher" ? "Your teaching day" : "Today at school"}</h2>
-            <p>{role === "Teacher" ? `${data.summary.classes} assigned classes. Choose a section to get started.` : `${data.summary.pending} requests are waiting for review.`}</p></div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" /></section>
+          <section className="workspace-hero"><div><span>{dateLabel(today())}</span>
+            <h1>{signedInName ? `Welcome, ${signedInName}` : "Welcome to your dashboard"}</h1>
+            <p>{role === "Teacher" ? `${data.summary.classes} assigned classes in your teaching overview.` : "Your school overview for today."}</p>
+            {!signedInName && <button type="button" onClick={() => { if (canLeave()) onSettings(); }}>Set your name</button>}
+          </div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" /></section>
+          <DashboardNotifications key={`${data.revision}:${refreshCount}`} role={role} pending={data.summary.pending} onNavigate={navigate} />
           <WorkspaceCards sections={main} onNavigate={navigate} />
           <section className="workspace-overview" aria-label="School summary">
             <article><GraduationCap size={24} /><div><strong>{data.summary.students}</strong><span>Active students</span></div></article>
@@ -112,27 +141,28 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
           onState={next => setViews(previous => ({ ...previous, [kind]: next }))} onChanged={bootstrap.refresh}
           onResults={student => navigate("Result cards", { student })} initialRecordId={initialRecordId} />
           : <AttendanceWorkspace key={campus} campus={campus} onDirtyChange={setDirty} onChanged={bootstrap.refresh} />)}
-      </RecordFeedback><footer className="footer"><span>Tauheed School</span><span>{roleName(role)} workspace</span></footer></div>
+      </RecordFeedback><footer className="footer"><span>Tauheed School</span><span>{roleName(role)} workspace</span></footer></div>}
     </main>
   </div>;
 }
 
-function LegacySection({ role, personId, onSettings, onLogout, displayName }: {
-  role: RecordRole; personId: string | null; onSettings: () => void; onLogout: () => void; displayName?: string;
+function LegacySection({ role, personId, onSettings, onLogout, displayName, revision }: {
+  role: RecordRole; personId: string | null; onSettings: () => void; onLogout: () => void; displayName?: string; revision: number;
 }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void loadHosted(controller.signal).then(() => { if (!controller.signal.aborted) { setReady(true); setError(""); } })
+    void Promise.all([loadHosted(controller.signal, revision), role === "Teacher" ? loadLegacyTeacher() : loadLegacyManagement()])
+      .then(() => { if (!controller.signal.aborted) { setReady(true); setError(""); } })
       .catch(error => { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Could not open this section."); });
-    return () => { controller.abort(); clearHosted(); };
-  }, [retry]);
+    return () => { controller.abort(); };
+  }, [retry, revision, role]);
   return <RecordFeedback loading={!ready && !error} error={error} onRetry={() => setRetry(n => n + 1)}>
     {ready && <Suspense fallback={<p role="status">Opening section…</p>}>
-      {role === "Teacher" ? <LegacyTeacher role="Teacher" displayName={displayName} onSettings={onSettings} lockedPersonId={personId || undefined} onRoleChange={onLogout} onLogout={onLogout} />
-        : <LegacyManagement role={role} displayName={displayName} onSettings={onSettings} onRoleChange={onLogout} onLogout={onLogout} />}
+      {role === "Teacher" ? <LegacyTeacher embedded role="Teacher" displayName={displayName} onSettings={onSettings} lockedPersonId={personId || undefined} onRoleChange={onLogout} onLogout={onLogout} />
+        : <LegacyManagement embedded role={role} displayName={displayName} onSettings={onSettings} onRoleChange={onLogout} onLogout={onLogout} />}
     </Suspense>}
   </RecordFeedback>;
 }

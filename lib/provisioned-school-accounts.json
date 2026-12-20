@@ -1,0 +1,5 @@
+[
+  { "key": "TEACHER", "name": "Ahsan Malik", "role": "Teacher", "email": "ahsan.malik@tauheed-school.example" },
+  { "key": "PARENT", "name": "Sana Iqbal", "role": "Parent", "email": "sana.iqbal@tauheed-school.example" },
+  { "key": "ADMIN", "name": "Amina Farooq", "role": "Management", "email": "amina.farooq@tauheed-school.example" }
+]

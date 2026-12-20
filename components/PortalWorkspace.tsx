@@ -1,5 +1,5 @@
 "use client";
-import { schoolStorage as schoolRecords } from "@/lib/hosted-client";
+import { hostedSnapshot, schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -551,21 +551,27 @@ function portalRows(
 export function PortalWorkspace({
   role,
   displayName,
+  embedded = false,
   onSettings,
   lockedPersonId,
   onLogout,
 }: {
   role: ActorRole;
   displayName?: string;
+  embedded?: boolean;
   onSettings: () => void;
   onRoleChange: (r: Role) => void;
   lockedPersonId?: string;
   onLogout: () => void;
 }) {
   const menu = role === "Teacher" ? teacherPages : studentPages;
-  const [data, setData] = useState<A.SchoolData | null>(null),
-    [personId, setPersonId] = useState(""),
-    [page, setPage] = useState("Dashboard"),
+  const [data, setData] = useState<A.SchoolData | null>(() => embedded && typeof window !== "undefined" ? hostedSnapshot() : null),
+    [personId, setPersonId] = useState(lockedPersonId || ""),
+    [page, setPage] = useState(() => {
+      if (!embedded || typeof window === "undefined") return "Dashboard";
+      const path = window.location.hash.split("?")[0].split("/")[1];
+      return menu.find(item => slug(item.name) === path)?.name || "Dashboard";
+    }),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All"),
     [target, setTarget] = useState<Target | null>(null),
@@ -576,7 +582,7 @@ export function PortalWorkspace({
   useEffect(() => {
     function restore() {
       try {
-        const next = readSchool();
+        const next = (embedded && hostedSnapshot()) || readSchool();
         setData(next);
         const route = window.location.hash.slice(1),
           [path, q] = route.split("?");
@@ -630,7 +636,7 @@ export function PortalWorkspace({
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
-  }, [role, lockedPersonId, menu]);
+  }, [role, lockedPersonId, menu, embedded]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 4200);
@@ -702,12 +708,16 @@ export function PortalWorkspace({
       : page === "Leave"
         ? "leave"
         : undefined;
+  const MainTag = embedded ? "div" : "main";
   return (
-    <div className="shell management portal">
+    <div className={embedded ? "shell management portal embedded-workspace" : "shell management portal"}>
+      {!embedded && <>
       <a className="management-skip" href="#portal-main">
         Skip to content
       </a>
-      <main className="main" id="portal-main">
+      </>}
+      <MainTag className="main" id={embedded ? undefined : "portal-main"}>
+        {!embedded && <>
         <header className="topbar">
           <button className="management-brand" onClick={() => go("Dashboard")} aria-label="Go to home">
             <span className="brandmark"><GraduationCap size={23} /></span>
@@ -723,6 +733,7 @@ export function PortalWorkspace({
         <WorkspaceNavigation sections={menu} primary={role === "Teacher"
           ? ["Dashboard", "My classes", "Attendance", "Homework"]
           : ["Dashboard", "Timetable", "Homework", "Attendance"]} current={page} onNavigate={go} />
+        </>}
         <div className="content">
           {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
           {page !== "Dashboard" && !(
@@ -969,7 +980,7 @@ export function PortalWorkspace({
             <span>{role} workspace</span>
           </footer>
         </div>
-      </main>
+      </MainTag>
       {data && target?.kind === "exam" && (
         <Modal
           title="Schedule an exam"

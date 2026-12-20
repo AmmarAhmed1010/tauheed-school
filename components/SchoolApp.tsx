@@ -1,12 +1,36 @@
 "use client";
-import { useEffect, useState } from "react";
-import { OnDemandWorkspace } from "./OnDemandWorkspace";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { GraduationCap } from "lucide-react";
 import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
 import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
-import { AccountSettings } from "./AccountSettings";
-import { ParentWorkspace } from "./ParentWorkspace";
 
 type Account = { role: LoginRole; person_id: string | null; student_ids?: string[]; name?: string };
+const loadWorkspace = () => import("./OnDemandWorkspace").then(module => ({ default: module.OnDemandWorkspace }));
+const loadParent = () => import("./ParentWorkspace").then(module => ({ default: module.ParentWorkspace }));
+const OnDemandWorkspace = lazy(loadWorkspace);
+const ParentWorkspace = lazy(loadParent);
+const AccountSettings = lazy(() => import("./AccountSettings").then(module => ({ default: module.AccountSettings })));
+let sessionRequest: Promise<{ account: Account | null }> | null = null;
+function getSession() {
+  if (!sessionRequest) {
+    const pending = (async () => {
+      const res = await fetch("/api/school/session", { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok || !body.configured) throw Error(body.error || "Supabase is unavailable.");
+      return body as { account: Account | null };
+    })();
+    sessionRequest = pending;
+    const clear = () => { if (sessionRequest === pending) sessionRequest = null; };
+    void pending.then(clear, clear);
+  }
+  return sessionRequest;
+}
+function WorkspaceLoading() {
+  return <main className="workspace-loading" role="status" aria-live="polite">
+    <span className="workspace-loading-mark" aria-hidden="true"><GraduationCap size={27} /></span>
+    <span>Opening Tauheed School…</span>
+  </main>;
+}
 export function SchoolApp() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
@@ -16,8 +40,8 @@ export function SchoolApp() {
 
   async function activate(a: Account) {
     if (!validRole(a.role)) throw Error("This account has no school role.");
-    if (a.role === "Parent") await loadHosted();
-    else clearHosted();
+    if (a.role === "Parent") await Promise.all([loadParent(), loadHosted()]);
+    else { clearHosted(); await loadWorkspace(); }
     setAccount(a);
     const prefix = window.location.hash.slice(1).split("/")[0];
     if (prefix !== a.role.toLowerCase())
@@ -27,9 +51,7 @@ export function SchoolApp() {
     let active = true;
     async function boot() {
       try {
-        const res = await fetch("/api/school/session", { cache: "no-store" });
-        const body = await res.json();
-        if (!res.ok || !body.configured) throw Error(body.error || "Supabase is unavailable.");
+        const body = await getSession();
         if (!active) return;
         if (body.account) await activate(body.account);
         else if (window.location.hash !== "#login") window.location.hash = "login";
@@ -71,9 +93,8 @@ export function SchoolApp() {
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
     const body = await res.json();
     if (!res.ok) return body.error || "Sign-in failed.";
-    const session = await fetch("/api/school/session", { cache: "no-store" });
-    const info = await session.json();
-    if (!session.ok || !info.account) {
+    const info = await getSession();
+    if (!info.account) {
       await fetch("/api/school/session", { method: "DELETE" });
       return "This account has not been assigned a school role.";
     }
@@ -81,19 +102,22 @@ export function SchoolApp() {
     catch (e) { return e instanceof Error ? e.message : "Could not load school records."; }
     return null;
   }
-  if (!ready) return <p className="portal-loading" role="status">Loading school workspace…</p>;
+  if (!ready) return <WorkspaceLoading />;
   if (problem) return <main className="portal-loading" role="alert">{problem} <button onClick={() => window.location.reload()}>Retry</button></main>;
   if (!account) return <LoginScreen onLogin={login} />;
   const role = account.role;
-  async function openSettings() {
-    try { await loadHosted(); setSettings(true); }
-    catch { setSync({ message: "Could not open account settings. Please try again.", busy: false }); }
-  }
+  function openSettings() { setSettings(true); }
   return <>
+    <Suspense fallback={<WorkspaceLoading />}>
     {role === "Parent" ? <ParentWorkspace displayName={account.name} onSettings={() => void openSettings()} onLogout={() => void logout()} />
       : <OnDemandWorkspace key={role} role={role} personId={account.person_id} displayName={account.name}
         onSettings={() => void openSettings()} onLogout={() => void logout()} />}
-    {settings && <AccountSettings manage={role === "Management"} onClose={() => { setSettings(false); if (role !== "Parent") clearHosted(); }} />}
+    </Suspense>
+    {settings && <Suspense fallback={<div className="school-sync-status" role="status">Opening settings…</div>}>
+      <AccountSettings manage={role === "Management"} displayName={account.name}
+        onNameChange={name => setAccount(previous => previous ? { ...previous, name } : previous)}
+        onClose={() => setSettings(false)} />
+    </Suspense>}
     {sync.message && <div className="school-sync-status" role="status">
       {sync.message} {!sync.busy && <button onClick={() => setSync({ message: "", busy: false })}>Dismiss</button>}
     </div>}

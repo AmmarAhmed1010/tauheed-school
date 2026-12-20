@@ -13,11 +13,7 @@ function parseEnv(text) {
   }));
 }
 const owner = parseEnv(await readFile(".env.client-admin", "utf8"));
-const people = [
-  { key: "TEACHER", name: "Ahsan Malik", role: "Teacher", email: "ahsan.malik@tauheed-school.example" },
-  { key: "PARENT", name: "Sana Iqbal", role: "Parent", email: "sana.iqbal@tauheed-school.example" },
-  { key: "ADMIN", name: "Amina Farooq", role: "Management", email: "amina.farooq@tauheed-school.example" },
-];
+const people = JSON.parse(await readFile(new URL("../lib/provisioned-school-accounts.json", import.meta.url), "utf8"));
 let secrets;
 try { secrets = parseEnv(await readFile(credentialsPath, "utf8")); }
 catch (e) {

@@ -97,6 +97,78 @@ function edits<T extends { id: string }>(before: T[], after: T[]) {
   return after.filter(a => before.some(b => b.id === a.id && !equal(a, b)));
 }
 
+function unchangedExcept<T extends object>(before: T, after: T, fields: string[]) {
+  const a = before as Record<string, unknown>, b = after as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .every(key => fields.includes(key) || equal(a[key], b[key]));
+}
+function sameIds<T extends { id: string }>(before: T[], after: T[]) {
+  return Array.isArray(after) && before.length === after.length &&
+    new Set(after.map(row => row?.id)).size === before.length &&
+    after.every(row => row && before.some(old => old.id === row.id));
+}
+function applyIt(d: A.SchoolData, proposed: A.SchoolData): A.SchoolData {
+  const before = viewSchool(d, { role: "IT", person_id: null } as Account);
+  for (const key of Object.keys(emptySchool()) as (keyof A.SchoolData)[]) {
+    if (!["teachers", "students", "registers", "requests"].includes(key) && !equal(before[key], proposed[key]))
+      throw Error("This role cannot change " + key + ".");
+  }
+  if (!sameIds(d.teachers, proposed.teachers) || !sameIds(d.students, proposed.students) ||
+      !sameIds(d.requests, proposed.requests) || !Array.isArray(proposed.registers))
+    throw Error("Adding or deleting these records is not permitted.");
+  let next = structuredClone(d);
+  const text = (value: unknown, optional = false) =>
+    typeof value === "string" && value.length <= 500 && (optional || !!value.trim());
+  for (const t of edits(d.teachers, proposed.teachers)) {
+    const old = d.teachers.find(row => row.id === t.id)!;
+    if (!unchangedExcept(old, t, ["name", "subject", "email", "phone", "status"]) ||
+        !text(t.name) || !text(t.subject) || !text(t.phone, true) || !text(t.email, true) ||
+        !["Active", "On leave", "Inactive"].includes(t.status))
+      throw Error("This teacher change is not permitted.");
+    const target = next.teachers.find(row => row.id === t.id)!;
+    Object.assign(target, { name: t.name.trim(), subject: t.subject.trim(), phone: t.phone.trim(), status: t.status });
+    if (t.email !== old.email) {
+      if (t.email) next = A.ensureAcademic(M.setSchoolEmail(next, "teachers", t.id, t.email));
+      else target.email = "";
+    }
+  }
+  for (const s of edits(d.students, proposed.students)) {
+    const old = d.students.find(row => row.id === s.id)!;
+    if (!unchangedExcept(old, s, ["name", "classId", "roll", "guardian", "phone", "status"]) ||
+        ![s.name, s.classId, s.roll, s.guardian, s.phone].every(value => text(value)) ||
+        !["Active", "Inactive"].includes(s.status) ||
+        !next.classes.some(c => c.id === s.classId && next.branches.some(b => b.id === c.branchId && b.active)) ||
+        next.students.some(row => row.id !== s.id && row.classId === s.classId &&
+          row.roll.trim().toLowerCase() === s.roll.trim().toLowerCase()))
+      throw Error("This student change is not permitted.");
+    Object.assign(next.students.find(row => row.id === s.id)!, {
+      name: s.name.trim(), classId: s.classId, roll: s.roll.trim(),
+      guardian: s.guardian.trim(), phone: s.phone.trim(), status: s.status
+    });
+  }
+  for (const r of edits(d.requests, proposed.requests)) {
+    const old = d.requests.find(row => row.id === r.id)!;
+    if (!unchangedExcept(old, r, ["status", "decisionNote", "decidedOn"]) ||
+        !["Approved", "Declined"].includes(r.status) || !text(r.decisionNote, true))
+      throw Error("This request change is not permitted.");
+    next = A.ensureAcademic(M.decideRequest(next, r.id, r.status as "Approved" | "Declined", r.decisionNote));
+  }
+  if (new Set(proposed.registers.map(r => r?.id)).size !== proposed.registers.length ||
+      d.registers.some(r => !proposed.registers.some(p => p?.id === r.id)))
+    throw Error("Deleting attendance is not permitted.");
+  for (const r of proposed.registers) {
+    if (!r || typeof r.id !== "string" || !r.id || !r.marks || typeof r.marks !== "object")
+      throw Error("Invalid attendance records.");
+    const old = d.registers.find(row => row.id === r.id);
+    if (old && equal(old, r)) continue;
+    if ((old && !unchangedExcept(old, r, ["marks"])) ||
+        (!old && next.registers.some(row => row.classId === r.classId && row.date === r.date)))
+      throw Error("This attendance change is not permitted.");
+    next = A.ensureAcademic(M.saveRegister(next, r.classId, r.date, r.marks));
+  }
+  return next;
+}
+
 // Rebuild portal mutations using the same domain rules used by the UI.
 // Only the reconstructed result is persisted. Other submitted fields are ignored.
 export function applyPortal(d: A.SchoolData, account: Account, proposed: A.SchoolData): A.SchoolData {
@@ -166,6 +238,8 @@ export function applySchool(d: A.SchoolData, account: Account, proposed: A.Schoo
       requesterRole: "Parent", requesterId: child.id, from: r.from, to: r.to, reason: r.reason }));
   }
   if (account.role === "Teacher") return applyPortal(d, account, proposed);
+  if (account.role === "IT") return applyIt(d, proposed);
+  if (account.role !== "Management") throw Error("Access denied.");
   const allowed = account.role === "Management" ? Object.keys(emptySchool())
     : ["teachers", "students", "registers", "requests"];
   const before = viewSchool(d, account);

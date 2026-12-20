@@ -30,7 +30,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "check": "tsc --noEmit && eslint src && node scripts/check-domain.cjs"
+    "check": "tsc --noEmit && eslint src && node scripts/check-domain.cjs && node scripts/check-native-accessibility.cjs"
   },
   "private": true
 }
