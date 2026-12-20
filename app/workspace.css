@@ -1,0 +1,269 @@
+/* Shared visual language from mobile/src/ui/theme.ts and mobile/src/ui/kit.tsx. */
+:root {
+  --school-background: #f3f6f4;
+  --school-surface: #fff;
+  --school-ink: #183532;
+  --school-muted: #526964;
+  --school-primary: #08645c;
+  --school-deep: #10483f;
+  --school-soft: #ddefe8;
+  --school-line: #d7e2dd;
+  --ink: var(--school-ink);
+  --muted: var(--school-muted);
+  --line: var(--school-line);
+  --canvas: var(--school-background);
+  --purple: var(--school-primary);
+}
+
+@media screen {
+  body { background: var(--school-background); color: var(--school-ink); font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  button, input, select, textarea, h1, h2, h3, h4 { font-family: inherit; }
+  button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--school-primary); outline-offset: 4px;
+  }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  .shell.management, .parent-workspace { background: var(--school-background); color: var(--school-ink); min-height: 100vh; }
+  .shell.management > .main { margin: 0; min-width: 0; }
+  .management .content, .parent-body { width: 100%; max-width: 1200px; margin: auto; padding: 32px 32px 48px; }
+  .shell.management > .main .topbar, .parent-header {
+    position: sticky; top: 0; z-index: 30; min-height: 82px; padding: 14px 32px;
+    border-bottom: 1px solid var(--school-line); background: var(--school-surface); box-shadow: none;
+  }
+  .management .top-right { gap: 12px; }
+  .management-brand { gap: 12px; min-height: 48px; }
+  .management-brand b, .parent-header strong { font: 800 18px/1.4 system-ui, sans-serif; color: var(--school-ink); letter-spacing: -.4px; }
+  .management-brand small { font-size: 13px; color: var(--school-muted); }
+  .brandmark, .parent-header > div > svg { width: 44px; height: 44px; border-radius: 15px; background: var(--school-deep); color: white; }
+  .parent-header > div > svg { padding: 9px; }
+  .management .icon { min-width: 46px; height: 46px; color: var(--school-primary); border-radius: 50%; background: var(--school-soft); }
+  .management .icon:hover { background: #cde4da; }
+  .workspace-person, .management-campus { color: var(--school-muted); font-size: 14px; }
+  .management-campus select { min-height: 46px; border-radius: 12px; color: var(--school-ink); border-color: var(--school-line); font-size: 14px; }
+  .management .workspace-role { color: var(--school-primary); background: var(--school-soft); border: 0; border-radius: 20px; font-size: 12px; padding: 5px 10px; letter-spacing: 0; }
+  .management .pagehead { align-items: center; margin: 0 0 26px; gap: 18px; }
+  .management .pagehead h1, .parent-body h1 { font-size: clamp(28px, 3vw, 36px); line-height: 1.2; font-weight: 800; color: var(--school-ink); letter-spacing: -1px; margin: 8px 0; }
+  .management .pagehead p, .scope-note { color: var(--school-muted); font-size: 15px; line-height: 1.6; }
+  .management .eyebrow { color: var(--school-primary); font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+  .management-back { color: var(--school-primary); min-height: 44px; font-size: 15px; }
+  .management .primary, .parent-workspace .primary, .management-dialog .primary {
+    min-height: 50px; border: 1px solid var(--school-primary); border-radius: 14px;
+    padding: 12px 18px; background: var(--school-primary); color: white; font-size: 15px; font-weight: 700; box-shadow: none;
+  }
+  .management .secondary, .parent-workspace .secondary, .management-dialog .secondary {
+    min-height: 50px; border: 1px solid var(--school-line); border-radius: 14px;
+    padding: 12px 18px; background: var(--school-surface); color: var(--school-primary); font-size: 15px; font-weight: 650; box-shadow: none;
+  }
+  .management .primary:hover, .parent-workspace .primary:hover, .management-dialog .primary:hover { background: var(--school-deep); border-color: var(--school-deep); }
+  .management .secondary:hover, .parent-workspace .secondary:hover, .management-dialog .secondary:hover { background: var(--school-soft); }
+
+  .workspace-nav { background: white; border-bottom: 1px solid var(--school-line); position: relative; z-index: 20; }
+  .workspace-nav-inner { display: flex; align-items: stretch; gap: 8px; max-width: 1200px; margin: auto; padding: 10px 32px; }
+  .workspace-nav-inner > button, .workspace-more > button:first-child {
+    display: flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px; min-height: 50px;
+    border: 0; border-radius: 14px; background: transparent; color: var(--school-muted); font-size: 14px; font-weight: 650;
+  }
+  .workspace-nav button[aria-current="page"], .workspace-nav button.is-current, .workspace-nav button:hover { color: var(--school-primary); background: var(--school-soft); }
+  .workspace-more { position: relative; margin-left: auto; }
+  .workspace-menu-dismiss { position: fixed; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; z-index: 21; cursor: default; }
+  .workspace-nav .workspace-menu-dismiss:hover { background: transparent; }
+  .workspace-more-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 22; width: 300px; max-width: calc(100vw - 24px);
+    max-height: min(65vh, 560px); overflow-y: auto; background: white; border: 1px solid var(--school-line); border-radius: 20px; padding: 12px;
+    box-shadow: 0 12px 36px #1835321a; }
+  .workspace-more-panel > strong { display: block; font-size: 15px; padding: 10px; }
+  .workspace-more-panel > button { display: flex; align-items: center; width: 100%; gap: 12px; border: 0; border-radius: 12px;
+    background: white; padding: 14px 12px; min-height: 52px; text-align: left; color: var(--school-ink); font-size: 15px; }
+  .workspace-more-panel > button > svg:last-child { margin-left: auto; }
+  .workspace-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; overflow: hidden;
+    background: var(--school-deep); border-radius: 24px; color: white; padding: 28px 32px; margin-bottom: 32px; }
+  .workspace-hero > div > span { color: #d2eee4; font-size: 14px; }
+  .workspace-hero h2 { margin: 6px 0; color: white; font-size: 30px; line-height: 1.25; letter-spacing: -.6px; }
+  .workspace-hero p { margin: 8px 0 20px; color: #d2eee4; font-size: 16px; }
+  .workspace-hero > svg { flex-shrink: 0; color: #347568; transform: rotate(-10deg); }
+  .workspace-setup { display: flex; align-items: center; gap: 20px; padding: 24px; margin-bottom: 24px;
+    background: white; border: 1px solid var(--school-line); border-radius: 24px; }
+  .workspace-setup > div { flex: 1; }
+  .workspace-setup h2 { color: var(--school-ink); font-size: 23px; margin: 0 0 6px; }
+  .workspace-setup p { color: var(--school-muted); font-size: 15px; margin: 0; }
+  .workspace-setup > button { flex-shrink: 0; }
+  .workspace-hero button { display: inline-flex; gap: 12px; align-items: center; min-height: 48px; border: 0; border-radius: 13px;
+    padding: 12px 18px; color: var(--school-deep); background: #e2f3eb; font-size: 15px; font-weight: 700; }
+  .workspace-section-heading { margin: 0 0 18px; }
+  .workspace-section-heading h2, .workspace-today h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.4; color: var(--school-ink); letter-spacing: -.4px; }
+  .workspace-section-heading p { margin: 0; font-size: 15px; color: var(--school-muted); }
+  .workspace-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .workspace-card { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; min-height: 190px; width: 100%; text-align: left;
+    border: 1px solid var(--school-line); border-radius: 24px; padding: 24px; background: var(--school-surface); color: var(--school-ink);
+    box-shadow: none; transition: border-color .15s, background-color .15s; }
+  .workspace-card:hover { background: #fbfdfc; border-color: var(--school-primary); }
+  .workspace-card-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--school-soft); color: var(--school-deep); }
+  .workspace-card.tint-1 .workspace-card-icon { background: #e5ebfa; }
+  .workspace-card.tint-2 .workspace-card-icon { background: #faeed9; }
+  .workspace-card.tint-3 .workspace-card-icon { background: #f4e4e8; }
+  .workspace-card-copy { display: grid; gap: 5px; width: 100%; order: 2; }
+  .workspace-card-copy strong { font-size: 20px; font-weight: 750; line-height: 1.35; letter-spacing: -.4px; }
+  .workspace-card-copy > span { font-size: 14px; line-height: 1.5; color: var(--school-muted); }
+  .workspace-card-chevron { margin-left: auto; align-self: center; color: var(--school-muted); }
+  .workspace-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 28px 0; }
+  .workspace-overview article { display: flex; align-items: center; gap: 14px; padding: 22px; border: 1px solid var(--school-line); border-radius: 22px; background: white; }
+  .workspace-overview-icon { color: var(--school-primary); }
+  .workspace-overview article > div { display: grid; gap: 3px; }
+  .workspace-overview strong { font-size: 26px; line-height: 1.2; }
+  .workspace-overview article > div > span { color: var(--school-muted); font-size: 14px; }
+  .workspace-extra { margin: 28px 0 0; border: 1px solid var(--school-line); border-radius: 20px; padding: 18px 22px; background: white; }
+  .workspace-extra > summary { cursor: pointer; color: var(--school-primary); font-weight: 700; font-size: 16px; min-height: 32px; }
+  .workspace-extra[open] > summary { margin-bottom: 24px; }
+  .workspace-today { margin-top: 32px; }
+  .workspace-lesson-list { background: white; border: 1px solid var(--school-line); border-radius: 20px; overflow: hidden; }
+  .workspace-lesson-list article { display: flex; align-items: center; gap: 16px; padding: 20px; }
+  .workspace-lesson-list article + article { border-top: 1px solid var(--school-line); }
+  .workspace-lesson-time { display: grid; gap: 3px; background: var(--school-soft); padding: 12px; border-radius: 14px; font-weight: 700; color: var(--school-deep); }
+  .workspace-lesson-time small { font-weight: 400; }
+  .workspace-lesson-list p { color: var(--school-muted); margin: 4px 0 0; font-size: 14px; }
+
+  .management .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; margin: 0 0 24px; background: white; border: 1px solid var(--school-line); border-radius: 20px; }
+  .management .toolbar > span { font-size: 14px; color: var(--school-muted); }
+  .workspace-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+  .workspace-pagination > span { color: var(--school-muted); font-size: 14px; text-align: center; }
+  .management .searchbox { min-height: 50px; background: #f8faf9; border: 1px solid var(--school-line); border-radius: 14px; padding: 0 14px; gap: 10px; }
+  .management .searchbox input { min-height: 48px; font-size: 16px; color: var(--school-ink); }
+  .management-filter { min-height: 50px; border: 1px solid var(--school-line); border-radius: 14px; background: white; color: var(--school-ink); padding: 10px 14px; font-size: 15px; }
+  .sv-directory-grid, .sv-fee-grid, .sv-task-grid, .sv-notice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .sv-directory-card, .sv-fee-card, .sv-task-card, .sv-notice-card, .sv-exam-card, .sv-request-card,
+  .sv-panel, .dash-card, .sd-overview, .management-attendance, .parent-records article {
+    border: 1px solid var(--school-line); border-radius: 22px; padding: 24px; background: white; box-shadow: none; color: var(--school-ink);
+  }
+  .sv-directory-card:hover, .sv-fee-card:hover, .sv-task-card:hover, .sv-notice-card:hover, .sv-exam-card:hover { border-color: var(--school-primary); background: #fbfdfc; transform: none; box-shadow: none; }
+  .sv-directory-card h3, .sv-fee-card h3, .sv-task-card h3, .sv-notice-card h3, .sv-exam-card h3, .sv-request-card h3 { font-size: 19px; line-height: 1.4; font-weight: 700; color: var(--school-ink); }
+  .sv-directory-card p, .sv-fee-card p, .sv-task-description, .sv-notice-card p, .sv-request-card p, .sv-directory-meta strong { font-size: 14px; color: var(--school-muted); line-height: 1.6; }
+  .sv-directory-meta small, .sv-overline, .sv-fee-amount small, .sv-fee-progress-label { font-size: 12px; color: var(--school-muted); }
+  .sv-directory-card footer, .sv-fee-card footer, .sv-task-card footer, .sv-notice-card footer { font-size: 13px; color: var(--school-muted); border-color: var(--school-line); }
+  .sv-person-avatar, .sv-directory-icon, .sv-small-avatar, .sv-small-icon, .sv-exam-symbol, .sv-subject-tag, .stat-icon {
+    color: var(--school-deep); background: var(--school-soft); border-radius: 16px;
+  }
+  .sv-person-avatar { width: 52px; height: 52px; border-radius: 50%; font-size: 19px; }
+  .sv-fee-amount, .sv-fee-card footer > span:last-child, .sv-task-card footer strong, .sv-text-button { color: var(--school-primary); }
+  .sv-fee-card progress { accent-color: var(--school-primary); }
+  .sv-request-column { border-radius: 22px; background: #eaf1ed; border-color: var(--school-line); }
+  .sv-request-column h3 { font-size: 16px; color: var(--school-ink); }
+  .sv-table-wrap { border-radius: 20px; border-color: var(--school-line); }
+  .sv-data-table th { color: var(--school-muted); background: #eaf1ed; font-size: 13px; }
+  .sv-data-table td, .sv-table-title { font-size: 15px; color: var(--school-ink); }
+  .sv-table-open { min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--school-primary); }
+  .management-summary { background: var(--school-deep); border-radius: 22px; border: 0; color: #d2eee4; padding: 24px; }
+  .management-summary span, .management-summary span b { color: inherit; font-size: 14px; }
+  .management-summary span b { display: block; color: white; font-size: 26px; margin-top: 5px; }
+  .management-dialog { max-width: min(720px, calc(100vw - 32px)); border: 1px solid var(--school-line); border-radius: 26px; box-shadow: 0 20px 70px #10292333; }
+  .management-dialog::backdrop { background: #10292388; }
+  .management-dialog .dialog-head { border-color: var(--school-line); padding: 24px; }
+  .management-dialog .dialog-head h2 { font-size: 24px; color: var(--school-ink); }
+  .management-form, .management-detail { padding: 24px; gap: 20px; }
+  .management-form .field, .management-form label { color: var(--school-ink); font-size: 14px; font-weight: 650; }
+  .management-form input, .management-form select, .management-form textarea, .field input, .field select, .field textarea {
+    min-height: 50px; font-size: 16px; color: var(--school-ink); border: 1px solid var(--school-line); border-radius: 12px; background: white; padding: 12px 14px;
+  }
+  .management-form input[type="checkbox"], .management-form input[type="radio"] { min-height: 0; width: 20px; height: 20px; accent-color: var(--school-primary); }
+  .management-detail dt { font-size: 13px; color: var(--school-muted); }
+  .management-detail dd { font-size: 16px; color: var(--school-ink); }
+  .management-detail .dialog-actions, .management-form .dialog-actions { border-color: var(--school-line); }
+  .management .footer { font-size: 13px; border-color: var(--school-line); color: var(--school-muted); margin-top: 36px; }
+  .management-error, .school-login-error { color: #a32d3d; background: #fbe5e7; border-radius: 14px; font-size: 14px; }
+
+  .school-login { min-height: 100dvh; padding: 40px 20px; background: var(--school-background); }
+  .school-login-card { width: 520px; max-width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--school-line); border-radius: 28px; background: white; box-shadow: 0 12px 45px #18353208; }
+  .school-login-banner { position: relative; overflow: hidden; padding: 30px 32px; background: var(--school-deep); }
+  .school-login-art { position: absolute; color: #347568; right: 12px; bottom: -12px; transform: rotate(-12deg); }
+  .school-login-brand { display: block; padding: 0; margin: 0; position: relative; z-index: 1; }
+  .school-login-brand > span { display: grid; width: 50px; height: 50px; border-radius: 17px; background: #28685b; color: white; margin-bottom: 18px; }
+  .school-login-brand strong { font: 800 28px/1.3 system-ui, sans-serif; letter-spacing: -.7px; color: white; }
+  .school-login-brand small { color: #d2eee4; font-size: 15px; margin-top: 4px; }
+  .school-login-card header { padding: 28px 32px 8px; }
+  .school-login-card h1 { font: 800 32px/1.2 system-ui, sans-serif; color: var(--school-ink); letter-spacing: -.8px; margin: 0 0 8px; }
+  .school-login-card header > p:last-child { color: var(--school-muted); font-size: 15px; margin: 0; }
+  .school-login-card form { padding: 0 32px 24px; }
+  .school-login-password-label { font-size: 14px; color: var(--school-ink); font-weight: 700; margin-top: 18px; }
+  .school-login-password { min-height: 54px; border-radius: 13px; border-color: var(--school-line); color: var(--school-muted); background: white; }
+  .school-login-password input { font-size: 16px; color: var(--school-ink); min-width: 0; }
+  .school-login-password input::placeholder { color: var(--school-muted); }
+  .school-login-password:focus-within { border-color: var(--school-primary); box-shadow: 0 0 0 2px var(--school-soft); }
+  .school-login-password button { color: var(--school-muted); min-height: 48px; width: 48px; }
+  .school-login-submit { background: var(--school-primary); border-radius: 14px; min-height: 54px; font-size: 16px; box-shadow: none; margin-top: 24px; }
+  .school-login-submit:hover { background: var(--school-deep); }
+  .school-login-card > footer { margin: 0; padding: 0 24px 24px; color: var(--school-muted); font-size: 12px; }
+  .parent-header { gap: 16px; }
+  .parent-body > h1 { margin: 0 0 8px; }
+  .parent-children { margin: 20px 0 28px; gap: 14px; }
+  .parent-children button { border-radius: 18px !important; padding: 18px 22px !important; min-height: 70px !important; text-align: left; }
+  .parent-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 28px; }
+  .parent-tabs button { display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 18px; border-radius: 18px; border-color: var(--school-line); color: var(--school-ink); font-size: 15px; font-weight: 650; text-align: left; }
+  .parent-tabs button[aria-current="page"] { background: var(--school-soft); border-color: var(--school-primary); color: var(--school-primary); }
+  .parent-body > section { border: 0; padding: 0; background: transparent; }
+  .parent-body h2 { color: var(--school-ink); font-size: 24px; }
+  .parent-records { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; }
+  .parent-records strong { font-size: 18px; }
+  .parent-records p { color: var(--school-muted); font-size: 15px; }
+  .parent-records article .secondary { margin-top: 18px; }
+  .parent-overview-profile { background: var(--school-deep); color: white; border-radius: 24px; padding: 28px; margin-bottom: 24px; }
+  .parent-overview-profile h3 { font-size: 27px; margin: 4px 0; color: white; }
+  .parent-overview-profile p, .parent-overview-profile > span { color: #d2eee4; margin: 0; }
+  .parent-shortcuts { margin-top: 26px; }
+}
+
+@media screen and (max-width: 900px) {
+  .workspace-card-grid, .sv-directory-grid, .sv-fee-grid, .sv-task-grid, .sv-notice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .management .content, .parent-body { padding: 24px; }
+  .workspace-nav-inner { padding: 10px 24px; gap: 4px; }
+  .workspace-nav-inner > button, .workspace-more > button:first-child { padding: 10px 12px; }
+  .workspace-overview { gap: 12px; }
+  .workspace-overview article { padding: 18px 14px; }
+  .parent-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media screen and (max-width: 600px) {
+  .management .content, .parent-body { padding: 22px 16px 32px; }
+  .shell.management > .main .topbar, .parent-header { padding: 12px 16px; min-height: 76px; position: relative; }
+  .management .top-right { gap: 8px; }
+  .management .top-right > .workspace-role, .workspace-person { display: none; }
+  .management-brand b { font-size: 17px; }
+  .management .icon { min-width: 42px; height: 42px; }
+  .management-campus select { max-width: 140px; }
+  .workspace-nav-inner { padding: 6px 8px; gap: 0; }
+  .workspace-nav-inner > button, .workspace-more > button:first-child { flex-direction: column; flex: 1; gap: 4px; min-height: 64px; padding: 8px 4px; border-radius: 12px; font-size: 11px; }
+  .workspace-more { flex: 1; margin-left: 0; }
+  .workspace-more > button:first-child { width: 100%; }
+  .workspace-hero { padding: 22px; border-radius: 22px; margin-bottom: 26px; }
+  .workspace-hero h2 { font-size: 26px; }
+  .workspace-hero p { font-size: 14px; }
+  .workspace-hero > svg { display: none; }
+  .workspace-setup { flex-wrap: wrap; padding: 22px; }
+  .workspace-setup > div { flex-basis: calc(100% - 76px); }
+  .workspace-setup > button { width: 100%; justify-content: center; }
+  .workspace-card-grid { gap: 12px; }
+  .workspace-card { padding: 18px; min-height: 192px; border-radius: 20px; gap: 14px; }
+  .workspace-card-icon { width: 48px; height: 48px; border-radius: 15px; }
+  .workspace-card-copy strong { font-size: 17px; }
+  .workspace-card-copy > span { font-size: 13px; }
+  .workspace-card-chevron { width: 16px; }
+  .workspace-overview { grid-template-columns: 1fr; gap: 10px; }
+  .workspace-overview article { padding: 18px; }
+  .workspace-overview article > div { display: flex; align-items: center; gap: 14px; }
+  .workspace-overview strong { font-size: 24px; }
+  .management .toolbar { padding: 14px; gap: 10px; }
+  .management .searchbox { width: 100%; flex: 1 1 100%; margin-left: 0; order: -1; }
+  .management .pagehead { align-items: flex-start; flex-wrap: wrap; }
+  .management .pagehead .primary { width: 100%; justify-content: center; }
+  .sv-directory-grid, .sv-fee-grid, .sv-task-grid, .sv-notice-grid { grid-template-columns: 1fr; }
+  .sv-directory-card, .sv-fee-card, .sv-task-card, .sv-notice-card { padding: 22px; }
+  .management-dialog .dialog-head, .management-form, .management-detail { padding: 20px; }
+  .management .footer { gap: 8px; flex-wrap: wrap; }
+  .school-login { padding: 20px 16px; }
+  .school-login-card { border-radius: 24px; }
+  .school-login-banner { padding: 26px; }
+  .school-login-card header { padding: 26px 24px 8px; }
+  .school-login-card form { padding: 0 24px 24px; }
+  .parent-header > div { flex-wrap: wrap; }
+  .parent-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .parent-tabs button { padding: 16px; min-height: 72px; }
+}
+
+@media print { .workspace-nav, .workspace-sections, .workspace-extra, .workspace-hero { display: none !important; } }

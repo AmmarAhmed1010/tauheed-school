@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint app components lib --max-warnings=0",
     "check:master": "node --experimental-strip-types scripts/check-master-schema.mjs",
+    "check:records": "node --experimental-strip-types scripts/check-on-demand.mjs",
+    "preview:records": "node --experimental-strip-types scripts/preview-records.mjs",
     "check": "tsc --noEmit && node --experimental-strip-types scripts/check-management.mjs && node --experimental-strip-types scripts/check-portals.mjs && node --experimental-strip-types scripts/check-presentation.mjs && node --experimental-strip-types scripts/check-expanded-demo.mjs && node --experimental-strip-types scripts/check-exams.mjs && node --experimental-strip-types scripts/check-result-cards.mjs && node --experimental-strip-types scripts/check-school-identity.mjs && node scripts/check-school-server.cjs"
   },
   "dependencies": {

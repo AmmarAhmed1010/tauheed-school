@@ -1,0 +1,14 @@
+{
+  "name": "tauheed-school-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tauri desktop wrapper for the hosted Tauheed School application",
+  "scripts": {
+    "dev": "node scripts/tauri.mjs dev",
+    "build": "node scripts/tauri.mjs build --bundles nsis",
+    "tauri": "node scripts/tauri.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

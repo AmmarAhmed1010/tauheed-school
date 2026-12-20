@@ -1,0 +1,56 @@
+import type { RecordAction, RecordCommand } from "./school-records-types";
+
+const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fee.pay", "attendance.save"];
+export function validateRecordCommand(value: unknown): RecordCommand {
+  if (!value || typeof value !== "object") throw Error("Invalid record command.");
+  const body = value as RecordCommand;
+  if (!actions.includes(body.action) || !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+    !body.input || typeof body.input !== "object" || Array.isArray(body.input)) throw Error("Invalid record command.");
+  const input = body.input;
+  const allowed: Record<RecordAction, string[]> = {
+    "student.create": ["id", "name", "classId", "roll", "guardian", "phone", "fatherName", "email", "note", "status"],
+    "student.update": ["id", "name", "classId", "roll", "guardian", "phone", "fatherName", "email", "note", "status"],
+    "class.create": ["id", "name", "branchId", "teacherId"], "class.update": ["id", "name", "branchId", "teacherId"],
+    "subject.save": ["id", "name", "classId", "teacherId", "books"],
+    "fees.issue": ["classId", "month", "amount"], "fee.pay": ["id", "requestId", "amount", "date", "reference"],
+    "attendance.save": ["classId", "date", "marks"],
+  };
+  if (Object.keys(input).some(key => !allowed[body.action].includes(key))) throw Error("Unexpected record fields.");
+  function text(key: string, required = true, max = 200) {
+    const field = input[key];
+    if ((!required && field === undefined) || (!required && field === "")) return;
+    if (typeof field !== "string" || (required && !field.trim()) || field.length > max) throw Error(`Check the ${key} field.`);
+  }
+  if (body.action.startsWith("student.")) {
+    for (const key of ["name", "classId", "roll", "guardian", "phone"]) text(key);
+    for (const key of ["email", "fatherName"]) text(key, false);
+    text("note", false, 2000);
+    if (input.status !== undefined && !["Active", "Inactive"].includes(String(input.status))) throw Error("Choose a valid student status.");
+  }
+  if (body.action.startsWith("class.")) { text("name"); text("branchId"); text("teacherId", false); }
+  if (body.action === "subject.save") { text("id", false); text("name"); text("classId"); text("teacherId"); text("books", false, 2000); }
+  if (body.action.endsWith(".update") || body.action === "fee.pay") text("id");
+  if (body.action.endsWith(".create") && input.id) throw Error("A new record cannot reuse an existing ID.");
+  if (["fee.pay", "fees.issue"].includes(body.action)) {
+    if (typeof input.amount !== "number" || !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 999999999999.99 ||
+      Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > .0001) throw Error("Enter a positive amount with at most two decimal places.");
+  }
+  if (body.action === "fees.issue") { text("classId"); text("month"); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.month))) throw Error("Choose a valid month."); }
+  if (["fee.pay", "attendance.save"].includes(body.action)) {
+    text("date");
+    const date = String(input.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+      throw Error("Choose a valid date.");
+  }
+  if (body.action === "fee.pay") {
+    text("reference", true, 300); text("requestId");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(input.requestId))) throw Error("Invalid payment request.");
+  }
+  if (body.action === "attendance.save") {
+    text("classId");
+    if (!input.marks || typeof input.marks !== "object" || Array.isArray(input.marks) || Object.keys(input.marks).length > 5000 ||
+      Object.entries(input.marks).some(([id, mark]) => !id || id.length > 200 || !["Present", "Late", "Absent", "Excused"].includes(String(mark))))
+      throw Error("Check the attendance marks.");
+  }
+  return body;
+}

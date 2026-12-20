@@ -1,13 +1,17 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { GraduationCap, LogOut, Settings } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Grid2X2, LogOut, Settings, Wallet, Award, Clock3, Library } from "lucide-react";
 import { hostedSnapshot, saveHosted } from "@/lib/hosted-client";
 import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
 import { ResultCardsWorkspace } from "./ResultCards";
+import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 
 const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Results", "Fees", "Leave", "Books", "Notices"] as const;
 type Tab = typeof tabs[number];
+const tabIcons = { Overview: Grid2X2, Attendance: ClipboardCheck, Homework: BookOpen, Timetable: Clock3,
+  Results: Award, Fees: Wallet, Leave: CalendarDays, Books: Library, Notices: Bell };
+const parentSections = tabs.map(name => ({ name, icon: tabIcons[name] }));
 
 export function ParentWorkspace({ onSettings, onLogout }: {
   onSettings?: () => void; onLogout: () => void;
@@ -67,23 +71,27 @@ export function ParentWorkspace({ onSettings, onLogout }: {
     <header className="parent-header"><div><GraduationCap size={26} /><strong>Tauheed School</strong><span>Parent portal</span></div>
       <div>{onSettings && <button className="secondary" onClick={onSettings}><Settings size={16} /> Settings</button>}
       <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sign out</button></div></header>
+    <WorkspaceNavigation sections={parentSections} primary={["Overview", "Attendance", "Homework", "Timetable"]}
+      current={tab} onNavigate={name => { setTab(name as Tab); setError(""); }} />
     <div className="parent-body">
-      <h1>My children</h1>
+      <h1>Family workspace</h1><p className="scope-note">Choose a child to view their school information.</p>
       {!child ? <p className="scope-note">No active children are linked to this account. Contact the school administrator.</p> : <>
         <div className="parent-children" aria-label="Select child">{children.map(s =>
           <button key={s.id} className={s.id === child.id ? "primary" : "secondary"}
             aria-pressed={s.id === child.id} onClick={() => { setSelected(s.id); setError(""); }}>
             {s.name} · {data?.classes.find(c => c.id === s.classId)?.name || "Unassigned"}
           </button>)}</div>
-        <nav className="parent-tabs" aria-label="Child information">{tabs.map(t =>
-          <button key={t} aria-current={tab === t ? "page" : undefined} onClick={() => { setTab(t); setError(""); }}>{t}</button>)}</nav>
         <section><h2>{tab}</h2>
-          {tab === "Overview" && <div className="parent-records">
-            <article><strong>{child.name}</strong><p>{classroom?.name} · Roll {child.roll}</p></article>
-            <article><strong>Attendance records</strong><p>{registers.length} recorded days</p></article>
-            <article><strong>Homework</strong><p>{homework.length} assignments</p></article>
-            <article><strong>Outstanding fees</strong><p>PKR {M.round(fees.reduce((n, f) => n + f.amount - f.payments.reduce((p, x) => p + x.amount, 0), 0))}</p></article>
-          </div>}
+          {tab === "Overview" && <>
+            <div className="parent-overview-profile"><span>Student profile</span><h3>{child.name}</h3><p>{classroom?.name || "Unassigned class"} · Roll {child.roll}</p></div>
+            <WorkspaceCards sections={parentSections.filter(section => !["Overview", "Books"].includes(section.name))}
+              title="School information" onNavigate={name => { setTab(name as Tab); setError(""); }} />
+            <div className="workspace-overview">
+              <article><ClipboardCheck size={23} /><div><strong>{registers.length}</strong><span>Recorded attendance days</span></div></article>
+              <article><BookOpen size={23} /><div><strong>{homework.length}</strong><span>Assignments</span></div></article>
+              <article><Wallet size={23} /><div><strong>{M.currency(fees.reduce((total, fee) => total + M.balance(fee), 0))}</strong><span>Outstanding fees</span></div></article>
+            </div>
+          </>}
           {tab === "Attendance" && rows(registers.map(r => ({ key: r.id, title: M.dateLabel(r.date), detail: r.marks[child.id] })))}
           {tab === "Homework" && rows(homework.map(h => {
             const sub = data?.academic.submissions.find(s => s.homeworkId === h.id && s.studentId === child.id);

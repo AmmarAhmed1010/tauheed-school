@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import "./styles.css";
+import "./workspace.css";
+import "./records.css";
 
 export const metadata: Metadata = {
-  title: "Tauheed School | Module Demo",
-  description: "Interactive frontend demo of the Tauheed School module",
+  title: "Tauheed School",
+  description: "Tauheed School workspace",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

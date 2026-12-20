@@ -24,14 +24,16 @@ export function LoginScreen({ onLogin }: {
   }
   return <main className="school-login">
     <section className="school-login-card" aria-labelledby="login-heading">
-      <div className="school-login-brand"><span><GraduationCap size={25} /></span>
-        <div><strong>Tauheed School</strong><small>School management portal</small></div></div>
-      <header><p className="school-login-eyebrow">YOUR SCHOOL WORKSPACE</p>
-        <h1 id="login-heading">Welcome back.</h1><p>Sign in with your school account to continue.</p></header>
+      <div className="school-login-banner">
+        <GraduationCap className="school-login-art" size={145} strokeWidth={1.3} aria-hidden="true" />
+        <div className="school-login-brand"><span><GraduationCap size={27} /></span>
+          <div><strong>Tauheed School</strong><small>School workspace</small></div></div>
+      </div>
+      <header><h1 id="login-heading">Sign in</h1><p>Access your school account.</p></header>
       <form onSubmit={submit}>
-        <label className="school-login-password-label" htmlFor="school-email">Email</label>
+        <label className="school-login-password-label" htmlFor="school-email">Email address</label>
         <div className="school-login-password"><input id="school-email" type="email" autoComplete="username" required
-          value={email} onChange={e => setEmail(e.target.value)} placeholder="Enter your school email" /></div>
+          value={email} onChange={e => setEmail(e.target.value)} placeholder="you@school.edu" /></div>
         <label className="school-login-password-label" htmlFor="school-password">Password</label>
         <div className="school-login-password"><LockKeyhole size={18} />
           <input id="school-password" name="password" type={visible ? "text" : "password"}
@@ -42,7 +44,7 @@ export function LoginScreen({ onLogin }: {
             aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={19} /> : <Eye size={19} />}</button>
         </div>
         {error && <p className="school-login-error" id="school-login-error" role="alert">{error}</p>}
-        <button type="submit" className="school-login-submit" disabled={busy}>
+        <button type="submit" className="school-login-submit" disabled={busy || !email.trim() || !password}>
           {busy ? "Signing in…" : "Sign in"} <ArrowRight size={18} /></button>
       </form>
       <footer>Tauheed School · School workspace</footer>

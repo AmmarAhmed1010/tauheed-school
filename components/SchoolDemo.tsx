@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ManagementWorkspace } from "./ManagementWorkspace";
-import { PortalWorkspace } from "./PortalWorkspace";
+import { OnDemandWorkspace } from "./OnDemandWorkspace";
 import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
 import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
 import { AccountSettings } from "./AccountSettings";
@@ -17,7 +16,8 @@ export function SchoolDemo() {
 
   async function activate(a: Account) {
     if (!validRole(a.role)) throw Error("This account has no school role.");
-    await loadHosted();
+    if (a.role === "Parent") await loadHosted();
+    else clearHosted();
     setAccount(a);
     const prefix = window.location.hash.slice(1).split("/")[0];
     if (prefix !== a.role.toLowerCase())
@@ -49,14 +49,10 @@ export function SchoolDemo() {
       clearHosted(); setAccount(null); setSync({ message: "", busy: false });
       window.location.hash = "login";
     };
-    const timer = window.setInterval(refresh, 30000);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
+    if (account.role === "Parent") window.addEventListener("focus", refresh);
     window.addEventListener("school-session-expired", expired);
     return () => {
-      window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("school-session-expired", expired);
     };
   }, [account]);
@@ -89,13 +85,15 @@ export function SchoolDemo() {
   if (problem) return <main className="portal-loading" role="alert">{problem} <button onClick={() => window.location.reload()}>Retry</button></main>;
   if (!account) return <LoginScreen onLogin={login} />;
   const role = account.role;
+  async function openSettings() {
+    try { await loadHosted(); setSettings(true); }
+    catch { setSync({ message: "Could not open account settings. Please try again.", busy: false }); }
+  }
   return <>
-    {role === "Management" || role === "IT"
-      ? <ManagementWorkspace key={role} role={role} demo={!!account.state_id} onSettings={() => setSettings(true)} onRoleChange={() => void logout()} onLogout={() => void logout()} />
-      : role === "Parent" ? <ParentWorkspace onSettings={account.state_id ? undefined : () => setSettings(true)} onLogout={() => void logout()} />
-      : <PortalWorkspace key={role} role={role} demo={!!account.state_id} onSettings={() => setSettings(true)} lockedPersonId={account.person_id || undefined}
-          onRoleChange={() => void logout()} onLogout={() => void logout()} />}
-    {settings && !account.state_id && <AccountSettings manage={role === "Management"} onClose={() => setSettings(false)} />}
+    {role === "Parent" ? <ParentWorkspace onSettings={account.state_id ? undefined : () => void openSettings()} onLogout={() => void logout()} />
+      : <OnDemandWorkspace key={role} role={role} personId={account.person_id} demo={!!account.state_id}
+        onSettings={() => void openSettings()} onLogout={() => void logout()} />}
+    {settings && !account.state_id && <AccountSettings manage={role === "Management"} onClose={() => { setSettings(false); if (role !== "Parent") clearHosted(); }} />}
     {sync.message && <div className="school-sync-status" role="status">
       {sync.message} {!sync.busy && <button onClick={() => setSync({ message: "", busy: false })}>Dismiss</button>}
     </div>}

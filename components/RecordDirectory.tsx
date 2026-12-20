@@ -1,0 +1,119 @@
+"use client";
+import { useEffect, useState } from "react";
+import { ChevronRight, Download, GraduationCap, Plus, Search, Wallet } from "lucide-react";
+import { fetchRecords, useRecordQuery, useSearchText } from "@/lib/records-client";
+import { currency, today, type Branch } from "@/lib/management";
+import type { Bootstrap, FeeSummary, RecordRole, SearchPage, SearchRecord } from "@/lib/school-records-types";
+import { Badge } from "./SchoolBadge";
+import { RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
+import { RecordModal } from "./RecordModal";
+import { ClassRecordDialog, FeeRecordDialog, StudentRecordDialog } from "./RecordDetails";
+import { ClassRecordForm, IssueFeesForm, StudentRecordForm } from "./RecordForms";
+
+export type DirectoryKind = "students" | "classes" | "fees";
+export type DirectoryState = { search: string; classroom: SearchRecord | null; month: string; status: string; offset: number };
+export const emptyDirectory = (): DirectoryState => ({ search: "", classroom: null, month: "", status: "", offset: 0 });
+
+export function RecordDirectory({ kind, role, bootstrap, campus, state, onState, onChanged, onResults, initialRecordId }: {
+  kind: DirectoryKind; role: RecordRole; bootstrap: Bootstrap; campus: string;
+  state: DirectoryState; onState: (state: DirectoryState) => void; onChanged: () => void;
+  onResults: (studentId: string) => void;
+  initialRecordId: string;
+}) {
+  const [selected, setSelected] = useState("");
+  useEffect(() => { if (initialRecordId) setSelected(initialRecordId); }, [initialRecordId]);
+  const [create, setCreate] = useState(false);
+  const [message, setMessage] = useState("");
+  const [formVersion, setFormVersion] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const { query, ready } = useSearchText(state.search);
+  const requested = !!(state.search.trim() || state.classroom || state.month || state.status || (kind === "classes" && campus));
+  const result = useRecordQuery<SearchPage>(kind, { q: query, campus, classId: state.classroom?.id || "", month: state.month, status: state.status, offset: state.offset, limit: 20 }, requested && ready);
+  const summary = useRecordQuery<FeeSummary>("fee-summary", { campus, month: state.month }, kind === "fees");
+  const title = kind === "students" ? "Students" : kind === "classes" ? (role === "Teacher" ? "My classes" : "Classes") : "School fees";
+  const addLabel = kind === "students" ? "Admit student" : kind === "classes" ? "Create class" : "Issue fee vouchers";
+  function update(patch: Partial<DirectoryState>) { onState({ ...state, ...patch, offset: patch.offset ?? 0 }); }
+  function changed() { result.refresh(); summary.refresh(); onChanged(); }
+  async function exportMatches() {
+    setExporting(true); setMessage("");
+    try {
+      const rows: SearchRecord[] = [];
+      let exportRevision: number | undefined;
+      for (let offset = 0; ; offset += 20) {
+        const page = await fetchRecords<SearchPage>(kind, { q: query, campus, classId: state.classroom?.id || "", month: state.month, status: state.status, offset, limit: 20 });
+        if (exportRevision !== undefined && exportRevision !== page.revision) throw Error("School records changed during the export. Please try again.");
+        exportRevision = page.revision;
+        rows.push(...page.items);
+        if (!page.hasMore) break;
+        if (rows.length >= 5000) throw Error("More than 5,000 matching records. Narrow the search or select a class before exporting.");
+      }
+      const columns: (keyof SearchRecord)[] = kind === "fees" ? ["id", "name", "className", "roll", "month", "amount", "paid", "balance", "status"]
+        : kind === "students" ? ["id", "name", "className", "roll", "status"] : ["id", "name", "campusName", "teacherName", "studentCount"];
+      const cell = (value: unknown) => '"' + (typeof value === "string" && /^[=+@\-\t\r]/.test(value) ? "'" : "") + String(value ?? "").replaceAll('"', '""') + '"';
+      const text = [columns.map(cell).join(","), ...rows.map(row => columns.map(column => cell(row[column])).join(","))].join("\r\n");
+      const url = URL.createObjectURL(new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a"); link.href = url; link.download = `school-${kind}-${today()}.csv`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000); setMessage(`Exported ${rows.length} matching records.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not export these results."); }
+    finally { setExporting(false); }
+  }
+  function reloadForm() {
+    if (window.confirm("Discard this draft and reload the latest school information?")) { onChanged(); setFormVersion(n => n + 1); }
+  }
+  return <>
+    <div className="pagehead"><div><h1>{title}</h1><p>{kind === "classes" ? "Choose a campus or search for a class." : kind === "students" ? "Search for a student or browse a selected class." : "Find a student or enter a voucher number."}</p></div>
+      {role === "Management" && <button type="button" className="primary" onClick={() => { setCreate(true); setMessage(""); }}><Plus size={18} />{addLabel}</button>}
+    </div>
+    {message && <p className="records-notice" role="status">{message}</p>}
+    {kind === "fees" && <RecordFeedback {...summary} onRetry={summary.refresh}>
+      {summary.data && <><p className="scope-note">School totals · {state.month || "All fee months"} · {campus ? "Selected campus" : "All campuses"}</p>
+        <section className="records-fee-summary" aria-label="Fee summary"><div><span>Total issued</span><strong>{currency(summary.data.issued)}</strong></div>
+        <div><span>Collected</span><strong>{currency(summary.data.paid)}</strong></div><div><span>Outstanding</span><strong>{currency(summary.data.balance)}</strong></div></section></>}
+    </RecordFeedback>}
+    <section className="records-query-panel" aria-label={`${title} search`}>
+      <SearchInput label={kind === "fees" ? "Search student or voucher" : kind === "students" ? "Search students" : "Search classes"}
+        value={state.search} onChange={search => update({ search })} placeholder={kind === "fees" ? "Student name, ID, roll or voucher number" : "Type a name or ID — one character is enough"} />
+      <div className="records-filters">
+        {kind !== "classes" && <RecordPicker label="Browse a class" value={state.classroom} campus={campus} onChange={classroom => update({ classroom })} />}
+        {kind === "fees" && <label className="field">Fee month<input type="month" value={state.month} onChange={event => update({ month: event.target.value })} /></label>}
+        {kind !== "classes" && <label className="field">Status<select value={state.status} onChange={event => update({ status: event.target.value })}>
+          <option value="">Any status</option>{(kind === "fees" ? ["Unpaid", "Part paid", "Paid"] : ["Active", "Inactive"]).map(value => <option key={value}>{value}</option>)}
+        </select></label>}
+      </div>
+      {requested && <button type="button" className="records-clear" onClick={() => onState(emptyDirectory())}>Clear search and filters</button>}
+      {requested && ready && !!result.data?.items.length && <button type="button" className="secondary records-export" disabled={exporting} onClick={() => void exportMatches()}>
+        <Download size={17} />{exporting ? "Exporting matching records…" : "Export matching records"}</button>}
+    </section>
+    {!requested ? <div className="records-start"><span><Search size={30} /></span><h2>{kind === "classes" ? "Find a class" : kind === "students" ? "Find a student" : "Find a fee voucher"}</h2>
+      <p>{kind === "classes" ? "Choose a campus above or enter at least one character to search." : "Enter at least one character, or choose a filter to load matching records."}</p></div>
+      : <RecordFeedback loading={!ready || result.loading} error={result.error} onRetry={result.refresh}>
+        {result.data?.items.length === 0 && <div className="records-start"><h2>No matching records</h2><p>Try a different search or clear a filter.</p></div>}
+        <div className="records-result-grid">{result.data?.items.map(item => <button type="button" className="records-result-card" key={item.id} onClick={() => setSelected(item.id)}>
+          <span className="records-result-icon">{kind === "fees" ? <Wallet size={25} /> : <GraduationCap size={25} />}</span>
+          <strong>{item.name}</strong><span>{kind === "classes" ? item.campusName : `${item.className} · Roll ${item.roll}`}</span>
+          {kind === "classes" ? <span>{item.teacherName || "No class teacher"} · {item.studentCount} students</span>
+            : kind === "fees" ? <><span>{item.month}</span><strong className="records-balance">{currency(item.balance || 0)}</strong><span>Balance remaining</span></> : null}
+          <footer>{item.status ? <Badge text={item.status} /> : <span>Open class</span>}<ChevronRight size={19} /></footer>
+        </button>)}</div>
+        {result.data && (state.offset > 0 || result.data.hasMore) && <nav className="records-pagination" aria-label={`${title} result pages`}>
+          <button className="secondary" disabled={!state.offset} onClick={() => update({ offset: Math.max(0, state.offset - 20) })}>Previous</button>
+          <span aria-live="polite">Page {Math.floor(state.offset / 20) + 1}</span>
+          <button className="secondary" disabled={!result.data.hasMore} onClick={() => update({ offset: state.offset + 20 })}>Next</button>
+        </nav>}
+      </RecordFeedback>}
+    {selected && (kind === "students" ? <StudentRecordDialog id={selected} role={role} campus={campus} onClose={() => setSelected("")} onChanged={changed} onResults={onResults} />
+      : kind === "fees" ? <FeeRecordDialog id={selected} onClose={() => setSelected("")} onChanged={changed} />
+        : <ClassRecordDialog id={selected} role={role} branches={bootstrap.branches} onClose={() => setSelected("")} onChanged={changed} />)}
+    {create && <RecordModal title={addLabel} onClose={() => setCreate(false)}>
+      <CreateRecordForm key={bootstrap.revision + ":" + formVersion} kind={kind} revision={bootstrap.revision} branches={bootstrap.branches} campus={campus}
+        onReload={reloadForm} onSaved={created => { setCreate(false); setMessage(kind === "fees" ? `${created} fee vouchers created. Existing vouchers were kept.` : "Record saved."); changed(); }} />
+    </RecordModal>}
+  </>;
+}
+
+function CreateRecordForm({ kind, revision, branches, campus, onReload, onSaved }: {
+  kind: DirectoryKind; revision: number; branches: Branch[]; campus: string; onReload: () => void; onSaved: (created: number) => void;
+}) {
+  const props = { revision, campus, onReload, onSaved: (result: { created: number }) => onSaved(result.created) };
+  return kind === "students" ? <StudentRecordForm {...props} /> : kind === "classes" ? <ClassRecordForm {...props} branches={branches} /> : <IssueFeesForm {...props} />;
+}

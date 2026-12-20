@@ -10,10 +10,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   ArrowRight,
-  ArrowUpRight,
   Bell,
   BookMarked,
   BookOpen,
+  Building2,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -34,7 +34,8 @@ import {
   LogOut,
 } from "lucide-react";
 import * as M from "@/lib/management";
-import { DashboardCharts, SchoolRecords, ExpenseChart } from "./SchoolVisuals";
+import { SchoolRecords, ExpenseChart } from "./SchoolVisuals";
+import { sectionLabel, WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { ClassDetail, BranchDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { ResultCardsWorkspace } from "./ResultCards";
@@ -103,7 +104,7 @@ const addLabels: Record<string, string> = {
   Classes: "Create class",
   "Subjects & books": "Assign subject",
   Library: "Add book",
-  Branches: "Add branch",
+  Branches: "Add campus",
   "Approval center": "Add request",
   "Fee collection": "Issue fee vouchers",
   Expenses: "Record expense",
@@ -430,7 +431,6 @@ export function ManagementWorkspace({
     [error, setError] = useState(""),
     [loadError, setLoadError] = useState(""),
     [toast, setToast] = useState(""),
-    [campusPanel, setCampusPanel] = useState(false),
     [help, setHelp] = useState(false);
   useEffect(() => {
     try {
@@ -604,7 +604,7 @@ export function ManagementWorkspace({
         <header className="topbar">
           <button className="management-brand" onClick={() => go("Dashboard")} aria-label="Go to dashboard">
             <span className="brandmark"><GraduationCap size={21} /></span>
-            <span><b>Tauheed School</b><small>{page}</small></span>
+            <span><b>Tauheed School</b><small>{sectionLabel(page)}</small></span>
           </button>
           <div className="top-right">
             <label className="management-campus">
@@ -618,7 +618,7 @@ export function ManagementWorkspace({
               <CircleHelp size={18} />
             </button>
             {!demo && <button className="icon" aria-label="Account settings" title="Account settings" onClick={onSettings}><Users size={18} /></button>}
-            <span className="demo-pill">{roleLabel(role)}</span>
+            <span className="workspace-role">{roleLabel(role)}</span>
             <button
               className="icon notify"
               aria-label="Open notices"
@@ -636,27 +636,28 @@ export function ManagementWorkspace({
             </button>
           </div>
         </header>
+        <WorkspaceNavigation sections={rolePages} current={page} onNavigate={go}
+          primary={role === "IT" ? ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"]
+            : ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]} />
         <div className="content">
+          {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
           {page !== "Dashboard" && (
             <button className="management-back" onClick={() => go("Dashboard")}>
               <ArrowRight size={16} /> School modules
             </button>
           )}
-          {!detailPage && (
+          {!detailPage && page !== "Dashboard" && (
             <>
               <div className="pagehead">
                 <div>
                   <div className="eyebrow">
                     {role === "Management" ? "SCHOOL MANAGEMENT" : `${role.toUpperCase()} WORKSPACE`}
-                    <span className="demo-pill">{demo ? "Demo workspace" : "Live workspace"}</span>
                   </div>
                   <h1>
-                    {page === "Dashboard" ? "Your school at a glance" : page}
+                    {page === "Fee collection" ? "School fees" : sectionLabel(page)}
                   </h1>
                   <p>{descriptions[page]}</p>
                 </div>
-                {role === "Management" && (page === "Dashboard" || page === "Classes") &&
-                  <button className="secondary" onClick={() => setCampusPanel(true)}>Manage campuses</button>}
                 {addLabels[page] && data && (
                   <button className="primary" onClick={() => open({ page })}>
                     <Plus size={17} />
@@ -713,7 +714,8 @@ export function ManagementWorkspace({
           ) : page === "Requirements" ? (
             <RequirementsWorkspace />
           ) : page === "Dashboard" ? (
-            <ManagementDashboard data={data} campus={campus} go={go} modules={rolePages} />
+            <ManagementDashboard data={data} campus={campus} go={go} modules={rolePages}
+              onAddCampus={role === "Management" ? () => open({ page: "Branches" }) : undefined} />
           ) : page === "Attendance" ? (
             <Attendance
               key={campus}
@@ -798,10 +800,10 @@ export function ManagementWorkspace({
                 <label className="searchbox">
                   <Search size={16} />
                   <input
-                    aria-label={`Search ${page}`}
+                    aria-label={`Search ${sectionLabel(page)}`}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder={`Search ${page.toLowerCase()}…`}
+                    placeholder={`Search ${sectionLabel(page).toLowerCase()}…`}
                   />
                   {search && (
                     <button
@@ -860,14 +862,14 @@ export function ManagementWorkspace({
               />
               <div className="tablefoot">
                 <span>
-                  Showing {filtered.length} of {rows.length} records
+                  {filtered.length} matching records · {rows.length} total
                 </span>
               </div>
             </>
           )}
           <footer className="footer">
-            <span>Tauheed School · Tauheed School</span>
-            <span>School records · synced with Supabase</span>
+            <span>Tauheed School</span>
+            <span>{roleLabel(role)} workspace</span>
           </footer>
         </div>
       </main>
@@ -885,16 +887,6 @@ export function ManagementWorkspace({
           }}
         />
       )}
-      {data && campusPanel && <Modal title="School campuses" onClose={() => setCampusPanel(false)}>
-        <div className="management-form">
-          <p>Add a campus before creating teachers and classes.</p>
-          {data.branches.map(b => <div className="history-line" key={b.id}>
-            <span>{b.name}<small>{b.address}</small></span>
-            <button className="secondary" onClick={() => { setCampusPanel(false); open({ page: "Branches", id: b.id }); }}>Edit</button>
-          </div>)}
-          <button className="primary" onClick={() => { setCampusPanel(false); open({ page: "Branches" }); }}>Add campus</button>
-        </div>
-      </Modal>}
       {data && selected && !detailPage && (
         <RecordDetail
           key={page + selected.id}
@@ -992,186 +984,35 @@ export function ManagementWorkspace({
     </div>
   );
 }
-function ManagementDashboard({
-  data,
-  campus,
-  go,
-  modules,
-}: {
-  data: M.ManagementData;
-  campus: string;
-  go: (p: string) => void;
-  modules: typeof pages;
+function ManagementDashboard({ data, campus, go, modules, onAddCampus }: {
+  data: M.ManagementData; campus: string; go: (page: string) => void; modules: typeof pages; onAddCampus?: () => void;
 }) {
-  const s = M.summary(data, campus),
-    scoped = M.scope(data, campus);
-  const stats = [
-    {
-      label: "Active students",
-      value: String(s.students),
-      note: `${s.classes} classes`,
-      icon: GraduationCap,
-      page: "Students",
-      tone: "purple",
-    },
-    {
-      label: "Active teachers",
-      value: String(s.teachers),
-      note: `${scoped.teachers.length} staff records`,
-      icon: Users,
-      page: "Teachers",
-      tone: "blue",
-    },
-    {
-      label: "Today’s attendance",
-      value: s.attendance === null ? "Not marked" : `${s.attendance}%`,
-      note: `${s.present} present / ${s.marked} marked · ${s.students} enrolled`,
-      icon: ClipboardCheck,
-      page: "Attendance",
-      tone: "green",
-    },
-    {
-      label: "Fees collected",
-      value: M.currency(s.collected),
-      note: `${M.month()} · of ${M.currency(s.fees)} issued`,
-      icon: Wallet,
-      page: "Fee collection",
-      tone: "amber",
-    },
-  ];
-  return (
-    <>
-      <section className="welcome">
-        <div>
-          <span className="eyebrow">
-            {M.dateLabel(M.today()).toUpperCase()}
-          </span>
-          <h2>
-            {s.pending
-              ? `${s.pending} requests need your review.`
-              : "Your school day, organised."}
-          </h2>
-          <p>
-            {s.registers} of {s.classes} class registers saved today. Attendance
-            includes only marked active students; late students count as
-            present.
-          </p>
-          <button onClick={() => go("Approval center")}>
-            Review requests
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </section>
-      <section className="dashboard-modules" aria-label="School modules">
-        <div className="section-title">
-          <div>
-            <h2>School modules</h2>
-            <p>Open any workspace directly from the dashboard.</p>
-          </div>
-        </div>
-        <div className="dashboard-module-grid">
-          {modules.filter(m => m.name !== "Dashboard").map(m => (
-            <button type="button" key={m.name} onClick={() => go(m.name)}>
-              <span className="dashboard-module-icon"><m.icon size={20} /></span>
-              <span>{m.name}</span>
-              <ArrowUpRight size={16} className="dashboard-module-arrow" />
-            </button>
-          ))}
-        </div>
-      </section>
-      <div className="section-title">
-        <div>
-          <h2>School at a glance</h2>
-          <p>
-            {campus
-              ? data.branches.find((b) => b.id === campus)?.name
-              : "All campuses"}{" "}
-            · school records
-          </p>
-        </div>
-      </div>
-      <section className="stats">
-        {stats.map((s) => (
-          <article className="stat" key={s.label}>
-            <span className={`stat-icon ${s.tone}`}>
-              <s.icon size={19} />
-            </span>
-            <small>{s.label}</small>
-            <b>{s.value}</b>
-            <span className="stat-note">{s.note}</span>
-            <button aria-label={`View ${s.label}`} onClick={() => go(s.page)}>
-              <ArrowUpRight size={17} />
-            </button>
-          </article>
-        ))}
-      </section>
-      <DashboardCharts data={data} campus={campus} />
-      <div className="dash-grid">
-        <section className="dash-card">
-          <div className="card-head">
-            <div>
-              <h3>Financial position</h3>
-              <p>Current balances and this month’s recorded costs</p>
-            </div>
-            <button onClick={() => go("Fee collection")}>
-              View fees
-              <ArrowRight size={15} />
-            </button>
-          </div>
-          <div className="finance-lines">
-            <button onClick={() => go("Fee collection")}>
-              <span>
-                Outstanding student fees <small>All unpaid vouchers</small>
-              </span>
-              <b>{M.currency(s.outstanding)}</b>
-            </button>
-          </div>
-          <p className="scope-note">
-            Fee collections are receipts, not profit. The demo does not
-            calculate full school accounts.
-          </p>
-        </section>
-        <section className="dash-card">
-          <div className="card-head">
-            <div>
-              <h3>Next steps</h3>
-              <p>Follow up without searching through menus</p>
-            </div>
-          </div>
-          <div className="quick-list">
-            {[
-              {
-                label: "Attendance",
-                text: `${Math.max(0, s.classes - s.registers)} registers still to complete`,
-                icon: ClipboardCheck,
-              },
-              {
-                label: "Approval center",
-                text: `${s.pending} pending requests`,
-                icon: ShieldCheck,
-              },
-              {
-                label: "Calendar",
-                text: `${data.events.filter((e) => e.date >= M.today()).length} upcoming events`,
-                icon: CalendarDays,
-              },
-            ].map((a) => (
-              <button key={a.label} onClick={() => go(a.label)}>
-                <span>
-                  <a.icon size={18} />
-                </span>
-                <span>
-                  <b>{a.label}</b>
-                  <small>{a.text}</small>
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            ))}
-          </div>
-        </section>
-      </div>
-    </>
-  );
+  const summary = M.summary(data, campus);
+  const mainNames = ["Fee collection", "Calendar", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board"];
+  const main = mainNames.flatMap(name => modules.filter(section => section.name === name));
+  const extra = modules.filter(section => section.name !== "Dashboard" && !mainNames.includes(section.name));
+  return <>
+    {data.branches.length === 0 && onAddCampus && <section className="workspace-setup" aria-labelledby="first-campus-title">
+      <span className="workspace-card-icon"><Building2 size={30} aria-hidden="true" /></span>
+      <div><h2 id="first-campus-title">Add your first campus</h2><p>Start with a campus, then add teachers, classes and students.</p></div>
+      <button type="button" className="primary" onClick={onAddCampus}><Plus size={18} aria-hidden="true" /> Add campus</button>
+    </section>}
+    <section className="workspace-hero">
+      <div><span>{M.dateLabel(M.today())}</span><h2>Today at school</h2>
+        <p>{summary.pending ? `${summary.pending} requests are waiting for review.` : "Everything you need for your school day."}</p>
+        <button type="button" onClick={() => go("Approval center")}>View requests <ArrowRight size={18} /></button>
+      </div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" />
+    </section>
+    <WorkspaceCards sections={main} onNavigate={go} />
+    <section className="workspace-overview" aria-label="School summary">
+      <article><span className="workspace-overview-icon"><GraduationCap size={23} /></span><div><strong>{summary.students}</strong><span>Active students</span></div></article>
+      <article><span className="workspace-overview-icon"><Users size={23} /></span><div><strong>{summary.teachers}</strong><span>Active teachers</span></div></article>
+      <article><span className="workspace-overview-icon"><ClipboardCheck size={23} /></span><div><strong>{summary.registers} / {summary.classes}</strong><span>Registers saved today</span></div></article>
+    </section>
+    {!!extra.length && <details className="workspace-extra"><summary>More tools</summary>
+      <WorkspaceCards sections={extra} onNavigate={go} title="More tools" />
+    </details>}
+  </>;
 }
 export function Attendance({
   data,
@@ -1515,7 +1356,7 @@ function ManagementForm({
     ];
   if (target.page === "Branches")
     fields = [
-      { key: "name", label: "Branch name", required: true },
+      { key: "name", label: "Campus name", required: true },
       {
         key: "address",
         label: "Full address",
@@ -1523,9 +1364,9 @@ function ManagementForm({
         required: true,
       },
       { key: "city", label: "City", required: true },
-      { key: "principal", label: "Branch head / principal", required: true },
-      { key: "phone", label: "Branch phone", type: "tel", required: true },
-      { key: "email", label: "Branch email", type: "email" },
+      { key: "principal", label: "Campus head / principal", required: true },
+      { key: "phone", label: "Campus phone", type: "tel", required: true },
+      { key: "email", label: "Campus email", type: "email" },
       {
         key: "capacity",
         label: "Student capacity",
@@ -1537,7 +1378,7 @@ function ManagementForm({
       { key: "openedOn", label: "Opening date", type: "date", max: M.today() },
       {
         key: "description",
-        label: "Facilities & branch information",
+        label: "Facilities & campus information",
         type: "textarea",
       },
     ];
@@ -1864,7 +1705,7 @@ function ManagementForm({
           : target.page === "Loan"
             ? "Issue a library copy"
             : target.id && target.page === "Branches"
-              ? "Edit branch"
+              ? "Edit campus"
               : target.id && target.page === "Subjects & books"
                 ? "Edit subject assignment"
                 : addLabels[target.page] || "Add record"
@@ -2236,7 +2077,7 @@ function RecordDetail({
           </>
         )}
         <p className="print-note">
-          Demo record · printed {M.dateLabel(M.today())}
+          School record · printed {M.dateLabel(M.today())}
         </p>
       </div>
     </Modal>

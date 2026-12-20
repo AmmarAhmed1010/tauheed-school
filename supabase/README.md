@@ -37,7 +37,7 @@ It does not record field-level changes.
    reported missing references and duplicate IDs. Review duplicate teacher
    account links and the legacy data before proceeding.
 3. Apply migrations in order through
-   `202612200003_master_functions.sql`. The parent-role migration archives old
+   `202612200004_on_demand_records.sql`. The parent-role migration archives old
    student account mappings before removing their access. It promotes Principal
    mappings to Management.
 4. Run `supabase/operations/master_backfill.sql`. It copies the main and
@@ -55,12 +55,14 @@ reverse export before rollback.
 
 ## Checks
 
-Run `npm run check:master` for an isolated PostgreSQL-compatible migration and
+Run `npm run check:records` for bounded search, role scope, targeted writes and
+preservation of unloaded records. Run `npm run check:master` for an isolated PostgreSQL-compatible migration and
 round-trip test. It exercises a full fictional dataset, foreign keys, parent
 links, revision conflicts, rollback and access grants. Run `npm run check` and
 `npm run build` for application checks.
 
-The compatibility API still reads and saves workspace snapshots. The SQL
-updates changed rows transactionally and uses revision checks. For larger
-installations, split the API into paginated, module-specific endpoints before
-increasing production traffic.
+The compatibility API still reads and saves workspace snapshots for existing
+mobile clients and other tools. The four on-demand web sections use bounded
+database queries and atomic record commands instead; see
+[the records guide](../docs/on-demand-records.md). Both paths use the same
+workspace revision lock and audit history.

@@ -10,10 +10,11 @@ export function clearHosted() { snapshot = null; revision = 0; }
 function announce(message: string, busy: boolean) {
   window.dispatchEvent(new CustomEvent("school-sync", { detail: { message, busy } }));
 }
-export async function loadHosted() {
-  const res = await fetch("/api/school/data", { cache: "no-store" });
+export async function loadHosted(signal?: AbortSignal) {
+  const res = await fetch("/api/school/data", { cache: "no-store", signal });
   const body = await res.json();
   if (!res.ok) throw Error(body.error || "Could not load school records.");
+  if (signal?.aborted) throw new DOMException("Request aborted", "AbortError");
   snapshot = body.data;
   revision = body.revision;
   return snapshot!;

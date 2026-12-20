@@ -43,6 +43,7 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm run check:master
+      - run: npm run check:records
       - run: node --test scripts/ci/*.test.mjs
       - run: npm run build
 

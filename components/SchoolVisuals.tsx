@@ -731,9 +731,14 @@ function DirectoryCards({
 }) {
   const people =
     page === "Teachers" || page === "My students" || page === "Students";
+  const [pageNumber, setPageNumber] = useState(1);
+  const pageSize = 12;
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(pageNumber, pageCount);
   return (
+    <>
     <div className={`sv-directory-grid ${people ? "people" : ""}`}>
-      {rows.map((r, i) => (
+      {rows.slice((current - 1) * pageSize, current * pageSize).map((r, i) => (
         <button
           className={`sv-directory-card color-${i % 4}`}
           key={r.id}
@@ -765,7 +770,7 @@ function DirectoryCards({
               )
               .filter(([k]) =>
                 people
-                  ? ["Email", "Guardian phone", "Class", "Subject"].includes(k)
+                  ? ["Email", "Guardian phone"].includes(k)
                   : [
                       "Class teacher",
                       "Teacher",
@@ -789,6 +794,12 @@ function DirectoryCards({
         </button>
       ))}
     </div>
+    {pageCount > 1 && <nav className="workspace-pagination" aria-label={`${page} pages`}>
+      <button type="button" className="secondary" disabled={current === 1} onClick={() => setPageNumber(current - 1)}><ChevronLeft size={18} /> Previous</button>
+      <span aria-live="polite">Page {current} of {pageCount}</span>
+      <button type="button" className="secondary" disabled={current === pageCount} onClick={() => setPageNumber(current + 1)}>Next <ChevronRight size={18} /></button>
+    </nav>}
+    </>
   );
 }
 function BookCards({
@@ -1253,6 +1264,7 @@ export function SchoolRecords(props: Props) {
   if (
     [
       "Teachers",
+      "Students",
       "My students",
       "Classes",
       "My classes",
@@ -1260,7 +1272,7 @@ export function SchoolRecords(props: Props) {
       "Branches",
     ].includes(page)
   )
-    return <DirectoryCards page={page} rows={rows} onOpen={onOpen} />;
+    return <DirectoryCards key={page + rows.map(row => row.id).join(",")} page={page} rows={rows} onOpen={onOpen} />;
   if (page === "Library" || page === "Books")
     return (
       <BookCards

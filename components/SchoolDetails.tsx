@@ -404,7 +404,7 @@ export function BranchDetail({
 }: Base & { onClass: (id: string) => void }) {
   const [tab, setTab] = useState("Overview");
   const b = data.branches.find((b) => b.id === id);
-  if (!b) return <p>Branch no longer available.</p>;
+  if (!b) return <p>Campus no longer available.</p>;
   const classes = data.classes.filter((c) => c.branchId === id),
     students = data.students.filter((s) =>
       classes.some((c) => c.id === s.classId),
@@ -415,7 +415,7 @@ export function BranchDetail({
     <div className="school-detail">
       <button className="sd-back" onClick={onBack}>
         <ArrowLeft size={15} />
-        Back to branches
+        Back to campuses
       </button>
       <section className="sd-hero">
         <span className="sd-hero-icon branch">
@@ -434,7 +434,7 @@ export function BranchDetail({
             className="secondary"
             onClick={() => onAction({ page: "Branches", id })}
           >
-            Edit branch details
+            Edit campus details
           </button>
         )}
       </section>
@@ -452,13 +452,13 @@ export function BranchDetail({
           <strong>{staff.length}</strong>
         </span>
         <span>
-          <small>Branch status</small>
+          <small>Campus status</small>
           <strong className="sd-text-value">
             {b.active ? "Active" : "Inactive"}
           </strong>
         </span>
       </div>
-      <nav className="sd-tabs" aria-label="Branch sections">
+      <nav className="sd-tabs" aria-label="Campus sections">
         {["Overview", "Classes", "Staff"].map((name) => (
           <button
             key={name}
@@ -472,14 +472,14 @@ export function BranchDetail({
       {tab === "Overview" && (
         <div className="sd-overview">
           <section className="sv-panel">
-            <h3 className="sd-panel-title">Branch information</h3>
+            <h3 className="sd-panel-title">Campus information</h3>
             <p className="sd-description">
               {b.description ||
                 "Add information about this campus, its facilities and student support."}
             </p>
             <dl className="sd-info">
               <div>
-                <dt>Branch head</dt>
+                <dt>Campus head</dt>
                 <dd>{b.principal || "Not assigned"}</dd>
               </div>
               <div>
@@ -507,7 +507,7 @@ export function BranchDetail({
                 {active}
                 <small> / {b.capacity || "—"}</small>
               </strong>
-              <span>Active students / branch capacity</span>
+              <span>Active students / campus capacity</span>
             </div>
             {b.capacity && (
               <progress
@@ -519,13 +519,13 @@ export function BranchDetail({
             <p className="sd-description">
               {b.capacity
                 ? `${Math.max(0, b.capacity - active)} places available across ${classes.length} classes.`
-                : "Set branch capacity to track available places."}
+                : "Set campus capacity to track available places."}
             </p>
             <button
               className="sv-text-button"
               onClick={() => setTab("Classes")}
             >
-              Explore branch classes
+              Explore campus classes
               <ArrowRight size={14} />
             </button>
           </section>
@@ -574,7 +574,7 @@ export function BranchDetail({
           </div>
           {!classes.length && (
             <p className="scope-note">
-              No classes yet. Create the first class for this branch.
+              No classes yet. Create the first class for this campus.
             </p>
           )}
         </>

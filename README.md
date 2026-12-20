@@ -3,6 +3,13 @@
 CI/CD setup, release controls and recovery are documented in
 [docs/ci-cd.md](docs/ci-cd.md).
 
+## Windows desktop app
+
+The [Tauri desktop wrapper](desktop/README.md) opens the hosted website with its
+existing login, API and database. It requires internet and does not need the
+website running locally. Run `npm ci` and `npm run dev` from `desktop/`; use
+`npm run build` there to create the Windows installer.
+
 ## Mobile app
 
 The standalone React Native app lives in [mobile/](mobile/README.md), with
@@ -70,6 +77,11 @@ teacher record. Parent, School Admin and IT accounts require explicit mappings
 created through Account settings.
 
 ## Run locally
+
+Fees, Students, Attendance and Classes now load records on demand, with searches
+starting at one character. Apply `supabase/migrations/202612200004_on_demand_records.sql`
+before deploying this API version. See [the records guide](docs/on-demand-records.md)
+for query behavior, release order and an isolated local UI preview.
 
 Install dependencies with npm install, then run npm run dev. Open the localhost address printed by Next.js.
 

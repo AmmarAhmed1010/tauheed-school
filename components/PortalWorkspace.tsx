@@ -3,14 +3,12 @@ import { schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
   Bell,
   BookMarked,
   BookOpen,
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronRight,
   ClipboardCheck,
   Download,
   FileText,
@@ -18,7 +16,6 @@ import {
   LayoutDashboard,
   Library,
   LogOut,
-  Menu,
   Plus,
   Printer,
   Search,
@@ -32,7 +29,6 @@ import * as A from "@/lib/academic";
 import { ExamPlanner, ExamMarksPage } from "./ExamWorkspace";
 import { ClassDetail } from "./SchoolDetails";
 import {
-  DashboardCharts,
   SchoolRecords,
   WeekTimetable,
   ResultsChart,
@@ -40,6 +36,7 @@ import {
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
 import type { LoginRole } from "./LoginScreen";
 import { ResultCardsWorkspace } from "./ResultCards";
+import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "My classes", icon: BookMarked },
@@ -572,7 +569,6 @@ export function PortalWorkspace({
     [page, setPage] = useState("Dashboard"),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All"),
-    [mobile, setMobile] = useState(false),
     [target, setTarget] = useState<Target | null>(null),
     [detail, setDetail] = useState<string | null>(null),
     [error, setError] = useState(""),
@@ -608,7 +604,6 @@ export function PortalWorkspace({
         setDetail(new URLSearchParams(q).get("record"));
         setTarget(null);
         setError("");
-        setMobile(false);
         setLoadError("");
         window.scrollTo({ top: 0, behavior: "instant" });
       } catch (e) {
@@ -653,19 +648,6 @@ export function PortalWorkspace({
     const t = setTimeout(() => setToast(""), 4200);
     return () => clearTimeout(t);
   }, [toast]);
-  useEffect(() => {
-    if (!mobile) return;
-    const old = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobile(false);
-    };
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.body.style.overflow = old;
-      document.removeEventListener("keydown", escape);
-    };
-  }, [mobile]);
   const actor: A.Actor = { role, id: personId },
     person = data
       ? (role === "Teacher" ? data.teachers : data.students).find(
@@ -683,7 +665,6 @@ export function PortalWorkspace({
     setError("");
     setSearch("");
     setFilter("All");
-    setMobile(false);
   }
   function commit(fn: (d: A.SchoolData) => M.ManagementData, message: string) {
     try {
@@ -738,113 +719,30 @@ export function PortalWorkspace({
       <a className="management-skip" href="#portal-main">
         Skip to content
       </a>
-      <aside className={`sidebar ${mobile ? "open" : ""}`}>
-        <div className="brand">
-          <span className="brandmark">
-            <GraduationCap size={21} />
-          </span>
-          <span>
-            <b>Tauheed School</b>
-            <small>{role} workspace</small>
-          </span>
-          <button
-            className="close-mobile icon"
-            aria-label="Close menu"
-            onClick={() => setMobile(false)}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        {!lockedPersonId && <label className="campus-select">
-          <span>Preview person</span>
-          <select
-            aria-label="Preview person"
-            value={personId}
-            onChange={(e) => go("Dashboard", e.target.value)}
-          >
-            {data &&
-              (role === "Teacher"
-                ? data.teachers.filter((t) => t.status !== "Inactive")
-                : data.students.filter((s) => s.status === "Active")
-              ).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-          </select>
-        </label>}
-        <nav aria-label={`${role} navigation`}>
-          {menu.map((p) => (
-            <button
-              className={`navitem ${page === p.name ? "selected" : ""}`}
-              key={p.name}
-              aria-current={page === p.name ? "page" : undefined}
-              onClick={() => go(p.name)}
-            >
-              <p.icon size={18} />
-              {p.name}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <div className="user-card">
-            <span className="avatar">
-              {person?.name
-                .split(" ")
-                .slice(0, 2)
-                .map((n) => n[0])
-                .join("") || "—"}
-            </span>
-            <span>
-              <b>{person?.name || "Choose a person"}</b>
-              <small>{role} preview</small>
-            </span>
-          </div>
-        </div>
-      </aside>
-      {mobile && (
-        <button
-          className="scrim"
-          aria-label="Close menu"
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <main className="main" id="portal-main" inert={mobile}>
+      <main className="main" id="portal-main">
         <header className="topbar">
-          <button
-            className="open-mobile icon"
-            aria-label="Open menu"
-            onClick={() => setMobile(true)}
-          >
-            <Menu size={20} />
+          <button className="management-brand" onClick={() => go("Dashboard")} aria-label="Go to home">
+            <span className="brandmark"><GraduationCap size={23} /></span>
+            <span><b>Tauheed School</b><small>{role} workspace</small></span>
           </button>
-          <div className="crumb">
-            <span className="portal-crumb-root">Tauheed School</span>
-            <ChevronRight size={14} />
-            <b>{page}</b>
-          </div>
           <div className="top-right">
-            <span className="demo-pill">Teacher</span>
-            <button
-              className="icon"
-              aria-label="Open notices"
-              onClick={() => go("Notice board")}
-            >
-              <Bell size={18} />
-            </button>
-            {!demo && <button className="icon" aria-label="Account settings" title="Account settings" onClick={onSettings}><Users size={18} /></button>}
-            <button
-              className="icon"
-              aria-label="Sign out"
-              title="Sign out"
-              onClick={onLogout}
-            >
-              <LogOut size={18} />
-            </button>
+            {!lockedPersonId && <label className="management-campus"><span>Viewing</span>
+              <select aria-label="Preview person" value={personId} onChange={event => go("Dashboard", event.target.value)}>
+                {(role === "Teacher" ? data?.teachers : data?.students)?.filter(person => person.status !== "Inactive").map(person => <option value={person.id} key={person.id}>{person.name}</option>)}
+              </select>
+            </label>}
+            <span className="workspace-person">{person?.name || role}</span>
+            <button className="icon" aria-label="Open notices" onClick={() => go("Notice board")}><Bell size={21} /></button>
+            {!demo && <button className="icon" aria-label="Account settings" onClick={onSettings}><Users size={21} /></button>}
+            <button className="icon" aria-label="Sign out" onClick={onLogout}><LogOut size={21} /></button>
           </div>
         </header>
+        <WorkspaceNavigation sections={menu} primary={role === "Teacher"
+          ? ["Dashboard", "My classes", "Attendance", "Homework"]
+          : ["Dashboard", "Timetable", "Homework", "Attendance"]} current={page} onNavigate={go} />
         <div className="content">
-          {!(
+          {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
+          {page !== "Dashboard" && !(
             (page === "My classes" || page === "Exam management") &&
             selected
           ) && (
@@ -853,7 +751,6 @@ export function PortalWorkspace({
                 <div>
                   <div className="eyebrow">
                     {role.toUpperCase()} WORKSPACE
-                    <span className="demo-pill">{demo ? "Demo workspace" : "Live workspace"}</span>
                   </div>
                   <h1>
                     {page === "Dashboard"
@@ -1079,14 +976,14 @@ export function PortalWorkspace({
               )}
               <div className="tablefoot">
                 <span>
-                  Showing {filtered.length} of {rows.length} records
+                  {filtered.length} matching records · {rows.length} total
                 </span>
               </div>
             </>
           )}
           <footer className="footer">
             <span>Tauheed School · {person?.name || role}</span>
-            <span>School records · synced with Supabase</span>
+            <span>{role} workspace</span>
           </footer>
         </div>
       </main>
@@ -1159,234 +1056,36 @@ export function PortalWorkspace({
   );
 }
 type ActorRole = "Teacher" | "Student";
-function PortalDashboard({
-  data: d,
-  actor: a,
-  go,
-}: {
-  data: A.SchoolData;
-  actor: A.Actor;
-  go: (p: string) => void;
+function PortalDashboard({ data, actor, go }: {
+  data: A.SchoolData; actor: A.Actor; go: (page: string) => void;
 }) {
-  const teacher = a.role === "Teacher",
-    classes = A.teacherClasses(d, a.id),
-    student = d.students.find((s) => s.id === a.id),
-    homework = d.academic.homework.filter((h) =>
-      teacher
-        ? h.teacherId === a.id && classes.some((c) => c.id === h.classId)
-        : h.classId === student?.classId,
-    ),
-    pending = teacher
-      ? d.academic.submissions.filter(
-          (s) =>
-            s.score === undefined &&
-            homework.some((h) => h.id === s.homeworkId),
-        ).length
-      : homework.filter(
-          (h) =>
-            !d.academic.submissions.some(
-              (s) => s.homeworkId === h.id && s.studentId === a.id,
-            ),
-        ).length,
-    attendance = teacher ? [] : A.studentAttendance(d, a.id),
-    present = attendance.filter((r) =>
-      ["Present", "Late"].includes(r.mark),
-    ).length,
-    fees = d.fees.filter((f) => f.studentId === a.id),
-    requests = A.ownRequests(d, a);
-  const cards = teacher
-    ? [
-        {
-          label: "Assigned classes",
-          value: String(classes.length),
-          hint: "Class teacher or subject assignment",
-          page: "My classes",
-          icon: BookMarked,
-        },
-        {
-          label: "Active students",
-          value: String(
-            d.students.filter(
-              (s) =>
-                s.status === "Active" &&
-                classes.some((c) => c.id === s.classId),
-            ).length,
-          ),
-          hint: "Across your assigned classes",
-          page: "My students",
-          icon: GraduationCap,
-        },
-        {
-          label: "Responses to review",
-          value: String(pending),
-          hint: "Submitted work awaiting marks",
-          page: "Homework",
-          icon: BookOpen,
-        },
-        {
-          label: "Registers today",
-          value: `${d.registers.filter((r) => r.date === M.today() && classes.some((c) => c.id === r.classId)).length} / ${classes.length}`,
-          hint: "Saved class registers",
-          page: "Attendance",
-          icon: ClipboardCheck,
-        },
-      ]
-    : [
-        {
-          label: "Attendance",
-          value: attendance.length
-            ? `${Math.round((present / attendance.length) * 100)}%`
-            : "Not marked",
-          hint: `${present} present / ${attendance.length} marked days`,
-          page: "Attendance",
-          icon: ClipboardCheck,
-        },
-        {
-          label: "Homework to do",
-          value: String(pending),
-          hint: "Your class assignments",
-          page: "Homework",
-          icon: BookOpen,
-        },
-        {
-          label: "Fee balance",
-          value: M.currency(fees.reduce((n, f) => n + M.balance(f), 0)),
-          hint: "Payments are recorded by the office",
-          page: "Fees",
-          icon: Wallet,
-        },
-        {
-          label: "Published exam results",
-          value: String(A.studentExams(d, a.id).filter((e) => e.mark).length),
-          hint: "Your released results only",
-          page: "Exams",
-          icon: GraduationCap,
-        },
-      ];
-  return (
-    <>
-      <section className="welcome">
-        <div>
-          <span className="eyebrow">
-            {M.dateLabel(M.today()).toUpperCase()}
-          </span>
-          <h2>
-            {teacher
-              ? "A clear view of your teaching day."
-              : "Your next step starts here."}
-          </h2>
-          <p>
-            {teacher
-              ? "Manage your assigned classes, review work and share results when ready."
-              : `${d.classes.find((c) => c.id === student?.classId)?.name || "Class not assigned"} · ${pending} assignments awaiting your response.`}
-          </p>
-          <button onClick={() => go("Homework")}>
-            {teacher ? "Review homework" : "Open homework"}
-            <ArrowRight size={16} />
-          </button>
-        </div>
-      </section>
-      <div className="section-title">
-        <div>
-          <h2>{teacher ? "Teaching at a glance" : "Your school record"}</h2>
-          <p>Based on shared school records</p>
-        </div>
-      </div>
-      <div className="stats">
-        {cards.map((c) => (
-          <article className="stat" key={c.label}>
-            <span className="stat-icon purple">
-              <c.icon size={19} />
-            </span>
-            <small>{c.label}</small>
-            <b>{c.value}</b>
-            <span className="stat-note">{c.hint}</span>
-            <button aria-label={`View ${c.label}`} onClick={() => go(c.page)}>
-              <ArrowUpRight size={17} />
-            </button>
-          </article>
-        ))}
-      </div>
-      <DashboardCharts data={d} actor={a} />
-      <div className="dash-grid">
-        <section className="dash-card">
-          <div className="card-head">
-            <div>
-              <h3>Next steps</h3>
-              <p>Tasks and requests that are yours</p>
-            </div>
-          </div>
-          <div className="quick-list">
-            {[
-              {
-                name: teacher ? "Attendance" : "Timetable",
-                info: teacher
-                  ? "Open your class registers"
-                  : "Check the weekly lesson schedule",
-                icon: CalendarDays,
-              },
-              {
-                name: teacher ? "Leave requests" : "Leave",
-                info: `${requests.filter((r) => r.status === "Pending").length} requests awaiting Management`,
-                icon: ShieldCheck,
-              },
-              {
-                name: "Notice board",
-                info: `${A.visibleNotices(d, a.role).length} published notices for your audience`,
-                icon: Bell,
-              },
-            ].map((r) => (
-              <button key={r.name} onClick={() => go(r.name)}>
-                <span>
-                  <r.icon size={18} />
-                </span>
-                <span>
-                  <b>{r.name}</b>
-                  <small>{r.info}</small>
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            ))}
-          </div>
-        </section>
-        <section className="dash-card">
-          <div className="card-head">
-            <div>
-              <h3>Coming up at school</h3>
-              <p>Upcoming events and important dates</p>
-            </div>
-          </div>
-          <div className="sv-dashboard-events">
-            {d.events
-              .filter((e) => e.date >= M.today())
-              .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-              .slice(0, 3)
-              .map((e) => (
-                <button key={e.id} onClick={() => go("Calendar")}>
-                  <CalendarDays size={19} />
-                  <span>
-                    <b>{e.title}</b>
-                    <small>
-                      {M.dateLabel(e.date)} · {e.time} · {e.location}
-                    </small>
-                  </span>
-                  <ArrowRight size={16} />
-                </button>
-              ))}
-            {!d.events.some((e) => e.date >= M.today()) && (
-              <p className="scope-note">
-                No upcoming events scheduled. Check the calendar for past school
-                events.
-              </p>
-            )}
-          </div>
-          <button className="sv-text-button" onClick={() => go("Calendar")}>
-            View school calendar <ArrowRight size={14} />
-          </button>
-        </section>
-      </div>
-    </>
-  );
+  const teacher = actor.role === "Teacher";
+  const classes = A.teacherClasses(data, actor.id);
+  const sections = teacher ? teacherPages : studentPages;
+  const mainNames = teacher
+    ? ["My classes", "My students", "Attendance", "Homework", "Exam management", "Result cards", "Leave requests", "Calendar", "Notice board", "My profile"]
+    : ["Timetable", "Homework", "Attendance", "Result card", "Fees", "Leave", "Calendar", "Notice board", "My profile"];
+  const main = sections.filter(section => mainNames.includes(section.name));
+  const extra = sections.filter(section => section.name !== "Dashboard" && !mainNames.includes(section.name));
+  const today = new Date(`${M.today()}T12:00:00Z`).getUTCDay() || 7;
+  const lessons = data.academic.lessons.filter(lesson => lesson.teacherId === actor.id && lesson.weekday === today)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  return <>
+    <section className="workspace-hero">
+      <div><span>{M.dateLabel(M.today())}</span><h2>{teacher ? "Your teaching day" : "Your school day"}</h2>
+        <p>{teacher ? `${classes.length} assigned classes. Your school essentials, all in one place.` : "Your lessons, assignments and school updates."}</p>
+        <button type="button" onClick={() => go(teacher ? "My classes" : "Timetable")}>{teacher ? "View my classes" : "View timetable"}<ArrowRight size={18} /></button>
+      </div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" />
+    </section>
+    <WorkspaceCards sections={main} onNavigate={go} title={teacher ? "Your sections" : "School sections"} />
+    {teacher && <section className="workspace-today"><h2>Today’s classes</h2>
+      {lessons.length ? <div className="workspace-lesson-list">{lessons.map(lesson => <article key={lesson.id}>
+        <span className="workspace-lesson-time">{lesson.start}<small>{lesson.end}</small></span>
+        <div><strong>{lesson.subject}</strong><p>{data.classes.find(classroom => classroom.id === lesson.classId)?.name} · {lesson.room}</p></div>
+      </article>)}</div> : <p className="scope-note">No lessons scheduled for today.</p>}
+    </section>}
+    {!!extra.length && <details className="workspace-extra"><summary>More tools</summary><WorkspaceCards sections={extra} onNavigate={go} title="More tools" /></details>}
+  </>;
 }
 function Profile({
   data: d,

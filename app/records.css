@@ -1,0 +1,100 @@
+@media screen {
+  .records-query-panel { display: grid; gap: 20px; padding: 24px; margin: 0 0 24px; background: white; border: 1px solid var(--school-line); border-radius: 24px; }
+  .records-search { display: grid; gap: 8px; min-width: 0; }
+  .records-search > label, .records-query-panel .field { color: var(--school-ink); font-size: 14px; font-weight: 650; }
+  .records-search > div { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; border: 1px solid var(--school-line); border-radius: 14px; background: #f8faf9; color: var(--school-muted); }
+  .records-search > div:focus-within { border-color: var(--school-primary); outline: 2px solid var(--school-soft); }
+  .records-search input { flex: 1; width: 100%; min-width: 0; min-height: 52px; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--school-ink); font-size: 16px; font-weight: 400; }
+  .records-search input:focus-visible { outline: 0; }
+  .records-search input::-webkit-search-cancel-button { appearance: none; }
+  .records-search > div > button { display: grid; place-items: center; flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--school-primary); }
+  .records-filters { display: grid; grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); gap: 18px; align-items: start; }
+  .records-filters:empty { display: none; }
+  .records-query-panel .field { display: grid; gap: 8px; margin: 0; }
+  .records-query-panel .field input, .records-query-panel .field select { width: 100%; }
+  .records-clear { justify-self: start; min-height: 44px; border: 0; border-radius: 12px; padding: 8px 12px; color: var(--school-primary); background: var(--school-soft); font-size: 14px; font-weight: 650; }
+  .records-picker { min-width: 0; }
+  .records-selected { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--school-primary); font-size: 14px; margin: 10px 0 0; }
+  .records-selected button { min-height: 40px; padding: 6px 10px; border: 0; border-radius: 10px; background: var(--school-soft); color: var(--school-primary); }
+  .records-picker-options { padding: 10px; margin-top: 8px; background: white; border: 1px solid var(--school-line); border-radius: 16px; max-height: 350px; overflow-y: auto; }
+  .records-picker-options ul { list-style: none; padding: 0; margin: 0; }
+  .records-picker-options li + li { border-top: 1px solid var(--school-line); }
+  .records-picker-options li > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; border: 0; border-radius: 10px; background: white; padding: 14px 10px; min-height: 64px; color: var(--school-ink); }
+  .records-picker-options li > button:hover { background: var(--school-soft); }
+  .records-picker-options li > button > span { display: grid; gap: 4px; }
+  .records-picker-options small { color: var(--school-muted); font-weight: 400; }
+  .records-picker-pages { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .records-picker-pages button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--school-line); border-radius: 12px; color: var(--school-primary); background: white; }
+  .records-start { display: grid; justify-items: center; align-content: center; gap: 10px; padding: 40px 24px; min-height: 240px; border: 1px solid var(--school-line); border-radius: 24px; text-align: center; background: white; }
+  .records-start > span { display: grid; place-items: center; width: 64px; height: 64px; background: var(--school-soft); color: var(--school-primary); border-radius: 21px; }
+  .records-start h2 { color: var(--school-ink); font-size: 23px; margin: 6px 0 0; }
+  .records-start p { max-width: 460px; color: var(--school-muted); font-size: 15px; margin: 0; }
+  .records-feedback { padding: 24px; margin: 0; color: var(--school-muted); }
+  .records-error { background: #fbe5e7; color: #a32d3d; padding: 18px; margin: 12px 0; border-radius: 16px; overflow-wrap: anywhere; }
+  .records-error p { margin: 0 0 10px; }
+  .records-error p:last-child { margin-bottom: 0; }
+  .records-notice { padding: 16px 20px; background: var(--school-soft); color: var(--school-deep); border-radius: 16px; }
+  .records-fee-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; padding: 24px; margin-bottom: 24px; border-radius: 24px; background: var(--school-deep); color: white; }
+  .records-fee-summary > div { display: grid; gap: 6px; }
+  .records-fee-summary span { color: #d2eee4; font-size: 14px; }
+  .records-fee-summary strong { font-size: clamp(20px,2.5vw,28px); overflow-wrap: anywhere; }
+  .records-result-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+  .records-result-card { display: flex; flex-direction: column; gap: 8px; min-height: 200px; padding: 24px; text-align: left; border: 1px solid var(--school-line); border-radius: 24px; background: white; color: var(--school-ink); overflow-wrap: anywhere; }
+  .records-result-card:hover { border-color: var(--school-primary); background: #fbfdfc; }
+  .records-result-icon { display: grid; place-items: center; width: 50px; height: 50px; background: var(--school-soft); color: var(--school-deep); border-radius: 16px; margin-bottom: 5px; }
+  .records-result-card > strong { font-size: 19px; line-height: 1.35; }
+  .records-result-card > span:not(.records-result-icon) { color: var(--school-muted); font-size: 14px; }
+  .records-result-card > .records-balance { font-size: 25px; color: var(--school-primary); margin-top: 6px; }
+  .records-result-card footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; color: var(--school-muted); font-size: 14px; }
+  .records-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; color: var(--school-muted); }
+  .records-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .records-form > fieldset { display: grid; gap: 20px; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .records-form .field { margin: 0; }
+  .records-form h3 { margin: 0; }
+  .records-detail-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 18px; margin-bottom: 12px; border-bottom: 1px solid var(--school-line); }
+  .records-detail-tabs button { min-height: 46px; padding: 10px 16px; border: 0; border-radius: 13px; color: var(--school-muted); background: #f3f6f4; font-size: 14px; font-weight: 650; }
+  .records-detail-tabs button[aria-current="page"] { color: var(--school-primary); background: var(--school-soft); }
+  .records-compact-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--school-line); }
+  .records-compact-row > span { display: grid; gap: 5px; }
+  .records-compact-row small { color: var(--school-muted); font-size: 14px; }
+  .records-attendance-controls { grid-template-columns: minmax(220px,1fr) minmax(160px,220px) auto; align-items: end; }
+  .records-register { padding: 26px; background: white; border: 1px solid var(--school-line); border-radius: 24px; }
+  .records-register > header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
+  .records-register h2 { font-size: 25px; color: var(--school-ink); margin: 0 0 6px; }
+  .records-register header p { color: var(--school-muted); font-size: 14px; margin: 0; }
+  .records-draft { color: var(--school-primary); font-size: 14px; border-radius: 20px; background: var(--school-soft); padding: 8px 12px; }
+  .records-attendance-summary { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 14px; padding: 16px 0; }
+  .records-register .attendance-student { min-height: 88px; gap: 16px; }
+  .records-register .attendance-student > span { display: grid; gap: 4px; }
+  .records-register .attendance-student strong { font-size: 16px; }
+  .records-register .attendance-student small { color: var(--school-muted); font-size: 13px; }
+  .records-register .attendance-choice { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
+  .records-save-bar { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 0; border-top: 1px solid var(--school-line); background: white; }
+  .records-save-bar > span { margin-right: auto; font-size: 14px; color: var(--school-muted); }
+}
+@media screen and (max-width:900px) {
+  .records-result-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .records-attendance-controls { grid-template-columns: 1fr 1fr; }
+  .records-attendance-controls > .records-picker { grid-column: 1/-1; }
+}
+@media screen and (max-width:600px) {
+  .records-query-panel, .records-register { padding: 20px; border-radius: 22px; }
+  .records-filters { grid-template-columns: 1fr; gap: 16px; }
+  .records-fee-summary { grid-template-columns: 1fr; gap: 16px; padding: 22px; }
+  .records-fee-summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .records-fee-summary strong { font-size: 22px; }
+  .records-result-grid { grid-template-columns: 1fr; }
+  .records-result-card { min-height: 180px; padding: 22px; }
+  .records-register .attendance-student { flex-wrap: wrap; padding: 18px 0; }
+  .records-register .attendance-choices { margin-left: auto; }
+  .records-attendance-controls { grid-template-columns: 1fr; }
+  .records-attendance-controls > .primary { justify-content: center; width: 100%; }
+  .records-actions > button { width: 100%; justify-content: center; }
+  .records-pagination > span { font-size: 13px; }
+  .records-save-bar > span { width: 100%; }
+  .records-save-bar > button { flex: 1; justify-content: center; }
+}
+@media print {
+  .records-dialog .records-actions, .records-dialog .records-form { display: none !important; }
+  .records-dialog.management-dialog { position: absolute; inset: 0; display: block; width: 100%; max-width: none; height: auto; max-height: none; margin: 0; border: 0; box-shadow: none; overflow: visible; }
+}
