@@ -10,7 +10,7 @@ if (!VERCEL_TOKEN || !/^team_[A-Za-z0-9]+$/.test(VERCEL_ORG_ID || "")) {
 let identifier;
 if (mode === "project") {
   if (!/^prj_[A-Za-z0-9]+$/.test(VERCEL_PROJECT_ID || "") ||
-      !["tauheed-school", "school-demo"].includes(EXPECTED_PROJECT_NAME)) {
+      EXPECTED_PROJECT_NAME !== "tauheed-school") {
     throw new Error("Invalid project configuration");
   }
   identifier = VERCEL_PROJECT_ID;

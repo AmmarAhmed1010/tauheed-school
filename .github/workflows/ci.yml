@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       release_web:
-        description: Release both web projects after checks
+        description: Release Tauheed School after checks
         type: boolean
         default: false
       android_profile:
