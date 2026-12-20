@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
 import { adminAuth, authenticate, configured, database, json, sameOrigin, setSession } from "@/lib/supabase-server";
-import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
+import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 import { readWorkspace, setParentChildren } from "@/lib/school-repository";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (shouldRelaySchool(req)) return relaySchool(req, "accounts");
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (shouldRelaySchool(req)) return relaySchool(req, "accounts");
   if (!configured()) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);
@@ -79,7 +79,7 @@ function validChildren(ids: unknown, students: { id: string; status: string }[] 
 }
 
 export async function PATCH(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (shouldRelaySchool(req)) return relaySchool(req, "accounts");
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);
@@ -99,7 +99,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "accounts");
+  if (shouldRelaySchool(req)) return relaySchool(req, "accounts");
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);

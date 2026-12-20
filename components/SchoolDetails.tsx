@@ -4,15 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Users,
   GraduationCap,
   MapPin,
-  Mail,
-  Phone,
   Plus,
   Search,
   Building2,
-  CalendarDays,
   ArrowUpRight,
 } from "lucide-react";
 import * as M from "@/lib/management";

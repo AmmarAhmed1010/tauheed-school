@@ -5,13 +5,11 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarDays,
-  Check,
   ChevronLeft,
   ChevronRight,
   Clock3,
   GraduationCap,
   MapPin,
-  Users,
   Wallet,
 } from "lucide-react";
 import * as M from "@/lib/management";

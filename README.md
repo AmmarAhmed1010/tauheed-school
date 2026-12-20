@@ -1,5 +1,8 @@
 # Tauheed School
 
+CI/CD setup, release controls and recovery are documented in
+[docs/ci-cd.md](docs/ci-cd.md).
+
 ## Mobile app
 
 The standalone React Native app lives in [mobile/](mobile/README.md), with

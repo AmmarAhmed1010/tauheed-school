@@ -1,9 +1,18 @@
 {
+  "cli": {
+    "version": "28.5.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "android": { "buildType": "apk" }
     },
-    "production": {}
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" }
+    }
   }
 }

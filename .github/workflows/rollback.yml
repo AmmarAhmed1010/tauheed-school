@@ -1,0 +1,48 @@
+name: Roll back web production
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Vercel project to roll back
+        type: choice
+        options: [primary, secondary]
+        required: true
+      deployment_id:
+        description: Ready production deployment ID (dpl_...)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll back selected project
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: web-production
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ inputs.project == 'primary' && vars.VERCEL_PRIMARY_PROJECT_ID || vars.VERCEL_SECONDARY_PROJECT_ID }}
+      EXPECTED_PROJECT_NAME: ${{ inputs.project == 'primary' && 'tauheed-school' || 'school-demo' }}
+      DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global vercel@69.6.0
+      - name: Verify and roll back
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          node scripts/ci/vercel.mjs project
+          node scripts/ci/vercel.mjs rollback
+          vercel rollback "$DEPLOYMENT_ID" --yes

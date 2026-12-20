@@ -5,7 +5,7 @@ import { sameOrigin } from "./supabase-server";
 // Development uses the deployed school's authenticated API when direct
 // Supabase credentials are unavailable. Never relay from a deployed server.
 const REMOTE = "https://tauheed-school.vercel.app";
-export function useSchoolRelay(req: NextRequest) {
+export function shouldRelaySchool(req: NextRequest) {
   const host = req.headers.get("host")?.toLowerCase() || "";
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
   const noDirectConfig = !process.env.NEXT_PUBLIC_SUPABASE_URL &&

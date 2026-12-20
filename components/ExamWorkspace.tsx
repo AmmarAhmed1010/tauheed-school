@@ -315,7 +315,7 @@ export function ExamMarksPage({
     setBusy(true);
     setLocalError("");
     try {
-      const Excel = await import("exceljs");
+      const { default: Excel } = await import("exceljs/dist/exceljs.min.js");
       const workbook = new Excel.Workbook(),
         sheet = workbook.addWorksheet("Marks");
       sheet.columns = [
@@ -382,7 +382,7 @@ export function ExamMarksPage({
         );
       if (selected.size > 5 * 1024 * 1024)
         throw Error("Choose an Excel file smaller than 5 MB.");
-      const Excel = await import("exceljs"),
+      const { default: Excel } = await import("exceljs/dist/exceljs.min.js"),
         workbook = new Excel.Workbook();
       await workbook.xlsx.load(await selected.arrayBuffer());
       const sheet = workbook.worksheets[0];

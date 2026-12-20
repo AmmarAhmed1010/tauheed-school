@@ -1,0 +1,13 @@
+.env*
+**/.env*
+.git
+.github
+.next
+node_modules
+mobile
+android
+artifacts
+supabase/.temp
+*.jks
+*.keystore
+*.p12

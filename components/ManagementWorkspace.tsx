@@ -6,7 +6,7 @@ import {
   attendanceLabels,
 } from "./SchoolBadge";
 export { Badge } from "./SchoolBadge";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   ArrowRight,
@@ -17,7 +17,6 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronRight,
   ClipboardCheck,
   Download,
   FileText,
@@ -408,7 +407,6 @@ export function ManagementWorkspace({
   role = "Management",
   demo = false,
   onSettings,
-  onRoleChange: _onRoleChange,
   onLogout,
 }: {
   role?: "Management" | "IT";
@@ -417,9 +415,9 @@ export function ManagementWorkspace({
   onRoleChange: (r: LoginRole) => void;
   onLogout: () => void;
 }) {
-  const rolePages = role === "IT"
+  const rolePages = useMemo(() => role === "IT"
     ? pages.filter((p) => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"].includes(p.name))
-    : pages;
+    : pages, [role]);
   const rolePrefix = role.toLowerCase();
   const [data, setData] = useState<M.ManagementData | null>(null),
     [page, setPage] = useState("Dashboard"),
@@ -521,7 +519,7 @@ export function ManagementWorkspace({
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
-  }, [role]);
+  }, [role, rolePages, rolePrefix]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4000);

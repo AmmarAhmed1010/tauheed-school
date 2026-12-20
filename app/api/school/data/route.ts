@@ -2,10 +2,10 @@ import { NextRequest } from "next/server";
 import { authenticate, bearerToken, configured, json, sameOrigin, setSession } from "@/lib/supabase-server";
 import { applySchool, viewSchool } from "@/lib/school-hosted";
 import { readWorkspace, commitWorkspace } from "@/lib/school-repository";
-import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
+import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "data");
+  if (shouldRelaySchool(req)) return relaySchool(req, "data");
   if (!configured()) return json({ error: "Supabase is not configured." }, 503);
   try {
     const auth = await authenticate(req);
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   } catch { return json({ error: "Could not load school records." }, 503); }
 }
 export async function POST(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "data");
+  if (shouldRelaySchool(req)) return relaySchool(req, "data");
   if (!configured() || (!bearerToken(req) && !sameOrigin(req))) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);

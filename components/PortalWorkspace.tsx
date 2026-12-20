@@ -35,7 +35,6 @@ import {
   DashboardCharts,
   SchoolRecords,
   WeekTimetable,
-  AttendanceChart,
   ResultsChart,
 } from "./SchoolVisuals";
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
@@ -190,7 +189,6 @@ function portalRows(
   d: A.SchoolData,
   actor: A.Actor,
   page: string,
-  weekday: number,
 ): Row[] {
   const teacher = actor.role === "Teacher",
     classes = A.teacherClasses(d, actor.id),
@@ -558,7 +556,6 @@ export function PortalWorkspace({
   role,
   demo = false,
   onSettings,
-  onRoleChange,
   lockedPersonId,
   onLogout,
 }: {
@@ -580,10 +577,7 @@ export function PortalWorkspace({
     [detail, setDetail] = useState<string | null>(null),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
-    [loadError, setLoadError] = useState(""),
-    [weekday, setWeekday] = useState(
-      new Date(`${M.today()}T12:00:00Z`).getUTCDay(),
-    );
+    [loadError, setLoadError] = useState("");
   useEffect(() => {
     function restore() {
       try {
@@ -653,7 +647,7 @@ export function PortalWorkspace({
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("storage", shared);
     };
-  }, [role]);
+  }, [role, lockedPersonId, menu]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 4200);
@@ -716,7 +710,7 @@ export function PortalWorkspace({
     setError("");
     setTarget({ ...t, returnTo });
   }
-  const rows = data ? portalRows(data, actor, page, weekday) : [],
+  const rows = data ? portalRows(data, actor, page) : [],
     filtered = rows.filter(
       (r) =>
         `${r.title} ${r.info} ${r.extra}`

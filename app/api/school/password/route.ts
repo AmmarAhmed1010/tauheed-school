@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
 import { authenticate, configured, json, sameOrigin, setSession, signIn, updatePassword } from "@/lib/supabase-server";
-import { relaySchool, useSchoolRelay } from "@/lib/school-dev-relay";
+import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
-  if (useSchoolRelay(req)) return relaySchool(req, "password");
+  if (shouldRelaySchool(req)) return relaySchool(req, "password");
   if (!configured() || !sameOrigin(req)) return json({ error: "Request denied." }, 403);
   try {
     const auth = await authenticate(req);

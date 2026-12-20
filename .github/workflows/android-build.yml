@@ -1,0 +1,43 @@
+name: Android build
+
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: EAS Android
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.profile == 'preview' || inputs.profile == 'production') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: ${{ inputs.profile == 'production' && 'mobile-production' || 'mobile-preview' }}
+    concurrency:
+      group: android-${{ inputs.profile }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm install --global eas-cli@28.5.0
+      - name: Build signed Android app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          test -n "$EXPO_TOKEN"
+          eas build --platform android --profile "$PROFILE" --non-interactive --wait
