@@ -3,8 +3,7 @@ import { randomUUID } from "node:crypto";
 
 // Uses the dedicated demo Management account. The optional write probe creates
 // one draft notice and removes only that notice using the current revision.
-const origin = process.argv.includes("--local") ? "http://localhost:3100" :
-  process.argv.includes("--secondary") ? "https://school-demo-olive.vercel.app" : "https://tauheed-school.vercel.app";
+const origin = process.argv.includes("--local") ? "http://localhost:3100" : "https://tauheed-school.vercel.app";
 let credentials;
 try { credentials = await readFile(".env.client-admin", "utf8"); }
 catch { credentials = await readFile(".env.demo-login", "utf8"); }

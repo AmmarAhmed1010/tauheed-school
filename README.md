@@ -18,9 +18,7 @@ remains in `android/`. See the mobile README for offline demo and APK builds.
 
 The Next.js website and Android app use Supabase Auth and Postgres through the school API. The Android app opens the live Vercel website and requires internet access.
 
-The primary site is https://tauheed-school.vercel.app. The secondary
-https://school-demo-olive.vercel.app deployment uses the primary site's
-authenticated API when SCHOOL_API_ORIGIN is set to the primary URL.
+The school site and API are hosted at https://tauheed-school.vercel.app.
 
 The main school workspace starts empty and stores changes in Supabase.
 The original sample dataset was archived as
@@ -97,7 +95,7 @@ School records are stored in related Postgres tables. Workspace revisions preven
 
 ## Checks
 
-Run npm run check for workflow, server and identity checks. Build with npm run build. Run node scripts/check-live-school.mjs for a read-only live check using the local client administrator credentials. Add --secondary or --local to check the other deployment. Add --write-probe to create and remove a temporary draft notice.
+Run npm run check for workflow, server and identity checks. Build with npm run build. Run node scripts/check-live-school.mjs for a read-only live check using the local client administrator credentials. Add --local to check the local site. Add --write-probe to create and remove a temporary draft notice.
 
 ## Android
 

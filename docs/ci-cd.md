@@ -16,12 +16,11 @@ Dependabot opens weekly dependency and Actions updates. Review and merge these
 through the same quality gate. Moderate audit findings remain visible in the
 audit output and should be reviewed regularly.
 
-Web releases stage both production builds with their Vercel production
-settings. The pipeline verifies each project and commit, checks the staged
-health and unauthenticated session endpoints, then promotes the builds in order.
-It checks both public domains after promotion. A newer `main` commit prevents
-an older release from being promoted. Releases are serialized with rollbacks.
-The two Vercel promotions are sequential and can partially succeed.
+Web releases stage the Tauheed School production build with its Vercel
+production settings. The pipeline verifies the project and commit, checks the
+staged health and unauthenticated session endpoints, then promotes the build.
+It checks the public domain after promotion. A newer `main` commit prevents an
+older release from being promoted. Releases are serialized with rollbacks.
 
 Android builds use EAS. Preview builds produce an internal APK and production
 builds produce a signed AAB. Store submission remains a separate release
@@ -43,22 +42,20 @@ main-branch run when enabled.
    | --- | --- |
    | `VERCEL_ORG_ID` | `team_ETnd4RgAEMSmd2mWa00LRa0R` |
    | `VERCEL_PRIMARY_PROJECT_ID` | `prj_3rcEXU5iKJQouCB2ht6ve2AHzmx0` |
-   | `VERCEL_SECONDARY_PROJECT_ID` | `prj_WuJXF18gsB0J4psZIToA63kVilLZ` |
 
    Verify these values against the Vercel project settings before activation.
 4. In the `production` environment, add `VERCEL_TOKEN` as an environment
-   secret with access to both projects. If staging URLs require Vercel
-   protection bypass, add `VERCEL_PRIMARY_BYPASS_SECRET` and
-   `VERCEL_SECONDARY_BYPASS_SECRET` as environment secrets. Configure them
+   secret with access to Tauheed School. If staging URLs require Vercel
+   protection bypass, add `VERCEL_PRIMARY_BYPASS_SECRET` as an environment
+   secret. Configure it
    directly in GitHub and Vercel. Keep tokens out of the repository.
-5. Set both Vercel projects to Node.js 24.x and confirm the production
-   domains, build settings and environment variables. The primary requires
-   the Supabase settings described in the root README. The secondary uses
-   `SCHOOL_API_ORIGIN=https://tauheed-school.vercel.app` when it relays to the
-   primary. Ensure the Vercel deployment policy permits CLI deployments.
+5. Set Tauheed School to Node.js 24.x and confirm the production domain,
+   build settings and environment variables. Configure the Supabase settings
+   described in the root README. Ensure the Vercel deployment policy permits
+   CLI deployments.
 6. Before enabling the release workflow, disable automatic Git deployments
-   for both Vercel projects, for example by disconnecting their Git
-   integrations after verifying the impact on previews. Otherwise Git pushes
+   for Tauheed School, for example by disconnecting its Git integration after
+   verifying the impact on previews. Otherwise Git pushes
    can reach production independently of the quality gate. Existing domains
    and deployments should remain configured. Confirm the settings in Vercel.
 7. In `mobile/`, run `npx eas-cli@28.5.0 init` to link the Expo project if it
@@ -77,19 +74,17 @@ automatic release flags and remain subject to environment protection.
 
 ## Recovery
 
-Open **Roll back web production** in GitHub Actions, select `main`, choose the
-project, and supply a previously successful production deployment ID from
+Open **Roll back web production** in GitHub Actions, select `main` and supply
+a previously successful production deployment ID from
 Vercel. The workflow checks the project and deployment before requesting the
 rollback. Verify the public domain and school sign-in after it completes.
 The workflow requires a deployment marked `PROMOTED`. For older records
 without that field, use the Vercel dashboard. Vercel plan limits may restrict
 which deployment can be restored.
 
-If one promotion succeeds and the other fails, inspect both Vercel projects.
-Roll back the affected project or rerun the latest approved release after
-diagnosing the failure. A failed post-promotion check leaves the deployment in
-place for operator review. Review Vercel function logs and set up alerting in
-the hosting platform for runtime errors.
+A failed post-promotion check leaves the deployment in place for operator
+review. Inspect Vercel function logs and roll back or rerun the latest approved
+release after diagnosing the failure. Set up hosting alerts for runtime errors.
 
 ## Database changes
 

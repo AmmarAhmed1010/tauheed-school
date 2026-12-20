@@ -1,6 +1,5 @@
 export const liveOrigins = [
   "https://tauheed-school.vercel.app",
-  "https://school-demo-olive.vercel.app",
 ];
 
 export function requireSha(value) {
