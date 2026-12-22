@@ -2,14 +2,10 @@ name: Web release
 
 on:
   workflow_call:
-    secrets:
-      VERCEL_TOKEN:
-        required: false
-      VERCEL_PRIMARY_BYPASS_SECRET:
-        required: false
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   release:
@@ -41,9 +37,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/check-head.mjs
+      - name: Authenticate Vercel CLI
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
       - name: Verify Vercel project identities
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           PRIMARY_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
         run: |
           VERCEL_PROJECT_ID="$PRIMARY_ID" EXPECTED_PROJECT_NAME=tauheed-school node scripts/ci/vercel.mjs project
@@ -52,22 +51,23 @@ jobs:
       - name: Stage primary project
         id: primary
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
         run: bash scripts/ci/stage-vercel.sh
       - name: Smoke test primary staging deployment
         env:
           DEPLOYMENT_URL: ${{ steps.primary.outputs.url }}
           SMOKE_KIND: stage
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_PRIMARY_BYPASS_SECRET }}
         run: node scripts/ci/smoke.mjs
       - name: Recheck main before promotion
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/check-head.mjs
+      - name: Refresh Vercel CLI credentials for promotion
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
       - name: Promote primary
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PRIMARY_PROJECT_ID }}
           DEPLOYMENT_URL: ${{ steps.primary.outputs.url }}
         run: |

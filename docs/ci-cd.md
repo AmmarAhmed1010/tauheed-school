@@ -44,11 +44,12 @@ main-branch run when enabled.
    | `VERCEL_PRIMARY_PROJECT_ID` | `prj_3rcEXU5iKJQouCB2ht6ve2AHzmx0` |
 
    Verify these values against the Vercel project settings before activation.
-4. In the `production` environment, add `VERCEL_TOKEN` as an environment
-   secret with access to Tauheed School. If staging URLs require Vercel
-   protection bypass, add `VERCEL_PRIMARY_BYPASS_SECRET` as an environment
-   secret. Configure it
-   directly in GitHub and Vercel. Keep tokens out of the repository.
+4. In Vercel, give the `CI and release` workflow on `main` in
+   `AmmarAhmed1010/tauheed-school` a project-scoped CLI OIDC policy for
+   deploy, inspect and promote. In Deployment Protection, add the same
+   workflow as a trusted GitHub Actions source for Production so it can
+   check the staged production build. The separate rollback workflow uses
+   `VERCEL_TOKEN` from the GitHub `production` environment when needed.
 5. Set Tauheed School to Node.js 24.x and confirm the production domain,
    build settings and environment variables. Configure the Supabase settings
    described in the root README. Ensure the Vercel deployment policy permits

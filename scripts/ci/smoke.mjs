@@ -1,11 +1,23 @@
 import { requireSha, smokeOrigin } from "./release-utils.mjs";
 
-const { DEPLOYMENT_URL, RELEASE_SHA, SMOKE_KIND, VERCEL_AUTOMATION_BYPASS_SECRET } = process.env;
+const { DEPLOYMENT_URL, RELEASE_SHA, SMOKE_KIND,
+  ACTIONS_ID_TOKEN_REQUEST_URL, ACTIONS_ID_TOKEN_REQUEST_TOKEN } = process.env;
 const origin = smokeOrigin(DEPLOYMENT_URL, SMOKE_KIND);
 requireSha(RELEASE_SHA);
 const headers = {};
-if (SMOKE_KIND === "stage" && VERCEL_AUTOMATION_BYPASS_SECRET) {
-  headers["x-vercel-protection-bypass"] = VERCEL_AUTOMATION_BYPASS_SECRET;
+if (SMOKE_KIND === "stage") {
+  if (!ACTIONS_ID_TOKEN_REQUEST_URL || !ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
+    throw new Error("Staging checks require GitHub Actions OIDC credentials");
+  }
+  const response = await fetch(ACTIONS_ID_TOKEN_REQUEST_URL, {
+    headers: { Authorization: `Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error(`GitHub OIDC request failed with HTTP ${response.status}`);
+  const { value: token } = await response.json();
+  if (typeof token !== "string" || !token) throw new Error("GitHub OIDC response did not contain a token");
+  headers["x-vercel-trusted-oidc-idp-token"] = token;
 }
 
 for (let attempt = 1; attempt <= 6; attempt++) {
