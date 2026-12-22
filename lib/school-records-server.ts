@@ -17,7 +17,7 @@ async function procedure(name: string, body: Record<string, unknown>) {
   });
   const result = await response.json();
   if (!response.ok) {
-    if (result.code === "P0001") throw new RecordServiceError(result.message);
+    if (result.code === "P0001") throw new RecordServiceError(result.message, result.message.startsWith("Photo changed.") ? 409 : 400);
     if (["22P02", "22007", "22008", "23502", "23503", "23505", "22003"].includes(result.code))
       throw new RecordServiceError("Check the record details and try again.");
     console.error("School record procedure failed:", name, result.code);
@@ -26,12 +26,28 @@ async function procedure(name: string, body: Record<string, unknown>) {
   return result;
 }
 
+export async function saveStudentPhoto(account: Account, actor: string, student: string, image: string | null, version: string) {
+  if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
+  return procedure("school_photo", { ...identity(account), p_student: student,
+    p_image: image, p_remove: image === null, p_version: version, p_actor: actor });
+}
+
 function identity(account: Account) {
   if (!["Management", "IT", "Teacher"].includes(account.role)) throw new RecordServiceError("School access required.", 403);
   return { p_school: "main", p_role: account.role, p_person: account.person_id };
 }
 
 export async function queryRecords(account: Account, kind: RecordKind, params: RecordParams) {
+  if (kind === "scan") return procedure("school_scan_lookup", { ...identity(account), p_code: params.code || "" });
+  if (kind === "fee-collection") {
+    if (account.role !== "Management") throw new RecordServiceError("Voucher access required.", 403);
+    return procedure("school_fee_collection", { p_school: "main", p_role: account.role, p_fee: params.id || "" });
+  }
+  if (kind === "photo") return procedure("school_photo", { ...identity(account), p_student: params.id || "" });
+  if (kind === "student-fees") {
+    if (account.role !== "Management") throw new RecordServiceError("Voucher access required.", 403);
+    return procedure("school_student_fees", { p_school: "main", p_role: account.role, p_student: params.id || "" });
+  }
   if (kind === "notifications") {
     if (account.role === "IT") return { items: [] };
     if (account.role !== "Management" && account.role !== "Teacher") throw new RecordServiceError("School access required.", 403);
@@ -62,5 +78,6 @@ export async function writeRecords(account: Account, actor: string, command: Rec
     return procedure("school_save_student_report", { ...who, p_actor: actor, p_version: command.revision, p_input: command.input });
   }
   if (command.action !== "attendance.save" && account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
-  return procedure("school_write_records", { ...who, p_actor: actor, p_revision: command.revision, p_action: command.action, p_input: command.input });
+  return procedure("school_write_records", { ...who, p_actor: actor, p_revision: command.revision, p_action: command.action,
+    p_input: command.action === "fee.pay" ? { ...command.input, cashier: account.name || actor } : command.input });
 }

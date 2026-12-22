@@ -2,7 +2,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { commandRecords, RecordRequestError } from "@/lib/records-client";
 import type { Branch, ClassRoom, Student } from "@/lib/management";
-import { month, today } from "@/lib/management";
+import { currency, month, today } from "@/lib/management";
 import type { ClassItem, CommandResult, RecordCommand, SearchRecord } from "@/lib/school-records-types";
 import { RecordPicker } from "./RecordControls";
 
@@ -116,12 +116,12 @@ export function PaymentRecordForm({ feeId, balance, revision, onSaved, onReload 
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const saved = await action.send({ revision, action: "fee.pay", input: {
-      id: feeId, requestId: requestId.current, amount: Number(values.get("amount")), date: String(values.get("date")), reference: String(values.get("reference")),
+      id: feeId, requestId: requestId.current, amount: balance, date: String(values.get("date")), reference: String(values.get("reference")),
     } });
     if (saved) onSaved(saved);
   }
   return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} title="Record a payment" submitLabel="Confirm payment">
-    <label className="field">Amount received (PKR)<input name="amount" type="number" min="0.01" max={balance} step="0.01" required /></label>
+    <p className="receipt-total">Full outstanding balance · {currency(balance)}</p>
     <label className="field">Payment date<input name="date" type="date" defaultValue={today()} max={today()} required /></label>
     <label className="field">Payment method or receipt reference<input name="reference" maxLength={300} required /></label>
     <p className="scope-note">The payment will be added to this voucher only.</p>

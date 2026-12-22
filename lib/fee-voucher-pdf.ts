@@ -1,34 +1,48 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import type { Fee, Student } from "./management";
-import { currency, dateLabel } from "./management";
+import { balance, currency } from "./management.ts";
+import { scanBarcode } from "./scan-barcode.ts";
 
-export async function createFeeVoucher(fee: Fee, student: Student, className: string) {
+export type VoucherPrint = { fee: Fee; student: Student; className: string };
+const A4 = [595.28, 841.89] as const;
+
+function printable(value: string, font: PDFFont) {
+  return [...value].map(c => { try { font.encodeText(c); return c; } catch { return "?"; } }).join("");
+}
+
+export async function createVoucherBatch(vouchers: VoucherPrint[]) {
+  if (!vouchers.length) throw Error("No vouchers to print.");
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  let page = pdf.addPage([595, 842]);
-  let y = 790;
-  function line(value: string, heading = false) {
-    if (y < 55) { page = pdf.addPage([595, 842]); y = 790; }
-    const face = heading ? bold : font;
-    const safe = [...value].map(c => {
-      try { face.encodeText(c); return c; } catch { return "?"; }
-    }).join("");
-    page.drawText(safe.slice(0, 95), { x: 42, y, size: heading ? 15 : 11, font: face, color: rgb(0.15, 0.25, 0.2) });
-    y -= heading ? 28 : 20;
+  const black = rgb(0, 0, 0);
+  for (let i = 0; i < vouchers.length; i += 2) {
+    const page = pdf.addPage([...A4]);
+    if (i + 1 < vouchers.length) page.drawLine({ start: { x: 20, y: A4[1] / 2 }, end: { x: A4[0] - 20, y: A4[1] / 2 },
+      thickness: .6, dashArray: [4, 4], color: black });
+    for (let slot = 0; slot < 2 && i + slot < vouchers.length; slot++) {
+      const { fee, student, className } = vouchers[i + slot];
+      if (!fee.scanCode) throw Error("Voucher scan identifier is unavailable.");
+      const top = A4[1] - slot * A4[1] / 2 - 36;
+      let y = top;
+      function line(text: string, size = 11, face = font) {
+        let safe = printable(text, face);
+        while (face.widthOfTextAtSize(safe, size) > 505 && size > 9) size--;
+        while (face.widthOfTextAtSize(safe, size) > 505) safe = safe.slice(0, -1);
+        page.drawText(safe, { x: 44, y, size, font: face, color: black }); y -= size + 11;
+      }
+      line("Tauheed School", 17, bold); line("Fee voucher · " + fee.month, 14, bold);
+      line("Student: " + student.name); line("Class: " + className + "     Roll: " + student.roll);
+      line("Amount: " + currency(fee.amount)); line("Outstanding: " + currency(balance(fee)), 13, bold);
+      const barcode = scanBarcode(fee.scanCode);
+      const scale = 280 / barcode.width;
+      for (const bar of barcode.bars) page.drawRectangle({ x: 44 + bar.x * scale, y: y - 44, width: bar.width * scale, height: 42, color: black });
+      y -= 58; line(fee.scanCode, 10);
+    }
   }
-  const paid = fee.payments.reduce((sum, p) => sum + p.amount, 0);
-  line("Tauheed School", true);
-  line("Fee voucher - " + fee.month, true);
-  line("Student: " + student.name);
-  line("Class: " + className + "   Roll: " + student.roll);
-  line("Amount: " + currency(fee.amount));
-  line("Paid: " + currency(paid));
-  line("Balance: " + currency(fee.amount - paid));
-  y -= 14;
-  line("Payment history", true);
-  if (!fee.payments.length) line("No payments recorded.");
-  for (const payment of fee.payments)
-    line(dateLabel(payment.date) + "  " + currency(payment.amount) + "  " + (payment.reference || ""));
   return pdf.save();
+}
+
+export function createFeeVoucher(fee: Fee, student: Student, className: string) {
+  return createVoucherBatch([{ fee, student, className }]);
 }

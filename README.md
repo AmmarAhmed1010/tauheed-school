@@ -29,7 +29,7 @@ The standalone React Native app is documented in [mobile/README.md](mobile/READM
 
 ## Deployment
 
-Follow the [Supabase cutover guide](supabase/README.md) and [release guide](docs/ci-cd.md). Apply migrations through `202612200006_student_reports.sql` before releasing the web/API. Set the Supabase variables in the production hosting environment.
+Follow the [Supabase cutover guide](supabase/README.md) and [release guide](docs/ci-cd.md). Apply migrations through `202612200007_scan_payments_print.sql` before releasing the web/API. Verify the deployment's Supabase target and take a fresh backup first. See the [scan and print guide](docs/scan-and-print.md).
 
 The current source removes demonstration sign-in and campus selection. The hosted website may still run the previous version until the release is promoted. Existing historical Auth identities and snapshots are retained for review. Coordinate database and application rollback before release.
 

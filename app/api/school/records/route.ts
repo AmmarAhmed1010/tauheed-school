@@ -8,7 +8,7 @@ import { dashboardNotices } from "@/lib/dashboard-notifications";
 import { today } from "@/lib/management";
 
 export const dynamic = "force-dynamic";
-const kinds: RecordKind[] = ["bootstrap", "notifications", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report"];
+const kinds: RecordKind[] = ["bootstrap", "notifications", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report", "scan", "fee-collection", "student-fees", "photo"];
 function failure(error: unknown) {
   return error instanceof RecordServiceError ? json({ error: error.message }, error.status)
     : json({ error: "Could not reach the school record service." }, 503);
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     const kind = req.nextUrl.searchParams.get("kind") as RecordKind;
     if (!kinds.includes(kind)) return json({ error: "Choose a valid record query." }, 400);
     const params: RecordParams = {};
-    for (const key of ["q", "campus", "classId", "id", "month", "status", "date"]) {
+    for (const key of ["q", "campus", "classId", "id", "month", "status", "date", "code"]) {
       const value = req.nextUrl.searchParams.get(key)?.trim();
       if (value && value.length > (key === "q" ? 120 : 200)) return json({ error: "Search text is too long." }, 400);
       if (value) params[key] = value;

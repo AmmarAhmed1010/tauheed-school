@@ -13,6 +13,7 @@ import { SignedInName } from "./SignedInName";
 import { DashboardNotifications } from "./DashboardNotifications";
 import { AttendanceWorkspace } from "./AttendanceWorkspace";
 import { StudentReportsWorkspace } from "./StudentReports";
+import { ScanWorkspace } from "./ScanWorkspace";
 
 const loadLegacyManagement = () => import("./ManagementWorkspace").then(module => ({ default: module.ManagementWorkspace }));
 const loadLegacyTeacher = () => import("./PortalWorkspace").then(module => ({ default: module.PortalWorkspace }));
@@ -23,6 +24,7 @@ const managementSections = [
   { name: "Teachers", icon: Users }, { name: "Students", icon: GraduationCap }, { name: "Classes", icon: BookMarked },
   { name: "Attendance", icon: ClipboardCheck }, { name: "Approval center", icon: ShieldCheck }, { name: "Notice board", icon: Bell },
   { name: "Student reports", icon: FileText },
+  { name: "Scan records", icon: BookOpen },
   { name: "Result cards", icon: BookMarked }, { name: "Exams", icon: FileText },
   { name: "Library", icon: Library }, { name: "Expenses", icon: Wallet },
 ];
@@ -30,19 +32,20 @@ const teacherSections = [
   { name: "Dashboard", icon: Home }, { name: "My classes", icon: BookMarked }, { name: "My students", icon: GraduationCap },
   { name: "Attendance", icon: ClipboardCheck }, { name: "Homework", icon: BookOpen }, { name: "Exam management", icon: FileText },
   { name: "Student reports", icon: FileText },
+  { name: "Scan records", icon: BookOpen },
   { name: "Result cards", icon: BookMarked }, { name: "Leave requests", icon: CalendarDays }, { name: "Calendar", icon: CalendarDays },
   { name: "Notice board", icon: Bell }, { name: "My profile", icon: Users },
   { name: "Reports", icon: Users }, { name: "Books", icon: Library }, { name: "Request management", icon: ShieldCheck },
 ];
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
-const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports"]);
+const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records"]);
 const roleName = (role: RecordRole) => role === "Management" ? "School Admin" : role;
 
 export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displayName }: {
   role: RecordRole; personId: string | null; onSettings: () => void; onLogout: () => void; displayName?: string;
 }) {
   const sections = role === "Teacher" ? teacherSections : role === "IT"
-    ? managementSections.filter(section => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"].includes(section.name)) : managementSections;
+    ? managementSections.filter(section => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center", "Scan records"].includes(section.name)) : managementSections;
   const sectionsKey = sections.map(section => section.name).join("|");
   const [page, setPage] = useState(() => {
     if (typeof window === "undefined") return "Dashboard";
@@ -137,7 +140,7 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
             <article><BookMarked size={24} /><div><strong>{data.summary.classes}</strong><span>Classes</span></div></article>
             <article><ClipboardCheck size={24} /><div><strong>{data.summary.registers} / {data.summary.classes}</strong><span>Registers saved today</span></div></article>
           </section>
-        </> : page === "Student reports" ? <StudentReportsWorkspace /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
+        </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
           onState={next => setViews(previous => ({ ...previous, [kind]: next }))} onChanged={bootstrap.refresh}
           onResults={student => navigate("Result cards", { student })} initialRecordId={initialRecordId} />
           : <AttendanceWorkspace key={campus} campus={campus} onDirtyChange={setDirty} onChanged={bootstrap.refresh} />)}

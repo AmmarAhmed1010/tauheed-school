@@ -1,30 +1,32 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
 import { useRecordQuery, useSearchText } from "@/lib/records-client";
 import { balance, currency, dateLabel, type Branch } from "@/lib/management";
-import type { ClassDetail, ClassItem, ClassItems, FeeDetail, RecordRole, SearchPage, SearchRecord, StudentDetail } from "@/lib/school-records-types";
+import type { ClassDetail, ClassItem, ClassItems, FeeCollection, FeeDetail, Receipt, RecordRole, SearchPage, SearchRecord, StudentDetail } from "@/lib/school-records-types";
+import type { Fee } from "@/lib/management";
 import { Badge } from "./SchoolBadge";
 import { RecordModal } from "./RecordModal";
 import { RecordFeedback, SearchInput } from "./RecordControls";
 import { ClassRecordForm, PaymentRecordForm, StudentRecordForm, SubjectRecordForm } from "./RecordForms";
 import { StudentReportView } from "./StudentReports";
 import { StudentIdCard } from "./StudentIdCard";
+import { PaymentReceipt } from "./PaymentReceipt";
+import { PrintDocument } from "./PrintDocument";
+import { VoucherDocument } from "./VoucherDocument";
 
-export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onResults }: {
-  id: string; role: RecordRole; campus: string; onClose: () => void; onChanged: () => void; onResults: (studentId: string) => void;
+export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onResults, scanNext }: {
+  id: string; role: RecordRole; campus: string; onClose: () => void; onChanged: () => void; onResults?: (studentId: string) => void; scanNext?: ReactNode;
 }) {
   const query = useRecordQuery<StudentDetail>("student", { id });
   const [edit, setEdit] = useState(false);
-  const [report, setReport] = useState(false);
+  const [feesOpen, setFeesOpen] = useState(false);
   function reload() {
     if (!edit || window.confirm("Discard this draft and load the latest student record?")) query.refresh();
   }
   const student = query.data?.record;
-  if (report) return <RecordModal title={`${student?.name || "Student"}’s report`} onClose={onClose}>
-    <StudentReportView id={id} onBack={() => setReport(false)} />
-  </RecordModal>;
   return <RecordModal title={student?.name || "Student record"} onClose={onClose}>
+    {!edit && scanNext}
     <RecordFeedback {...query} onRetry={query.refresh}>
       {student && query.data && (edit ? <StudentRecordForm key={query.data.revision} record={student} classroom={query.data.class}
         revision={query.data.revision} campus={campus} onReload={reload} onSaved={() => { setEdit(false); query.refresh(); onChanged(); }} />
@@ -36,20 +38,40 @@ export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onRe
             {role === "Management" && <><div><dt>Contact email</dt><dd>{student.email || "Not provided"}</dd></div>
               <div><dt>Notes</dt><dd>{student.note || "None"}</dd></div></>}
           </dl>
-          <StudentIdCard student={student} className={query.data.class.name} />
+          {role !== "IT" && <StudentReportView id={id} />}
+          {role === "Management" && <section className="fee-accordion">
+            <button type="button" className="secondary" aria-expanded={feesOpen} onClick={() => setFeesOpen(open => !open)}>Fee details</button>
+            {feesOpen && <StudentFeeDetails id={id} />}
+          </section>}
+          <StudentIdCard key={id} student={student} className={query.data.class.name} canEdit={role === "Management"} />
           <div className="dialog-actions">{role === "Management" && <><button className="primary" onClick={() => setEdit(true)}>Edit student</button>
-            <button className="secondary" onClick={() => onResults(id)}>View result card</button></>}
-            {role !== "IT" && <button className="secondary" onClick={() => setReport(true)}>
-              {role === "Teacher" && student.status === "Active" ? `Update ${student.name}’s report` : `View ${student.name}’s report`}</button>}
+            {onResults && <button className="secondary" onClick={() => onResults(id)}>View result card</button>}</>}
             <button className="secondary" onClick={query.refresh}>Refresh record</button></div>
         </div>)}
     </RecordFeedback>
   </RecordModal>;
 }
 
-export function FeeRecordDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+function StudentFeeDetails({ id }: { id: string }) {
+  const query = useRecordQuery<Fee[]>("student-fees", { id });
+  const [selected, setSelected] = useState("");
+  return <RecordFeedback {...query} onRetry={query.refresh}>
+    {query.data?.length === 0 && <p>No vouchers issued.</p>}
+    {query.data?.map(fee => <article className="records-compact-row" key={fee.id}>
+      <span><strong>{fee.month} · {currency(balance(fee))} outstanding</strong>
+        {fee.payments.map(p => <small key={p.id}>{dateLabel(p.date)} · {currency(p.amount)} · {p.reference}</small>)}</span>
+      <button className="secondary" onClick={() => setSelected(fee.id)}>Open voucher</button>
+    </article>)}
+    {selected && <FeeRecordDialog id={selected} onClose={() => setSelected("")} onChanged={query.refresh} />}
+  </RecordFeedback>;
+}
+
+export function FeeRecordDialog({ id, onClose, onChanged, scanNext }: { id: string; onClose: () => void; onChanged: () => void; scanNext?: ReactNode }) {
   const query = useRecordQuery<FeeDetail>("fee", { id });
+  const collection = useRecordQuery<FeeCollection>("fee-collection", { id });
   const [payment, setPayment] = useState(false);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [printing, setPrinting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   async function download() {
@@ -67,26 +89,35 @@ export function FeeRecordDialog({ id, onClose, onChanged }: { id: string; onClos
   }
   const fee = query.data?.record;
   return <RecordModal title="Fee voucher" onClose={onClose}>
+    {!payment && scanNext}
     <RecordFeedback {...query} onRetry={query.refresh}>
       {fee && query.data && <>
         <div className="management-detail">
           <h3>{query.data.student.name}</h3><p>{query.data.className} · Roll {query.data.student.roll} · {fee.month}</p>
-          <dl><div><dt>Voucher number</dt><dd>{fee.id}</dd></div><div><dt>Total fee</dt><dd>{currency(fee.amount)}</dd></div>
+          <dl><div><dt>Voucher number</dt><dd>{fee.scanCode || fee.id}</dd></div><div><dt>Total fee</dt><dd>{currency(fee.amount)}</dd></div>
             <div><dt>Paid</dt><dd>{currency(fee.payments.reduce((n, item) => n + item.amount, 0))}</dd></div>
             <div><dt>Outstanding</dt><dd>{currency(balance(fee))}</dd></div></dl>
           {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
           <div className="records-actions no-print">
             {balance(fee) > 0 && !payment && <button className="primary" onClick={() => setPayment(true)}>Record payment</button>}
             <button className="secondary" onClick={() => void download()}><Download size={17} /> Download voucher</button>
-            <button className="secondary" onClick={() => window.print()}><Printer size={17} /> Print voucher</button>
+            <button className="secondary" disabled={!fee.scanCode} onClick={() => setPrinting(true)}><Printer size={17} /> Print voucher</button>
             <button className="secondary" onClick={reload}>Refresh voucher</button>
           </div>
+          {collection.data && <p>Other previous dues · {currency(collection.data.otherDues)}</p>}
+          {balance(fee) <= 0 && <p role="status">This voucher is paid.</p>}
           <h3>Payment history</h3>
           {!fee.payments.length && <p>No payments recorded.</p>}
           {fee.payments.map(item => <div className="history-line" key={item.id}><span>{dateLabel(item.date)}<small>{item.reference}</small></span><strong>{currency(item.amount)}</strong></div>)}
         </div>
         {payment && <PaymentRecordForm key={query.data.revision} feeId={id} balance={balance(fee)} revision={query.data.revision}
-          onReload={reload} onSaved={() => { setPayment(false); setMessage("Payment recorded."); query.refresh(); onChanged(); }} />}
+          onReload={reload} onSaved={result => { setPayment(false); setReceipt(result.receipt || null); setMessage("Payment recorded."); query.refresh(); collection.refresh(); onChanged(); }} />}
+        {(receipt ? [receipt, ...(collection.data?.receipts || []).filter(r => r.number !== receipt.number)] : collection.data?.receipts || [])
+          .map(item => <PaymentReceipt key={item.number} receipt={item} />)}
+        <StudentReportView id={query.data.student.id} />
+        {printing && <PrintDocument onDone={() => setPrinting(false)}>
+          <VoucherDocument fee={fee} student={query.data.student} className={query.data.className} />
+        </PrintDocument>}
       </>}
     </RecordFeedback>
   </RecordModal>;

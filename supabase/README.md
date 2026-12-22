@@ -79,3 +79,9 @@ School Admins can view reports. Attendance summarizes saved marks for the
 student's current class across all recorded dates. Late marks count as attended,
 and excused marks are excluded from the rate. Run `npm run check:reports` to
 verify report permissions, attendance and concurrent edits.
+
+Migration `202612200007_scan_payments_print.sql` adds stable scan identifiers,
+payment receipts and private student photos. Verify the live deployment's
+Supabase URL and take a fresh backup before applying it. The migration retains
+historical payments and creates a receipt for each. See
+[scan and print operations](../docs/scan-and-print.md).

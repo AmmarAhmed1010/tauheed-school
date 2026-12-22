@@ -29,6 +29,7 @@ export type ClassRoom = {
   teacherId: string;
 };
 export type Student = {
+  scanCode?: string;
   fatherName?: string;
   email?: string;
   id: string;
@@ -54,6 +55,7 @@ export type Register = {
   marks: Record<string, Mark>;
 };
 export type Fee = {
+  scanCode?: string;
   id: string;
   studentId: string;
   month: string;

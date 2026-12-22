@@ -9,6 +9,7 @@ import { RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
 import { RecordModal } from "./RecordModal";
 import { ClassRecordDialog, FeeRecordDialog, StudentRecordDialog } from "./RecordDetails";
 import { ClassRecordForm, IssueFeesForm, StudentRecordForm } from "./RecordForms";
+import { ClassPrintWorkspace } from "./ClassPrintWorkspace";
 
 export type DirectoryKind = "students" | "classes" | "fees";
 export type DirectoryState = { search: string; classroom: SearchRecord | null; month: string; status: string; offset: number };
@@ -65,6 +66,7 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
       {role === "Management" && <button type="button" className="primary" onClick={() => { setCreate(true); setMessage(""); }}><Plus size={18} />{addLabel}</button>}
     </div>
     {message && <p className="records-notice" role="status">{message}</p>}
+    {kind === "fees" && role === "Management" && <ClassPrintWorkspace mode="vouchers" />}
     {kind === "fees" && <RecordFeedback {...summary} onRetry={summary.refresh}>
       {summary.data && <><p className="scope-note">School totals · {state.month || "All fee months"}</p>
         <section className="records-fee-summary" aria-label="Fee summary"><div><span>Total issued</span><strong>{currency(summary.data.issued)}</strong></div>

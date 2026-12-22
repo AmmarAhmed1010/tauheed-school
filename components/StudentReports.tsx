@@ -6,10 +6,12 @@ import type { SearchRecord } from "@/lib/school-records-types";
 import { attendanceRate, classRatingAreas, reportRatings, type ClassRemark, type ReportRating, type StudentReport, type SubjectRemark } from "@/lib/student-report";
 import { RecordFeedback, RecordPicker } from "./RecordControls";
 import { useRecordCommand } from "./RecordForms";
+import { ClassPrintWorkspace } from "./ClassPrintWorkspace";
 
 export function StudentReportsWorkspace() {
   const [student, setStudent] = useState<SearchRecord | null>(null);
   return <><div className="pagehead"><div><h1>Student reports</h1><p>Choose a student to view attendance and teacher remarks.</p></div></div>
+    <ClassPrintWorkspace mode="reports" />
     <section className="records-query-panel"><RecordPicker label="Find a student" kind="students" required value={student} onChange={setStudent} /></section>
     {student && <StudentReportView key={student.id} id={student.id} />}
   </>;
@@ -69,7 +71,7 @@ export function StudentReportView({ id, onBack }: { id: string; onBack?: () => v
   </div>;
 }
 
-function ReportPrint({ data }: { data: StudentReport }) {
+export function ReportPrint({ data }: { data: StudentReport }) {
   return <article className="student-report"><header className="student-report-head"><div><p>Tauheed School</p><h1>Student report</h1>
     <h2>{data.studentName}</h2><p>{data.className} · Roll {data.roll}</p></div></header>
     <section className="student-report-section"><h3>Attendance</h3><p>All recorded days in {data.className}</p>

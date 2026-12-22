@@ -98,3 +98,67 @@
   .records-dialog .records-actions, .records-dialog .records-form { display: none !important; }
   .records-dialog.management-dialog { position: absolute; inset: 0; display: block; width: 100%; max-width: none; height: auto; max-height: none; margin: 0; border: 0; box-shadow: none; overflow: visible; }
 }
+
+.scan-barcode { display: block; width: 100%; height: 14mm; background: white; }
+.school-id-section, .receipt-preview, .class-print-workspace { display: grid; gap: 14px; }
+.school-id-card { box-sizing: border-box; width: min(100%, 85.6mm); height: 54mm; padding: 2.5mm; border: 1px solid #aaa; border-radius: 3mm; background: white; color: black; display: flex; flex-direction: column; gap: 1mm; overflow: hidden; }
+.school-id-card header { display: flex; align-items: center; gap: 2mm; border-bottom: 1px solid #888; padding-bottom: 1mm; }
+.school-id-card header div, .school-id-info > div { display: grid; gap: .5mm; }
+.school-id-card header strong { font-size: 12pt; }
+.school-id-card small, .school-id-info span { font-size: 8pt; }
+.school-id-info { display: flex; gap: 2mm; align-items: center; min-height: 18mm; }
+.school-id-info > img, .school-id-placeholder { width: 15mm; height: 18mm; object-fit: cover; border: 1px solid #aaa; flex: none; }
+.school-id-placeholder { display: grid; place-items: center; }
+.school-id-info strong { font-size: 10pt; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.school-id-record { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.school-id-card .scan-barcode { height: 10mm; flex: 0 0 10mm; }
+.school-id-code { text-align: center; font-family: monospace; }
+.fee-accordion { display: grid; gap: 12px; border: 1px solid #d5d9e5; padding: 14px; border-radius: 16px; }
+.fee-accordion > button { justify-content: space-between; }
+.fee-accordion > button::after { content: "+"; }
+.fee-accordion > button[aria-expanded="true"]::after { content: "−"; }
+.thermal-receipt { box-sizing: border-box; max-width: 100%; background: white; color: black; padding: 3mm; border: 1px solid #999; font: 10pt/1.3 monospace; overflow-wrap: anywhere; }
+.thermal-receipt header { display: grid; text-align: center; border-bottom: 1px dashed black; padding-bottom: 2mm; }
+.thermal-receipt header strong { font-size: 13pt; }
+.thermal-receipt dl { margin: 2mm 0; }
+.thermal-receipt dl div { display: flex; justify-content: space-between; gap: 2mm; }
+.thermal-receipt dd { margin: 0; text-align: right; }
+.receipt-total { border-top: 1px solid currentColor; padding-top: 2mm; font-weight: bold; }
+.thermal-receipt p { margin: 2mm 0; }
+.print-preview-scroll { overflow: auto; padding: 10px; background: #e8e9ed; }
+.class-voucher-page, .class-report-page { box-sizing: border-box; width: 190mm; height: 270mm; background: white; color: black; margin: 0 auto 12px; }
+.class-voucher-page { display: grid; grid-template-rows: 1fr 1fr; }
+.voucher-slot { padding: 8mm; }
+.voucher-slot:first-child { border-bottom: 1px dashed #555; }
+.voucher-document { box-sizing: border-box; color: black; background: white; padding: 4mm; border: 1px solid #aaa; }
+.voucher-document header { border-bottom: 1px solid #aaa; }
+.voucher-document p { margin: 3mm 0; }
+.voucher-document .scan-barcode { width: 80mm; height: 14mm; }
+.voucher-document small { display: block; font-family: monospace; }
+.class-report-page { padding: 3mm; }
+.class-report-page .student-report { display: block; padding: 0; font: 10pt/1.25 Arial, sans-serif; color: black; }
+.class-report-page .student-report-head, .class-report-page .student-report-section { background: white; color: black; border: 1px solid #aaa; padding: 3mm; margin: 0 0 2mm; border-radius: 0; }
+.class-report-page .student-report h1 { font-size: 17pt; }
+.class-report-page .student-report h2 { font-size: 14pt; }
+.class-report-page .student-report h3 { font-size: 12pt; margin: 0 0 1mm; }
+.class-report-page .student-report p, .class-report-page .student-report dd { margin: 1mm 0; }
+.class-report-page .student-report-entry { padding: 1.5mm 0; }
+.class-report-page .student-report-ratings { display: flex; flex-wrap: wrap; gap: 2mm; margin: 1mm 0; }
+.class-report-page .student-report-ratings > div { padding: 1mm; }
+.print-document-root { display: none; }
+@page school-a4 { size: A4; margin: 10mm; }
+@page school-card { size: 85.6mm 54mm; margin: 0; }
+@page school-receipt80 { size: 80mm 200mm; margin: 3mm; }
+@page school-receipt58 { size: 58mm 200mm; margin: 3mm; }
+@media print {
+  body.printing-document > * { display: none !important; }
+  body.printing-document > .print-document-root { display: block !important; color: black; background: white; page: school-a4; }
+  body.print-card > .print-document-root { page: school-card; }
+  body.print-receipt80 > .print-document-root { page: school-receipt80; }
+  body.print-receipt58 > .print-document-root { page: school-receipt58; }
+  .print-document-root .school-id-card { width: 85.6mm; height: 54mm; border: 0; }
+  .print-document-root .thermal-receipt { border: 0; padding: 0; }
+  .print-document-root .class-voucher-page, .print-document-root .class-report-page { margin: 0; break-after: page; }
+  .print-document-root .class-voucher-page:last-child, .print-document-root .class-report-page:last-child { break-after: auto; }
+  .print-document-root .scan-barcode { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
