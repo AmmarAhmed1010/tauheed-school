@@ -207,9 +207,25 @@ domain functions forced it there.
   server-side as well, otherwise the role boundary is cosmetic.
 - Parent portal loses the Books tab, which the spec puts out of scope.
 
-## Phase 5 — Custom notifications
+## Phase 5 — Custom notifications — done
 
 Migration `202612200012_notice_targets.sql`.
+
+Targets live in their own table behind the records API while the notice text
+itself stays in the workspace snapshot, which is what the admin notice board
+writes. That split means a legacy whole-workspace save can never disturb an
+audience, and the targeting rule lives in exactly one place
+(`school_notice_targeted`) rather than being written twice.
+
+The Notice board page therefore moved out of the legacy screens and into the
+records API for both Management and Teacher. Keeping it on the snapshot would
+have left `visibleNotices` resolving only broadcasts, so a notice addressed to
+one teacher would never have reached them.
+
+`all_students` resolves to parents, because students have no logins and their
+families are how they hear. The feed returns, per notice, which of a parent's
+children it concerns, so the portal shows a notice about one child against that
+child and a broadcast against the family.
 
 - `school_notice_targets(school_id, notice_id, kind, ref_id)` with kind in
   all_families, all_students, all_staff, whole_school, class, student, teacher.

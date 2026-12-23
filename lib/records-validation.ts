@@ -1,8 +1,8 @@
-import type { RecordAction, RecordCommand } from "./school-records-types";
+import { noticeTargetKinds, type RecordAction, type RecordCommand } from "./school-records-types.ts";
 import { classRatingAreas, reportRatings } from "./student-report.ts";
 
 const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fees.generate", "fee.pay", "fee.reverse", "attendance.save", "report.save", "report.publish",
-  "result.save", "result.publish", "result.delete"];
+  "result.save", "result.publish", "result.delete", "notice.audience"];
 export function validateRecordCommand(value: unknown): RecordCommand {
   if (!value || typeof value !== "object") throw Error("Invalid record command.");
   const body = value as RecordCommand;
@@ -20,6 +20,7 @@ export function validateRecordCommand(value: unknown): RecordCommand {
     "report.publish": ["classId", "term"],
     "result.save": ["studentId", "term", "subject", "marksEarned", "totalMarks", "feedback"],
     "result.publish": ["studentId", "term"], "result.delete": ["studentId", "term", "subject"],
+    "notice.audience": ["noticeId", "targets"],
     "attendance.save": ["classId", "date", "marks"],
     "report.save": ["studentId", "section", "subjectId", "rating", "ratings", "comment"],
   };
@@ -63,6 +64,21 @@ export function validateRecordCommand(value: unknown): RecordCommand {
   if (body.action === "report.publish") {
     text("classId");
     if (!/^\d{4}-T[1-3]$/.test(String(input.term))) throw Error("Choose a valid term.");
+  }
+  if (body.action === "notice.audience") {
+    text("noticeId");
+    if (!Array.isArray(input.targets) || !input.targets.length) throw Error("Choose at least one audience.");
+    if (input.targets.length > 200) throw Error("Too many audience entries.");
+    for (const target of input.targets) {
+      if (!target || typeof target !== "object") throw Error("Choose a valid audience.");
+      const { kind, refId } = target as { kind?: unknown; refId?: unknown };
+      if (typeof kind !== "string" || !(noticeTargetKinds as readonly string[]).includes(kind))
+        throw Error("Choose a valid audience.");
+      const named = ["class", "student", "teacher"].includes(kind);
+      const reference = refId === undefined ? "" : refId;
+      if (typeof reference !== "string" || reference.length > 200 || named === (reference.trim() === ""))
+        throw Error("Choose who this notice is for.");
+    }
   }
   if (body.action.startsWith("result.")) {
     text("studentId");

@@ -4,13 +4,17 @@ import type { StudentReport } from "./student-report";
 export type RecordRole = "Management" | "IT" | "Teacher";
 export type RecordKind = "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
   "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report" | "scan" | "fee-collection" | "student-fees" | "photo" |
-  "report-publications" | "published-report" | "term-results";
+  "report-publications" | "published-report" | "term-results" | "notices" | "notice-audience";
 export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save" | "report.publish" |
-  "result.save" | "result.publish" | "result.delete";
+  "result.save" | "result.publish" | "result.delete" | "notice.audience";
 export type RecordParams = Record<string, string | number>;
 export type Bootstrap = { revision: number; branches: Branch[]; personName: string | null;
   summary: { students: number; classes: number; teachers: number; registers: number; pending: number } };
-export type DashboardNotice = { id: string; title: string; content: string; date: string };
+export type DashboardNotice = { id: string; title: string; content: string; date: string;
+  audience?: string;
+  // For a parent: which of their children this notice is about, so the portal can
+  // show it on that child's record rather than in the family-wide list.
+  studentIds?: string[] };
 export type DashboardNotifications = { items: DashboardNotice[] };
 export type SearchRecord = { id: string; name: string; roll?: string; classId?: string; className?: string; campusName?: string;
   branchId?: string; teacherName?: string; studentCount?: number; status?: string; studentId?: string;
@@ -39,5 +43,10 @@ export type TermResult = { term: string; status: "Draft" | "Part published" | "P
   marksEarned: number; totalMarks: number; percentage: number | null; subjects: TermResultSubject[] };
 export type TermResults = { studentId: string; studentName: string; roll: string;
   className: string; terms: TermResult[] };
+export const noticeAudiences = ["whole_school", "all_families", "all_students", "all_staff"] as const;
+export const noticeTargetKinds = [...noticeAudiences, "class", "student", "teacher"] as const;
+export type NoticeTargetKind = typeof noticeTargetKinds[number];
+export type NoticeTarget = { kind: NoticeTargetKind; refId: string; name?: string };
+export type NoticeAudience = { noticeId: string; title: string; status: string; targets: NoticeTarget[] };
 export type ScanResult = { kind: "student" | "fee"; id: string };
 export type CommandResult = { revision: number; id: string; created: number; replayed?: boolean; receipt?: Receipt };

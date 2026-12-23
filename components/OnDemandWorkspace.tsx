@@ -13,6 +13,7 @@ import { SignedInName } from "./SignedInName";
 import { DashboardNotifications } from "./DashboardNotifications";
 import { AttendanceWorkspace } from "./AttendanceWorkspace";
 import { StudentReportsWorkspace } from "./StudentReports";
+import { NoticeBoardWorkspace } from "./NoticeBoard";
 import { ScanWorkspace } from "./ScanWorkspace";
 
 const loadLegacyManagement = () => import("./ManagementWorkspace").then(module => ({ default: module.ManagementWorkspace }));
@@ -42,7 +43,9 @@ const teacherSections = [
 export const itSectionNames = ["Teachers", "Students", "Attendance", "Approval center"];
 export const landingSection = (role: RecordRole) => role === "IT" ? itSectionNames[0] : "Dashboard";
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
-const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records"]);
+// Pages served by the records API. Everything else falls through to the legacy
+// whole-workspace screens.
+const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records", "Notice board"]);
 const roleName = (role: RecordRole) => role === "Management" ? "School Admin" : role;
 
 export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displayName }: {
@@ -145,7 +148,8 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
             <article><BookMarked size={24} /><div><strong>{data.summary.classes}</strong><span>Classes</span></div></article>
             <article><ClipboardCheck size={24} /><div><strong>{data.summary.registers} / {data.summary.classes}</strong><span>Registers saved today</span></div></article>
           </section>
-        </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
+        </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace />
+          : page === "Notice board" ? <NoticeBoardWorkspace role={role} /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
           onState={next => setViews(previous => ({ ...previous, [kind]: next }))} onChanged={bootstrap.refresh}
           initialRecordId={initialRecordId} />
           : <AttendanceWorkspace key={campus} campus={campus} onDirtyChange={setDirty} onChanged={bootstrap.refresh} />)}

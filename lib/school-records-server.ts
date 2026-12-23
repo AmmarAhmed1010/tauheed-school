@@ -1,8 +1,6 @@
 import "server-only";
-import { database, type Account } from "./supabase-server";
+import { type Account } from "./supabase-server";
 import type { RecordCommand, RecordKind, RecordParams } from "./school-records-types";
-import { dashboardNotices } from "./dashboard-notifications";
-import { today, type Notice } from "./management";
 
 export class RecordServiceError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -48,7 +46,7 @@ function identity(account: Account) {
 // Record queries a parent may run for a linked child. The database applies the
 // child scope; this list only stops unsupported kinds before they reach it.
 const parentKinds: RecordKind[] = ["student", "student-fees", "fee", "fee-collection",
-  "report-publications", "published-report", "term-results"];
+  "report-publications", "published-report", "term-results", "notifications", "notices"];
 
 // Identity for school_query_records, which accepts Parent and carries the linked
 // child scope. Every other procedure takes staff identity only.
@@ -74,19 +72,13 @@ export async function queryRecords(account: Account, kind: RecordKind, params: R
     if (account.role !== "Management") throw new RecordServiceError("Voucher access required.", 403);
     return procedure("school_student_fees", { p_school: "main", p_role: account.role, p_student: params.id || "" });
   }
-  if (kind === "notifications") {
-    if (account.role === "IT") return { items: [] };
-    if (account.role !== "Management" && account.role !== "Teacher") throw new RecordServiceError("School access required.", 403);
-    if (account.role === "Teacher") {
-      const teachers = await database(`school_teachers?school_id=eq.main&id=eq.${encodeURIComponent(account.person_id || "")}&status=neq.Inactive&select=id`);
-      if (!teachers.length) throw new RecordServiceError("Active teacher access required.", 403);
-    }
-    const day = today();
-    const query = new URLSearchParams({ school_id: "eq.main", status: "eq.Published", date: `lte.${day}`,
-      select: "id,title,content,audience,date,status", order: "date.desc,sort_index.asc", limit: "3" });
-    if (account.role === "Teacher") query.set("audience", 'in.("All staff","Whole school")');
-    const notices: Notice[] = await database("school_notices?" + query.toString());
-    return dashboardNotices(notices, account.role, day);
+  // Notice targeting is resolved in the database for every role, so the feed is
+  // the only reader. IT and the active-teacher rule are handled there too.
+  if (kind === "notifications" || kind === "notices")
+    return procedure("school_notice_feed", { ...caller(account), p_limit: kind === "notifications" ? 3 : 50 });
+  if (kind === "notice-audience") {
+    if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
+    return procedure("school_notice_audience", { p_school: "main", p_role: account.role, p_notice: params.id || "" });
   }
   if (kind === "student-report") {
     if (!["Management", "Teacher"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
@@ -113,6 +105,10 @@ export async function writeRecords(account: Account, actor: string, command: Rec
   if (command.action === "report.publish") {
     if (!["Management", "Teacher"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
     return procedure("school_publish_reports", { ...who, p_actor: actor, p_input: command.input });
+  }
+  if (command.action === "notice.audience") {
+    if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
+    return procedure("school_set_notice_audience", { p_school: "main", p_role: account.role, p_actor: actor, p_input: command.input });
   }
   if (command.action.startsWith("result.")) {
     if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);

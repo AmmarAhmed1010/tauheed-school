@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap, Grid2X2, LogOut, Settings, Wallet, Award, Clock3 } from "lucide-react";
 import { useRecordQuery } from "@/lib/records-client";
-import type { ReportPublications } from "@/lib/school-records-types";
+import type { DashboardNotice, DashboardNotifications as NoticeFeed, ReportPublications } from "@/lib/school-records-types";
 import { PublishedReportView } from "./StudentReports";
 import { ParentTermResults } from "./TermResults";
 import { termLabel } from "@/lib/student-report";
@@ -12,7 +12,6 @@ import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
 import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { DashboardNotifications } from "./DashboardNotifications";
-import { dashboardNotices } from "@/lib/dashboard-notifications";
 
 // The spec puts the library out of scope for parents.
 const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Report", "Results", "Fees", "Leave", "Notices"] as const;
@@ -88,7 +87,6 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
           {!displayName && onSettings && <button type="button" onClick={onSettings}>Set your name</button>}
         </div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" /></section>
         <DashboardNotifications role="Parent" pending={requests.filter(r => r.status === "Pending").length}
-          providedItems={dashboardNotices(data?.notices || [], undefined, M.today()).items}
           onNavigate={name => { setTab(name as Tab); setError(""); }} />
       </> : <><h1>Family workspace</h1><p className="scope-note">Choose a child to view their school information.</p></>}
       {!child ? <p className="scope-note">No active children are linked to this account. Contact the school administrator.</p> : <>
@@ -128,7 +126,7 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
             <button className="secondary" onClick={() => void voucher(f)}>Download voucher</button>
           </article>)}</div> : <p className="scope-note">No fee vouchers available.</p>)}
           {tab === "Fees" && error && <p role="alert">{error}</p>}
-          {tab === "Notices" && rows((data?.notices || []).map(n => ({ key: n.id, title: n.title, detail: n.content })))}
+          {tab === "Notices" && <ParentNotices childId={child.id} childName={child.name} />}
           {tab === "Leave" && <>
             <form className="management-form" onSubmit={leave}>
               <label className="field">From<input name="from" type="date" required /></label>
@@ -175,5 +173,28 @@ function ParentReportTab({ studentId }: { studentId: string }) {
           <PublishedReportView key={current} studentId={studentId} term={current} />
         </div>
       </>)}
+  </RecordFeedback>;
+}
+
+// Notices arrive already resolved against each notice's audience. One addressed
+// to a single child is shown against that child rather than to the whole family.
+function ParentNotices({ childId, childName }: { childId: string; childName: string }) {
+  const query = useRecordQuery<NoticeFeed>("notices", {});
+  const items = query.data?.items || [];
+  const forChild = items.filter(n => (n.studentIds || []).includes(childId));
+  const family = items.filter(n => !(n.studentIds || []).length);
+  function list(notices: DashboardNotice[]) {
+    return <div className="parent-records">{notices.map(n => <article key={n.id}>
+      <strong>{n.title}</strong><p>{n.content}</p>
+      <p className="scope-note">{M.dateLabel(n.date)}</p>
+    </article>)}</div>;
+  }
+  return <RecordFeedback {...query} onRetry={query.refresh}>
+    {query.data && (!items.length ? <p className="scope-note">No notices have been published for your family.</p> : <>
+      {!!forChild.length && <><h3>About {childName}</h3>{list(forChild)}</>}
+      {!!family.length && <><h3>For all families</h3>{list(family)}</>}
+      {!forChild.length && !family.length &&
+        <p className="scope-note">Notices for your other children appear on their records.</p>}
+    </>)}
   </RecordFeedback>;
 }
