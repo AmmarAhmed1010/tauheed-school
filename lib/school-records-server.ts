@@ -26,6 +26,14 @@ async function procedure(name: string, body: Record<string, unknown>) {
   return result;
 }
 
+// Monthly voucher generation. This runs from the scheduled route with no signed-in
+// user, so it carries School Admin authority and no actor.
+export async function generateMonthlyVouchers(forMonth: string) {
+  return procedure("school_generate_vouchers",
+    { p_school: "main", p_role: "Management", p_actor: null, p_month: forMonth }) as
+    Promise<{ revision: number; id: string; created: number }>;
+}
+
 export async function saveStudentPhoto(account: Account, actor: string, student: string, image: string | null, version: string) {
   if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
   return procedure("school_photo", { ...identity(account), p_student: student,
@@ -37,7 +45,24 @@ function identity(account: Account) {
   return { p_school: "main", p_role: account.role, p_person: account.person_id };
 }
 
+// Record queries a parent may run for a linked child. The database applies the
+// child scope; this list only stops unsupported kinds before they reach it.
+const parentKinds: RecordKind[] = ["student", "student-fees", "fee", "fee-collection"];
+
+// Identity for school_query_records, which accepts Parent and carries the linked
+// child scope. Every other procedure takes staff identity only.
+function caller(account: Account) {
+  if (!["Management", "IT", "Teacher", "Parent"].includes(account.role))
+    throw new RecordServiceError("School access required.", 403);
+  return { p_school: "main", p_role: account.role, p_person: account.person_id,
+    p_children: account.role === "Parent" ? [...new Set(account.student_ids || [])] : [] };
+}
+
 export async function queryRecords(account: Account, kind: RecordKind, params: RecordParams) {
+  if (account.role === "Parent") {
+    if (!parentKinds.includes(kind)) throw new RecordServiceError("Family access required.", 403);
+    return procedure("school_query_records", { ...caller(account), p_kind: kind, p_params: params });
+  }
   if (kind === "scan") return procedure("school_scan_lookup", { ...identity(account), p_code: params.code || "" });
   if (kind === "fee-collection") {
     if (account.role !== "Management") throw new RecordServiceError("Voucher access required.", 403);

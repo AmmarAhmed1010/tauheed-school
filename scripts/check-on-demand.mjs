@@ -9,7 +9,7 @@ import { validateRecordCommand } from "../lib/records-validation.ts";
 const db = new PGlite();
 try {
   await db.exec("create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key);");
-  for (const file of ["202612190001_school.sql", "202612200001_parent_roles.sql", "202612200002_master_schema.sql", "202612200003_master_functions.sql", "202612200004_on_demand_records.sql"])
+  for (const file of ["202612190001_school.sql", "202612200001_parent_roles.sql", "202612200002_master_schema.sql", "202612200003_master_functions.sql", "202612200004_on_demand_records.sql", "202612200008_parent_access.sql"])
     await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
   const seed = A.ensureAcademic(populateDemo(M.createManagementSeed({})));
   const actor = "00000000-0000-0000-0000-000000000001";
@@ -115,6 +115,24 @@ try {
   const editedClass = await command("class.update", { id: createdClass.id, name: "Updated class", branchId: seed.branches[0].id, teacherId: assignedTeacher.id }, subject.revision);
   assert.equal((await query("class", { id: createdClass.id })).record.name, "Updated class");
   await assert.rejects(command("class.create", { id: createdClass.id, name: "Updated class", branchId: seed.branches[0].id }, editedClass.revision), /already exists/);
+  // Parent scope: linked children only, and no staff listings.
+  const parentQuery = async (kind, params = {}, children = []) => (await db.query(
+    "select public.school_query_records('main','Parent',null,$1,$2::jsonb,$3::text[]) result",
+    [kind, JSON.stringify(params), children])).rows[0].result;
+  const linked = seed.students.find(s => s.status === "Active");
+  const unlinked = seed.students.find(s => s.status === "Active" && s.id !== linked.id);
+  const seen = await parentQuery("student", { id: linked.id }, [linked.id]);
+  assert.equal(seen.record.id, linked.id);
+  assert.ok(!("email" in seen.record) && !("note" in seen.record));
+  assert.ok(seen.class.id === linked.classId);
+  await assert.rejects(parentQuery("student", { id: unlinked.id }, [linked.id]), /Student not found/);
+  await assert.rejects(parentQuery("student", { id: linked.id }, []), /No linked children/);
+  await assert.rejects(parentQuery("student", { id: "missing" }, [linked.id]), /Student not found/);
+  for (const kind of ["students", "classes", "fees", "teachers", "bootstrap", "fee-summary"])
+    await assert.rejects(parentQuery(kind, {}, [linked.id]), /Access denied/);
+  const inactive = seed.students.find(s => s.status !== "Active");
+  if (inactive) await assert.rejects(parentQuery("student", { id: inactive.id }, [inactive.id]), /Student not found/);
+
   const final = await snapshot();
   assert.equal(final.data.students.length, seed.students.length + 1);
   assert.equal(final.data.classes.length, seed.classes.length + 1);
@@ -126,7 +144,7 @@ try {
     assert.throws(() => validateRecordCommand({ ...validPayment, input: { ...payment, amount } }));
   assert.throws(() => validateRecordCommand({ ...validPayment, input: { ...payment, students: [] } }), /Unexpected/);
   assert.throws(() => validateRecordCommand({ ...validPayment, input: { ...payment, date: "2026-02-30" } }), /valid date/);
-  assert.equal((await db.query("select has_function_privilege('authenticated','public.school_query_records(text,text,text,text,jsonb)','execute') allowed")).rows[0].allowed, false);
+  assert.equal((await db.query("select has_function_privilege('authenticated','public.school_query_records(text,text,text,text,jsonb,text[])','execute') allowed")).rows[0].allowed, false);
   assert.equal((await db.query("select public.school_read_workspace('role-demo') result")).rows[0].result.revision, 0);
-  console.log("Passed on-demand queries: one-character search, literal matching, bounded pagination, summary-only bootstrap, role isolation, scoped details, atomic payments/replays, attendance, fee issuance, conflicts and preservation of unloaded records.");
+  console.log("Passed on-demand queries: one-character search, literal matching, bounded pagination, summary-only bootstrap, role isolation, scoped details, atomic payments/replays, attendance, fee issuance, parent child scope, conflicts and preservation of unloaded records.");
 } finally { await db.close(); }

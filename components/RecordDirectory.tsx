@@ -8,7 +8,7 @@ import { Badge } from "./SchoolBadge";
 import { RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
 import { RecordModal } from "./RecordModal";
 import { ClassRecordDialog, FeeRecordDialog, StudentRecordDialog } from "./RecordDetails";
-import { ClassRecordForm, IssueFeesForm, StudentRecordForm } from "./RecordForms";
+import { ClassRecordForm, GenerateVouchersForm, IssueFeesForm, StudentRecordForm } from "./RecordForms";
 import { ClassPrintWorkspace } from "./ClassPrintWorkspace";
 
 export type DirectoryKind = "students" | "classes" | "fees";
@@ -48,7 +48,7 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
         if (!page.hasMore) break;
         if (rows.length >= 5000) throw Error("More than 5,000 matching records. Narrow the search or select a class before exporting.");
       }
-      const columns: (keyof SearchRecord)[] = kind === "fees" ? ["id", "name", "className", "roll", "month", "amount", "paid", "balance", "status"]
+      const columns: (keyof SearchRecord)[] = kind === "fees" ? ["id", "name", "className", "roll", "month", "dueDate", "amount", "paid", "balance", "status"]
         : kind === "students" ? ["id", "name", "className", "roll", "status"] : ["id", "name", "campusName", "teacherName", "studentCount"];
       const cell = (value: unknown) => '"' + (typeof value === "string" && /^[=+@\-\t\r]/.test(value) ? "'" : "") + String(value ?? "").replaceAll('"', '""') + '"';
       const text = [columns.map(cell).join(","), ...rows.map(row => columns.map(column => cell(row[column])).join(","))].join("\r\n");
@@ -66,6 +66,12 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
       {role === "Management" && <button type="button" className="primary" onClick={() => { setCreate(true); setMessage(""); }}><Plus size={18} />{addLabel}</button>}
     </div>
     {message && <p className="records-notice" role="status">{message}</p>}
+    {kind === "fees" && role === "Management" && <section className="records-query-panel">
+      <GenerateVouchersForm key={"generate:" + bootstrap.revision + ":" + formVersion} revision={bootstrap.revision} onReload={reloadForm}
+        onSaved={result => { setMessage(result.created
+          ? result.created + " monthly vouchers created. Existing vouchers were kept."
+          : "Every active student already has a voucher for that month."); changed(); }} />
+    </section>}
     {kind === "fees" && role === "Management" && <ClassPrintWorkspace mode="vouchers" />}
     {kind === "fees" && <RecordFeedback {...summary} onRetry={summary.refresh}>
       {summary.data && <><p className="scope-note">School totals · {state.month || "All fee months"}</p>
@@ -94,8 +100,11 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
           <span className="records-result-icon">{kind === "fees" ? <Wallet size={25} /> : <GraduationCap size={25} />}</span>
           <strong>{item.name}</strong><span>{kind === "classes" ? "Class" : `${item.className} · Roll ${item.roll}`}</span>
           {kind === "classes" ? <span>{item.teacherName || "No class teacher"} · {item.studentCount} students</span>
-            : kind === "fees" ? <><span>{item.month}</span><strong className="records-balance">{currency(item.balance || 0)}</strong><span>Balance remaining</span></> : null}
-          <footer>{item.status ? <Badge text={item.status} /> : <span>Open class</span>}<ChevronRight size={19} /></footer>
+            : kind === "fees" ? <><span>{item.month}{item.dueDate ? " · Due " + item.dueDate : ""}</span>
+              <strong className="records-balance">{currency(item.balance || 0)}</strong><span>Balance remaining</span></> : null}
+          <footer>{item.status ? <Badge text={item.status} /> : <span>Open class</span>}
+            {kind === "fees" && !!item.balance && !!item.dueDate && today() > item.dueDate && <Badge text="Overdue" />}
+            <ChevronRight size={19} /></footer>
         </button>)}</div>
         {result.data && (state.offset > 0 || result.data.hasMore) && <nav className="records-pagination" aria-label={`${title} result pages`}>
           <button className="secondary" disabled={!state.offset} onClick={() => update({ offset: Math.max(0, state.offset - 20) })}>Previous</button>

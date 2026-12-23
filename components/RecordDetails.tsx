@@ -2,13 +2,13 @@
 import { useState, type ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
 import { useRecordQuery, useSearchText } from "@/lib/records-client";
-import { balance, currency, dateLabel, type Branch } from "@/lib/management";
+import { balance, currency, dateLabel, feeStatus, overdue, paid, today, type Branch } from "@/lib/management";
 import type { ClassDetail, ClassItem, ClassItems, FeeCollection, FeeDetail, Receipt, RecordRole, SearchPage, SearchRecord, StudentDetail } from "@/lib/school-records-types";
 import type { Fee } from "@/lib/management";
 import { Badge } from "./SchoolBadge";
 import { RecordModal } from "./RecordModal";
 import { RecordFeedback, SearchInput } from "./RecordControls";
-import { ClassRecordForm, PaymentRecordForm, StudentRecordForm, SubjectRecordForm } from "./RecordForms";
+import { ClassRecordForm, PaymentRecordForm, ReversePaymentForm, StudentRecordForm, SubjectRecordForm } from "./RecordForms";
 import { StudentReportView } from "./StudentReports";
 import { StudentIdCard } from "./StudentIdCard";
 import { PaymentReceipt } from "./PaymentReceipt";
@@ -35,7 +35,10 @@ export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onRe
             <div><dt>Student ID</dt><dd>{student.id}</dd></div>
             <div><dt>Class</dt><dd>{query.data.class.name}</dd></div><div><dt>Roll number</dt><dd>{student.roll}</dd></div>
             <div><dt>Guardian</dt><dd>{student.guardian}</dd></div><div><dt>Guardian phone</dt><dd>{student.phone || "Not provided"}</dd></div>
-            {role === "Management" && <><div><dt>Contact email</dt><dd>{student.email || "Not provided"}</dd></div>
+            {role === "Management" && <><div><dt>Monthly fee</dt><dd>{student.monthlyFee === null || student.monthlyFee === undefined
+                ? "Not set — needed before vouchers are generated" : currency(student.monthlyFee)}</dd></div>
+              <div><dt>Admission date</dt><dd>{student.admissionDate ? dateLabel(student.admissionDate) : "Not recorded"}</dd></div>
+              <div><dt>Contact email</dt><dd>{student.email || "Not provided"}</dd></div>
               <div><dt>Notes</dt><dd>{student.note || "None"}</dd></div></>}
           </dl>
           {role !== "IT" && <StudentReportView id={id} />}
@@ -70,6 +73,7 @@ export function FeeRecordDialog({ id, onClose, onChanged, scanNext }: { id: stri
   const query = useRecordQuery<FeeDetail>("fee", { id });
   const collection = useRecordQuery<FeeCollection>("fee-collection", { id });
   const [payment, setPayment] = useState(false);
+  const [reversing, setReversing] = useState<{ id: string; amount: number } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [printing, setPrinting] = useState(false);
   const [message, setMessage] = useState("");
@@ -95,11 +99,13 @@ export function FeeRecordDialog({ id, onClose, onChanged, scanNext }: { id: stri
         <div className="management-detail">
           <h3>{query.data.student.name}</h3><p>{query.data.className} · Roll {query.data.student.roll} · {fee.month}</p>
           <dl><div><dt>Voucher number</dt><dd>{fee.scanCode || fee.id}</dd></div><div><dt>Total fee</dt><dd>{currency(fee.amount)}</dd></div>
-            <div><dt>Paid</dt><dd>{currency(fee.payments.reduce((n, item) => n + item.amount, 0))}</dd></div>
-            <div><dt>Outstanding</dt><dd>{currency(balance(fee))}</dd></div></dl>
+            <div><dt>Paid</dt><dd>{currency(paid(fee))}</dd></div>
+            <div><dt>Outstanding</dt><dd>{currency(balance(fee))}</dd></div>
+            <div><dt>Due date</dt><dd>{fee.dueDate ? dateLabel(fee.dueDate) : "Not set"}</dd></div>
+            <div><dt>Status</dt><dd><Badge text={feeStatus(fee)} />{overdue(fee, today()) && <Badge text="Overdue" />}</dd></div></dl>
           {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
           <div className="records-actions no-print">
-            {balance(fee) > 0 && !payment && <button className="primary" onClick={() => setPayment(true)}>Record payment</button>}
+            {balance(fee) > 0 && !payment && !reversing && <button className="primary" onClick={() => setPayment(true)}>Record payment</button>}
             <button className="secondary" onClick={() => void download()}><Download size={17} /> Download voucher</button>
             <button className="secondary" disabled={!fee.scanCode} onClick={() => setPrinting(true)}><Printer size={17} /> Print voucher</button>
             <button className="secondary" onClick={reload}>Refresh voucher</button>
@@ -108,7 +114,18 @@ export function FeeRecordDialog({ id, onClose, onChanged, scanNext }: { id: stri
           {balance(fee) <= 0 && <p role="status">This voucher is paid.</p>}
           <h3>Payment history</h3>
           {!fee.payments.length && <p>No payments recorded.</p>}
-          {fee.payments.map(item => <div className="history-line" key={item.id}><span>{dateLabel(item.date)}<small>{item.reference}</small></span><strong>{currency(item.amount)}</strong></div>)}
+          {fee.payments.map(item => <div className="history-line" key={item.id}>
+            <span>{dateLabel(item.date)}<small>{item.reference}</small>
+              {item.amount < 0 && <small>Reversal entry</small>}</span>
+            <strong>{currency(item.amount)}</strong>
+            {item.amount > 0 && !(collection.data?.reversals || []).includes(item.id) && !payment && !reversing &&
+              <button type="button" className="secondary no-print" onClick={() => { setReversing({ id: item.id, amount: item.amount }); setMessage(""); }}>Reverse</button>}
+            {item.amount > 0 && (collection.data?.reversals || []).includes(item.id) && <span className="scope-note">Reversed</span>}
+          </div>)}
+          {reversing && <ReversePaymentForm key={reversing.id} paymentId={reversing.id} amount={reversing.amount} revision={query.data.revision}
+            onReload={() => { setReversing(null); query.refresh(); collection.refresh(); }}
+            onSaved={() => { setReversing(null); setMessage("Payment reversed."); query.refresh(); collection.refresh(); onChanged(); }}
+            onCancel={() => setReversing(null)} />}
         </div>
         {payment && <PaymentRecordForm key={query.data.revision} feeId={id} balance={balance(fee)} revision={query.data.revision}
           onReload={reload} onSaved={result => { setPayment(false); setReceipt(result.receipt || null); setMessage("Payment recorded."); query.refresh(); collection.refresh(); onChanged(); }} />}

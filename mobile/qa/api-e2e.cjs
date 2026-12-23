@@ -178,7 +178,8 @@ async function main() {
   });
   await test("student creation, duplicate validation, fee issue and payment replay", async () => {
     let rev = (await snapshot("Management")).revision;
-    const student = { name: "QA Student", classId: "c1", roll: "99", guardian: "QA Guardian", phone: "03001234567" };
+    const student = { name: "QA Student", classId: "c1", roll: "99", guardian: "QA Guardian", phone: "03001234567",
+      monthlyFee: 5000, admissionDate: localDay() };
     const created = expect(await command("Management", rev, "student.create", student), 200);
     rev = created.revision;
     expect(await command("Management", rev, "student.create", student), 400);

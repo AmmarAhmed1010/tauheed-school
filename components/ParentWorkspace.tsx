@@ -115,7 +115,11 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
             actor={{ role: "Student", id: child.id }} initialStudentId={child.id} />}
           {tab === "Fees" && (fees.length ? <div className="parent-records">{fees.map(f => <article key={f.id}>
             <strong>{f.month}</strong>
-            <p>Fee PKR {f.amount} · Paid PKR {f.payments.reduce((n, p) => n + p.amount, 0)} · Balance PKR {M.balance(f)}</p>
+            <p>{M.currency(f.amount)} · Paid {M.currency(M.paid(f))} · Balance {M.currency(M.balance(f))}</p>
+            <p>{f.dueDate ? "Due " + M.dateLabel(f.dueDate) : "No due date set"} · {M.feeStatus(f)}
+              {M.overdue(f, M.today()) ? " · Overdue" : ""}</p>
+            {f.payments.map(p => <small key={p.id}>{M.dateLabel(p.date)} · {M.currency(p.amount)}
+              {p.amount < 0 ? " · Reversal" : ""} · {p.reference}</small>)}
             <button className="secondary" onClick={() => void voucher(f)}>Download voucher</button>
           </article>)}</div> : <p className="scope-note">No fee vouchers available.</p>)}
           {tab === "Fees" && error && <p role="alert">{error}</p>}

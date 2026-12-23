@@ -46,6 +46,7 @@ jobs:
       - run: npm run check:records
       - run: npm run check:student-id
       - run: npm run check:scan-payments
+      - run: npm run check:fees
       - run: npm run check:reports
       - run: node --test scripts/ci/*.test.mjs
       - run: npm run build

@@ -48,7 +48,8 @@ export function StudentRecordForm({ record, classroom, revision, campus, onSaved
     if (!selectedClass) { action.setError("Search for and select a class."); return; }
     const values = new FormData(event.currentTarget);
     const input = Object.fromEntries(["name", "roll", "guardian", "phone", "email", "note", "fatherName", "status"].map(key => [key, String(values.get(key) || "")]));
-    const saved = await action.send({ revision, action: record ? "student.update" : "student.create", input: { ...input, id: record?.id || "", classId: selectedClass.id } });
+    const saved = await action.send({ revision, action: record ? "student.update" : "student.create", input: { ...input, id: record?.id || "", classId: selectedClass.id,
+      monthlyFee: Number(values.get("monthlyFee")), admissionDate: String(values.get("admissionDate") || "") } });
     if (saved) onSaved(saved);
   }
   return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} submitLabel={record ? "Save student" : "Admit student"}>
@@ -59,6 +60,11 @@ export function StudentRecordForm({ record, classroom, revision, campus, onSaved
     <label className="field">Guardian name<input name="guardian" defaultValue={record?.guardian} maxLength={120} required /></label>
     <label className="field">Guardian phone<input name="phone" type="tel" defaultValue={record?.phone} maxLength={50} required /></label>
     <label className="field">School contact email (optional)<input name="email" type="email" defaultValue={record?.email} maxLength={200} /></label>
+    <label className="field">Monthly fee (PKR)<input name="monthlyFee" type="number" min="0" max="999999999999.99" step="0.01" required
+      defaultValue={record?.monthlyFee ?? ""} /></label>
+    <p className="scope-note">Include any agreed discount in this amount. Changing it affects later vouchers only.</p>
+    <label className="field">Admission date<input name="admissionDate" type="date" max={today()} required
+      defaultValue={record?.admissionDate ?? today()} /></label>
     <label className="field">Status<select name="status" defaultValue={record?.status || "Active"}><option>Active</option><option>Inactive</option></select></label>
     <label className="field">Notes (optional)<textarea name="note" defaultValue={record?.note} maxLength={2000} /></label>
   </FormFrame>;
@@ -111,20 +117,61 @@ export function PaymentRecordForm({ feeId, balance, revision, onSaved, onReload 
   feeId: string; balance: number; revision: number; onSaved: (result: CommandResult) => void; onReload: () => void;
 }) {
   const requestId = useRef(crypto.randomUUID());
+  const [amount, setAmount] = useState(String(balance));
   const action = useRecordCommand();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const saved = await action.send({ revision, action: "fee.pay", input: {
-      id: feeId, requestId: requestId.current, amount: balance, date: String(values.get("date")), reference: String(values.get("reference")),
+      id: feeId, requestId: requestId.current, amount: Number(amount), date: String(values.get("date")), reference: String(values.get("reference")),
     } });
     if (saved) onSaved(saved);
   }
   return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} title="Record a payment" submitLabel="Confirm payment">
-    <p className="receipt-total">Full outstanding balance · {currency(balance)}</p>
+    <p className="receipt-total">Outstanding balance · {currency(balance)}</p>
+    <label className="field">Amount received (PKR)<input name="amount" type="number" min="0.01" max={balance} step="0.01" required
+      value={amount} onChange={event => setAmount(event.target.value)} /></label>
+    <button type="button" className="secondary" onClick={() => setAmount(String(balance))}>Pay the full balance</button>
     <label className="field">Payment date<input name="date" type="date" defaultValue={today()} max={today()} required /></label>
     <label className="field">Payment method or receipt reference<input name="reference" maxLength={300} required /></label>
-    <p className="scope-note">The payment will be added to this voucher only.</p>
+    <p className="scope-note">A part payment leaves the remaining balance on this voucher.</p>
+  </FormFrame>;
+}
+
+export function ReversePaymentForm({ paymentId, amount, revision, onSaved, onReload, onCancel }: {
+  paymentId: string; amount: number; revision: number; onSaved: (result: CommandResult) => void; onReload: () => void; onCancel: () => void;
+}) {
+  const requestId = useRef(crypto.randomUUID());
+  const action = useRecordCommand();
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const saved = await action.send({ revision, action: "fee.reverse", input: {
+      paymentId, requestId: requestId.current, reason: String(values.get("reason")),
+    } });
+    if (saved) onSaved(saved);
+  }
+  return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} title="Reverse this payment" submitLabel="Confirm reversal">
+    <p className="receipt-total">Reversing {currency(amount)}</p>
+    <label className="field">Reason for the reversal<textarea name="reason" maxLength={500} required /></label>
+    <p className="scope-note">The original payment and its receipt are kept. A matching reversal is added to the history.</p>
+    <button type="button" className="secondary" onClick={onCancel}>Cancel reversal</button>
+  </FormFrame>;
+}
+
+export function GenerateVouchersForm({ revision, onSaved, onReload }: {
+  revision: number; onSaved: (result: CommandResult) => void; onReload: () => void;
+}) {
+  const action = useRecordCommand();
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const saved = await action.send({ revision, action: "fees.generate", input: { month: String(values.get("month")) } });
+    if (saved) onSaved(saved);
+  }
+  return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} title="Generate monthly vouchers" submitLabel="Generate vouchers">
+    <p className="scope-note">Creates one voucher for every active student with a saved monthly fee. Running it again creates nothing further.</p>
+    <label className="field">Fee month<input name="month" type="month" defaultValue={month()} required /></label>
   </FormFrame>;
 }
 

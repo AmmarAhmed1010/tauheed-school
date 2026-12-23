@@ -10,13 +10,17 @@ export function emptySchool(): A.SchoolData {
     academic: { homework: [], submissions: [], exams: [], marks: [], lessons: [] } };
 }
 
+// The saved monthly fee is School Admin information. IT has no fee access at
+// all, and teachers and parents read amounts from vouchers instead.
+const withoutFeeSetup = (s: M.Student): M.Student => { const rest = { ...s }; delete rest.monthlyFee; return rest; };
+
 export function viewSchool(d: A.SchoolData, account: Account): A.SchoolData {
   if (account.role === "Management") return d;
   const v = emptySchool();
   if (account.role === "Parent") {
     const ids = new Set(account.student_ids || []);
     v.students = d.students.filter(s => ids.has(s.id) && s.status === "Active")
-      .map(s => ({ ...s, email: "", phone: "", note: "" }));
+      .map(s => ({ ...withoutFeeSetup(s), email: "", phone: "", note: "" }));
     const active = new Set(v.students.map(s => s.id));
     const classIds = new Set(v.students.map(s => s.classId));
     v.classes = d.classes.filter(c => classIds.has(c.id));
@@ -46,7 +50,7 @@ export function viewSchool(d: A.SchoolData, account: Account): A.SchoolData {
   if (account.role === "IT") {
     v.branches = d.branches;
     v.teachers = d.teachers;
-    v.students = d.students;
+    v.students = d.students.map(withoutFeeSetup);
     v.classes = d.classes;
     v.registers = d.registers;
     v.requests = d.requests;
@@ -61,7 +65,7 @@ export function viewSchool(d: A.SchoolData, account: Account): A.SchoolData {
   const students = d.students.filter(s => classIds.has(s.classId));
   const studentIds = new Set(students.map(s => s.id));
   v.classes = classes;
-  v.students = students.map(s => ({ ...s, email: "", note: "" }));
+  v.students = students.map(s => ({ ...withoutFeeSetup(s), email: "", note: "" }));
   v.teachers = d.teachers.filter(t => classes.some(c => c.teacherId === t.id) ||
     d.subjects.some(s => classIds.has(s.classId) && s.teacherId === t.id) || t.id === id)
     .map(t => t.id === id ? t : { ...t, phone: "", email: "", note: "" });

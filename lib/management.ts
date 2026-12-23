@@ -32,6 +32,8 @@ export type Student = {
   scanCode?: string;
   fatherName?: string;
   email?: string;
+  monthlyFee?: number | null;
+  admissionDate?: string | null;
   id: string;
   name: string;
   classId: string;
@@ -60,6 +62,9 @@ export type Fee = {
   studentId: string;
   month: string;
   amount: number;
+  dueDate?: string | null;
+  // A reversal is stored as a negative entry against the same voucher, so a
+  // simple sum over payments stays correct.
   payments: { id: string; amount: number; date: string; reference: string }[];
 };
 export type Expense = {
@@ -153,6 +158,10 @@ export const round = (n: number) =>
 export const paid = (f: Fee) =>
   round(f.payments.reduce((n, p) => n + p.amount, 0));
 export const balance = (f: Fee) => round(f.amount - paid(f));
+export const feeStatus = (f: Fee) =>
+  balance(f) <= 0 ? "Paid" : paid(f) > 0 ? "Part paid" : "Unpaid";
+export const overdue = (f: Fee, day: string) =>
+  balance(f) > 0 && !!f.dueDate && day > f.dueDate;
 export function dateLabel(s: string) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",

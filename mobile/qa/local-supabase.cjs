@@ -44,7 +44,7 @@ const rpc = {
   school_commit_workspace: ["p_school:text", "p_revision:bigint", "p_data:jsonb", "p_actor:uuid"],
   school_find_teacher: ["p_email:text"],
   school_set_parent_children: ["p_user:uuid", "p_students:text[]"],
-  school_query_records: ["p_school:text", "p_role:text", "p_person:text", "p_kind:text", "p_params:jsonb"],
+  school_query_records: ["p_school:text", "p_role:text", "p_person:text", "p_kind:text", "p_params:jsonb", "p_children:text[]"],
   school_write_records: ["p_school:text", "p_role:text", "p_person:text", "p_actor:uuid", "p_revision:bigint", "p_action:text", "p_input:jsonb"],
   school_student_report: ["p_school:text", "p_role:text", "p_person:text", "p_student:text"],
   school_save_student_report: ["p_school:text", "p_role:text", "p_person:text", "p_actor:uuid", "p_version:bigint", "p_input:jsonb"],

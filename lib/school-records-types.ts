@@ -3,7 +3,7 @@ import type { Branch, ClassRoom, Fee, Mark, Student } from "./management";
 export type RecordRole = "Management" | "IT" | "Teacher";
 export type RecordKind = "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
   "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report" | "scan" | "fee-collection" | "student-fees" | "photo";
-export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fee.pay" | "attendance.save" | "report.save";
+export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save";
 export type RecordParams = Record<string, string | number>;
 export type Bootstrap = { revision: number; branches: Branch[]; personName: string | null;
   summary: { students: number; classes: number; teachers: number; registers: number; pending: number } };
@@ -11,7 +11,7 @@ export type DashboardNotice = { id: string; title: string; content: string; date
 export type DashboardNotifications = { items: DashboardNotice[] };
 export type SearchRecord = { id: string; name: string; roll?: string; classId?: string; className?: string; campusName?: string;
   branchId?: string; teacherName?: string; studentCount?: number; status?: string; studentId?: string;
-  month?: string; amount?: number; paid?: number; balance?: number };
+  month?: string; amount?: number; paid?: number; balance?: number; monthlyFee?: number | null; dueDate?: string | null };
 export type SearchPage = { items: SearchRecord[]; hasMore: boolean; revision: number };
 export type StudentDetail = { record: Student; class: ClassRoom; revision: number };
 export type FeeDetail = { record: Fee; student: Student; className: string; revision: number };
@@ -26,6 +26,6 @@ export type RecordCommand = { revision: number; action: RecordAction; input: Rec
 export type Receipt = { number: string; paymentId: string; feeId: string; voucher: string; studentName: string; className: string; roll: string;
   month: string; amount: number; reference: string; date: string; recordedAt: string; cashier: string; balance: number; otherDues: number;
   schoolAddress?: string; schoolPhone?: string; schoolEmail?: string };
-export type FeeCollection = { otherDues: number; receipts: Receipt[] };
+export type FeeCollection = { otherDues: number; receipts: Receipt[]; reversals: string[] };
 export type ScanResult = { kind: "student" | "fee"; id: string };
 export type CommandResult = { revision: number; id: string; created: number; replayed?: boolean; receipt?: Receipt };
