@@ -15,6 +15,7 @@ export function AccountSettings({ manage, displayName, onNameChange, onClose }: 
   const [children, setChildren] = useState<string[]>([]);
   const [editing, setEditing] = useState("");
   const [linkedChildren, setLinkedChildren] = useState<string[]>([]);
+  const [childSearch, setChildSearch] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [profileName, setProfileName] = useState(displayName || "");
@@ -81,14 +82,32 @@ export function AccountSettings({ manage, displayName, onNameChange, onClose }: 
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not update children."); }
     finally { setBusy(false); }
   }
+  // A school has hundreds of active students, so the list is searched rather
+  // than scrolled. Children already linked stay visible whatever the search says,
+  // so a search can never silently unlink one on save.
   function childPicker(value: string[], change: (ids: string[]) => void) {
+    const active = (data?.students || []).filter(s => s.status === "Active");
+    const className = (id: string) => data?.classes.find(c => c.id === id)?.name || "";
+    const needle = childSearch.trim().toLowerCase();
+    const matches = needle
+      ? active.filter(s => [s.name, s.roll, s.id, className(s.classId)]
+        .some(field => (field || "").toLowerCase().includes(needle)))
+      : active.slice(0, 20);
+    const shown = [...active.filter(s => value.includes(s.id)),
+      ...matches.filter(s => !value.includes(s.id))].slice(0, 60);
+    const entry = (s: typeof active[number]) => <label key={s.id}>
+      <input type="checkbox" checked={value.includes(s.id)} onChange={e =>
+        change(e.target.checked ? [...value, s.id] : value.filter(id => id !== s.id))} />
+      {" "}{s.name} · {className(s.classId)} · {s.roll}
+    </label>;
     return <fieldset className="field"><legend>Linked children</legend>
-      {data?.students.filter(s => s.status === "Active").map(s => <label key={s.id}>
-        <input type="checkbox" checked={value.includes(s.id)} onChange={e =>
-          change(e.target.checked ? [...value, s.id] : value.filter(id => id !== s.id))} />
-        {" "}{s.name} · {data.classes.find(c => c.id === s.classId)?.name} · {s.roll}
-      </label>)}
-      {!data?.students.length && <small>Add students, then link them to this parent account.</small>}
+      <label>Search students<input type="search" value={childSearch} placeholder="Name, roll or class"
+        onChange={e => setChildSearch(e.target.value)} /></label>
+      {shown.map(entry)}
+      {!active.length && <small>Add students, then link them to this parent account.</small>}
+      {!!active.length && !needle && active.length > shown.length &&
+        <small>Showing {shown.length} of {active.length} students. Search to find another.</small>}
+      {!!active.length && !!needle && !matches.length && <small>No student matches that search.</small>}
     </fieldset>;
   }
   return <Modal title="Account settings" onClose={onClose}>

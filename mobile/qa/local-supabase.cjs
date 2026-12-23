@@ -48,6 +48,22 @@ const rpc = {
   school_write_records: ["p_school:text", "p_role:text", "p_person:text", "p_actor:uuid", "p_revision:bigint", "p_action:text", "p_input:jsonb"],
   school_student_report: ["p_school:text", "p_role:text", "p_person:text", "p_student:text"],
   school_save_student_report: ["p_school:text", "p_role:text", "p_person:text", "p_actor:uuid", "p_version:bigint", "p_input:jsonb"],
+  school_publish_reports: ["p_school:text", "p_role:text", "p_person:text", "p_actor:uuid", "p_input:jsonb"],
+  school_write_term_result: ["p_school:text", "p_role:text", "p_actor:uuid", "p_version:bigint", "p_action:text", "p_input:jsonb"],
+  school_notice_feed: ["p_school:text", "p_role:text", "p_person:text", "p_children:text[]", "p_limit:integer"],
+  school_notice_audience: ["p_school:text", "p_role:text", "p_notice:text"],
+  school_set_notice_audience: ["p_school:text", "p_role:text", "p_actor:uuid", "p_input:jsonb"],
+  school_register_push_device: ["p_school:text", "p_user:uuid", "p_token:text", "p_platform:text"],
+  school_forget_push_device: ["p_school:text", "p_user:uuid", "p_token:text"],
+  school_push_due: ["p_school:text", "p_limit:integer"],
+  school_push_settle: ["p_school:text", "p_ids:bigint[]", "p_error:text"],
+  school_forget_push_tokens: ["p_school:text", "p_tokens:text[]"],
+  school_generate_vouchers: ["p_school:text", "p_role:text", "p_actor:uuid", "p_month:text"],
+  school_fee_collection: ["p_school:text", "p_role:text", "p_fee:text"],
+  school_student_fees: ["p_school:text", "p_role:text", "p_student:text"],
+  school_scan_lookup: ["p_school:text", "p_role:text", "p_person:text", "p_code:text"],
+  school_photo: ["p_school:text", "p_role:text", "p_person:text", "p_student:text", "p_image:text",
+    "p_remove:boolean", "p_version:text", "p_actor:uuid"],
 };
 const tables = ["school_accounts", "parent_children", "school_teachers", "school_notices"];
 const ident = s => {

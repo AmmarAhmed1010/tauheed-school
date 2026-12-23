@@ -10,7 +10,7 @@ The Android release build was exercised on three emulators using a separate QA a
 | --- | --- |
 | Android navigation | 32 role-specific screens passed across Teacher, Parent, School Admin and IT |
 | Desktop browser | 46 checks passed across sign-in, navigation, attendance and student search |
-| API integration | 13 checks covering authentication, role scope, shared records, mutations, conflict handling and account administration |
+| API integration | 17 checks covering authentication, role scope, shared records, mutations, conflict handling, account administration, partial payments and reversal, parent record linking, report publication, notice targeting and push device registration |
 | Cross-device sync | A teacher attendance change appeared automatically on the parent and admin emulators. A parent leave request reached admin approval and the updated status appeared on the parent emulator |
 | Local checks | Root type checks, domain checks and lint passed. Mobile type checks, lint and domain checks passed |
 | Android release package | Rebuilt with the accessibility fix. Verified the existing signing certificate, application ID, ARM64 and x86_64 support, and production API origin |

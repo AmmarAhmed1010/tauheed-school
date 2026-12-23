@@ -278,9 +278,39 @@ that generates vouchers. Attendance saves never block on delivery.
 
 Both Absent and Late push to parents, since both are actionable for a parent.
 
-## Phase 7 — Tests
+## Phase 7 — Tests — done
 
 Web application only, per the agreed scope.
+
+The end-to-end suite runs against the real Next routes on the PGlite adapter:
+17 of 17 pass. Four things had to change in the harness itself, and each was a
+gap rather than a preference.
+
+`local-supabase.cjs` only declared a handful of procedures, so every RPC added
+since it was written — fee collection, student fees, photos, scan lookup, and
+everything from Phases 1 to 6 — returned 404 and surfaced as a 503. All of them
+are registered now.
+
+The exam test was asserting that retired mutations still succeed. It now asserts
+they are refused, which is the behaviour Phase 3 introduced.
+
+One pre-existing test sent an incomplete student payload as IT and expected 403.
+The request validator runs before the role check, so Phase 1's required monthly
+fee turned that into a 400. The test now sends a full payload, so it is the role
+and not the shape that is refused.
+
+A parent has no list-children query; the portal reads them from the role-filtered
+snapshot, and the suite now does the same.
+
+The fixtures live in the adapter's in-memory database, so the suite must be run
+against a freshly started adapter. A second run against the same adapter fails
+on counts, which is the harness working as intended, not a regression.
+
+The two defects listed below were checked. The stale `student_ids` column is
+already kept in step by `school_set_parent_children`, which migration 005 made
+its only writer, so nothing was needed there. The linked-children picker has
+been given a search, and children already linked stay visible whatever the
+search says, so a search can never silently unlink one on save.
 
 - `scripts/check-fees.mjs` on PGlite: partial payment, overpayment rejection,
   reversal, due dates and Overdue, generation idempotency on retry, and the
