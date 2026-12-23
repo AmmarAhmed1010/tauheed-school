@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import * as M from "@/lib/management";
 import * as A from "@/lib/academic";
-import { ExamPlanner, ExamMarksPage } from "./ExamWorkspace";
 import { ClassDetail } from "./SchoolDetails";
 import {
   SchoolRecords,
@@ -35,7 +34,6 @@ import {
 } from "./SchoolVisuals";
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
 import type { LoginRole } from "./LoginScreen";
-import { ResultCardsWorkspace } from "./ResultCards";
 import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -43,8 +41,6 @@ const teacherPages = [
   { name: "My students", icon: GraduationCap },
   { name: "Attendance", icon: ClipboardCheck },
   { name: "Homework", icon: BookOpen },
-  { name: "Exam management", icon: FileText },
-  { name: "Result cards", icon: BookMarked },
   { name: "Reports", icon: Users },
   { name: "Books", icon: Library },
   { name: "Leave requests", icon: CalendarDays },
@@ -60,8 +56,6 @@ const studentPages = [
   { name: "Books", icon: Library },
   { name: "Leave", icon: FileText },
   { name: "Attendance", icon: ClipboardCheck },
-  { name: "Exams", icon: GraduationCap },
-  { name: "Result card", icon: BookMarked },
   { name: "Fees", icon: Wallet },
   { name: "Calendar", icon: CalendarDays },
   { name: "Notice board", icon: Bell },
@@ -80,13 +74,12 @@ type Row = {
 type Target = {
   kind:
     | "homework"
-    | "exam"
     | "leave"
     | "book-request"
     | "profile"
     | "submission"
     | "grade"
-    | "exam-mark";
+
   id?: string;
   studentId?: string;
   returnTo?: string;
@@ -265,82 +258,7 @@ function portalRows(
         ],
       };
     });
-  if (page === "Exam management")
-    return d.academic.exams
-      .filter(
-        (e) =>
-          (e.teacherId === actor.id || e.createdBy === actor.id) &&
-          classes.some((c) => c.id === e.classId),
-      )
-      .map((e) => ({
-        id: e.id,
-        kind: "exam",
-        title: e.title,
-        info: `${e.subject} · ${cl(e.classId)} · ${M.dateLabel(e.date)}`,
-        extra: `${d.academic.marks.filter((m) => m.examId === e.id).length} marks entered`,
-        status: A.examStatus(e),
-        fields: [
-          ["Class", cl(e.classId)],
-          ["Subject", e.subject],
-          ["Exam date", M.dateLabel(e.date)],
-          ["Location", e.location],
-          ["Total marks", String(e.maxMarks)],
-          ["Passing marks", String(A.passingMarks(e))],
-        ],
-      }));
-  if (page === "Exams")
-    return A.studentExams(d, actor.id).map(({ exam: e, mark }) => ({
-      id: e.id,
-      kind: "student-exam",
-      title: e.title,
-      info: `${e.subject} · ${M.dateLabel(e.date)}`,
-      extra: mark ? `${mark.score} / ${e.maxMarks}` : e.location,
-      status: e.published
-        ? mark
-          ? "Result published"
-          : "Result unavailable"
-        : e.date > M.today()
-          ? "Upcoming"
-          : "Awaiting results",
-      fields: [
-        ["Subject", e.subject],
-        ["Class", cl(e.classId)],
-        ["Date", M.dateLabel(e.date)],
-        ["Location", e.location],
-        ["Total marks", String(e.maxMarks)],
-        ["Passing marks", String(A.passingMarks(e))],
-        ...(mark
-          ? [
-              [
-                "Result",
-                mark.score >= A.passingMarks(e) ? "Pass" : "Fail",
-              ] as [string, string],
-            ]
-          : []),
-        ...(mark
-          ? ([
-              ["Marks", `${mark.score} / ${e.maxMarks}`],
-              ["Feedback", mark.feedback || "—"],
-            ] as [string, string][])
-          : []),
-      ],
-    }));
   if (page === "Academic record") {
-    const exams = A.studentExams(d, actor.id)
-      .filter((e) => e.mark)
-      .map(({ exam: e, mark }) => ({
-        id: e.id,
-        kind: "student-exam",
-        title: e.title,
-        info: `${e.subject} · ${M.dateLabel(e.date)}`,
-        extra: "Exam result",
-        status: `${mark!.score} / ${e.maxMarks}`,
-        fields: [
-          ["Date", M.dateLabel(e.date)],
-          ["Marks", `${mark!.score} / ${e.maxMarks}`],
-          ["Feedback", mark!.feedback || "—"],
-        ] as [string, string][],
-      }));
     const homework = ownHomeworks.flatMap((h) => {
       const s = d.academic.submissions.find(
         (s) =>
@@ -366,7 +284,7 @@ function portalRows(
           ]
         : [];
     });
-    return [...exams, ...homework];
+    return homework;
   }
   if (page === "Books")
     return d.books.map((b) => {
@@ -588,9 +506,7 @@ export function PortalWorkspace({
           [path, q] = route.split("?");
         setPersonId(lockedPersonId || "");
         setPage(
-          (role === "Student" && path.split("/")[1] === "academic-record"
-            ? "Result card"
-            : menu.find((p) => slug(p.name) === path.split("/")[1])?.name) ||
+          menu.find((p) => slug(p.name) === path.split("/")[1])?.name ||
             "Dashboard",
         );
         setSearch("");
@@ -698,13 +614,11 @@ export function PortalWorkspace({
     role === "Teacher"
       ? page === "Homework"
         ? "homework"
-        : page === "Exam management"
-          ? "exam"
-          : page === "Leave requests"
-            ? "leave"
-            : page === "Request management"
-              ? "book-request"
-              : undefined
+        : page === "Leave requests"
+          ? "leave"
+          : page === "Request management"
+            ? "book-request"
+            : undefined
       : page === "Leave"
         ? "leave"
         : undefined;
@@ -736,10 +650,7 @@ export function PortalWorkspace({
         </>}
         <div className="content">
           {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
-          {page !== "Dashboard" && !(
-            (page === "My classes" || page === "Exam management") &&
-            selected
-          ) && (
+          {page !== "Dashboard" && !(page === "My classes" && selected) && (
             <>
               <div className="pagehead">
                 <div>
@@ -760,19 +671,17 @@ export function PortalWorkspace({
                           ? role === "Teacher"
                             ? "Set work, review responses and share marks with your students."
                             : "Read your assignments, submit a response and view teacher feedback."
-                          : page === "Exam management"
-                            ? "Schedule exams, enter marks and publish results when complete."
-                            : page === "Attendance"
-                              ? role === "Teacher"
-                                ? "Registers for your assigned classes only."
-                                : "Your attendance from registers saved by teachers and Management."
-                              : page === "Books"
-                                ? "Shared school catalogue. The library office manages issuing and returns."
-                                : page === "Notice board"
-                                  ? "Published announcements for your audience."
-                                  : page === "My profile"
-                                    ? "Your details from the shared school record."
-                                    : "Your records and information from the school workspace."}
+                          : page === "Attendance"
+                            ? role === "Teacher"
+                              ? "Registers for your assigned classes only."
+                              : "Your attendance from registers saved by teachers and Management."
+                            : page === "Books"
+                              ? "Shared school catalogue. The library office manages issuing and returns."
+                              : page === "Notice board"
+                                ? "Published announcements for your audience."
+                                : page === "My profile"
+                                  ? "Your details from the shared school record."
+                                  : "Your records and information from the school workspace."}
                   </p>
                 </div>
                 {action && (
@@ -783,11 +692,9 @@ export function PortalWorkspace({
                     <Plus size={17} />
                     {action === "homework"
                       ? "Set homework"
-                      : action === "exam"
-                        ? "Schedule exam"
-                        : action === "book-request"
-                          ? "Request books"
-                          : "Apply for leave"}
+                      : action === "book-request"
+                        ? "Request books"
+                        : "Apply for leave"}
                   </button>
                 )}
               </div>
@@ -803,16 +710,6 @@ export function PortalWorkspace({
               No active {role.toLowerCase()} record is available. Create or
               activate one in Management.
             </Empty>
-          ) : page === "Exam management" && selected && role === "Teacher" ? (
-            <ExamMarksPage
-              key={selected.id}
-              data={data}
-              actor={actor}
-              examId={selected.id}
-              onBack={() => go("Exam management")}
-              commit={commit}
-              error={error}
-            />
           ) : page === "My classes" && selected ? (
             <ClassDetail
               key={selected.id}
@@ -820,8 +717,6 @@ export function PortalWorkspace({
               id={selected.id}
               onBack={() => go("My classes")}
             />
-          ) : page === "Result card" || page === "Result cards" ? (
-            <ResultCardsWorkspace data={data} actor={actor} />
           ) : page === "Dashboard" ? (
             <PortalDashboard data={data} actor={actor} go={go} />
           ) : page === "My profile" ? (
@@ -961,7 +856,7 @@ export function PortalWorkspace({
                   role={role}
                   actorId={actor.id}
                   onOpen={(id) => {
-                    if (page === "My classes" || page === "Exam management")
+                    if (page === "My classes")
                       window.location.hash = `teacher/${slug(page)}?person=${encodeURIComponent(actor.id)}&record=${encodeURIComponent(id)}`;
                     setDetail(id);
                     setError("");
@@ -981,27 +876,7 @@ export function PortalWorkspace({
           </footer>
         </div>
       </MainTag>
-      {data && target?.kind === "exam" && (
-        <Modal
-          title="Schedule an exam"
-          onClose={() => {
-            setTarget(null);
-            setError("");
-          }}
-        >
-          <ExamPlanner
-            data={data}
-            actor={actor}
-            commit={commit}
-            error={error}
-            onClose={() => {
-              setTarget(null);
-              setError("");
-            }}
-          />
-        </Modal>
-      )}
-      {data && target && target.kind !== "exam" && (
+      {data && target && (
         <PortalForm
           key={personId + target.kind + (target.id || "")}
           data={data}
@@ -1016,16 +891,12 @@ export function PortalWorkspace({
           }}
         />
       )}
-      {data &&
-        selected &&
-        page !== "My classes" &&
-        page !== "Exam management" && (
+      {data && selected && page !== "My classes" && (
           <PortalDetail
             key={personId + selected.kind + selected.id}
             data={data}
             actor={actor}
             row={selected}
-            commit={commit}
             open={open}
             error={error}
             onClose={() => {
@@ -1057,7 +928,7 @@ function PortalDashboard({ data, actor, go }: {
   const classes = A.teacherClasses(data, actor.id);
   const sections = teacher ? teacherPages : studentPages;
   const mainNames = teacher
-    ? ["My classes", "My students", "Attendance", "Homework", "Exam management", "Result cards", "Leave requests", "Calendar", "Notice board", "My profile"]
+    ? ["My classes", "My students", "Attendance", "Homework", "Reports", "Leave requests", "Calendar", "Notice board", "My profile"]
     : ["Timetable", "Homework", "Attendance", "Result card", "Fees", "Leave", "Calendar", "Notice board", "My profile"];
   const main = sections.filter(section => mainNames.includes(section.name));
   const extra = sections.filter(section => section.name !== "Dashboard" && !mainNames.includes(section.name));
@@ -1196,14 +1067,6 @@ function PortalForm({
     homework = d.academic.homework.find(
       (h) => h.id === (t.kind === "grade" ? submission?.homeworkId : t.id),
     ),
-    exam = d.academic.exams.find((e) => e.id === t.id),
-    examStudents = d.students.filter(
-      (s) => s.classId === exam?.classId && s.status === "Active",
-    );
-  const initialStudent = t.studentId || examStudents[0]?.id || "",
-    existingMark = d.academic.marks.find(
-      (m) => m.examId === exam?.id && m.studentId === initialStudent,
-    ),
     ownSubmission = d.academic.submissions.find(
       (s) => s.homeworkId === t.id && s.studentId === a.id,
     );
@@ -1214,39 +1077,17 @@ function PortalForm({
     date: M.today(),
     from: M.today(),
     to: M.today(),
-    maxMarks: t.kind === "exam" ? "100" : "10",
+    maxMarks: "10",
     bookId: t.kind === "book-request" && t.id ? t.id : d.books[0]?.id || "",
     copies: "1",
     phone: teacher?.phone || "",
     email: teacher?.email || "",
     text: ownSubmission?.text || "",
-    score:
-      t.kind === "grade"
-        ? submission?.score === undefined
-          ? ""
-          : String(submission.score)
-        : existingMark?.score === undefined
-          ? ""
-          : String(existingMark.score),
-    feedback:
-      t.kind === "grade"
-        ? submission?.feedback || ""
-        : existingMark?.feedback || "",
-    studentId: initialStudent,
+    score: submission?.score === undefined ? "" : String(submission.score),
+    feedback: submission?.feedback || "",
   });
   const set = (key: string, value: string) =>
     setValues((old) => {
-      if (key === "studentId" && t.kind === "exam-mark") {
-        const m = d.academic.marks.find(
-          (m) => m.examId === exam?.id && m.studentId === value,
-        );
-        return {
-          ...old,
-          studentId: value,
-          score: m?.score === undefined ? "" : String(m.score),
-          feedback: m?.feedback || "",
-        };
-      }
       return { ...old, [key]: value };
     });
   const classField: Field = {
@@ -1256,11 +1097,11 @@ function PortalForm({
       options: classes.map((c) => ({ value: c.id, label: c.name })),
     },
     fields: Field[] = [];
-  if (t.kind === "homework" || t.kind === "exam") {
+  if (t.kind === "homework") {
     fields.push(
       {
         key: "title",
-        label: t.kind === "homework" ? "Homework title" : "Exam title",
+        label: "Homework title",
         required: true,
       },
       classField,
@@ -1275,21 +1116,15 @@ function PortalForm({
         required: true,
       },
     );
-    if (t.kind === "homework")
-      fields.push(
-        { key: "due", label: "Due date", type: "date", required: true },
-        {
-          key: "instructions",
-          label: "Instructions",
-          type: "textarea",
-          required: true,
-        },
-      );
-    else
-      fields.push(
-        { key: "date", label: "Exam date", type: "date", required: true },
-        { key: "location", label: "Room / location", required: true },
-      );
+    fields.push(
+      { key: "due", label: "Due date", type: "date", required: true },
+      {
+        key: "instructions",
+        label: "Instructions",
+        type: "textarea",
+        required: true,
+      },
+    );
   }
   if (t.kind === "leave")
     fields.push(
@@ -1335,26 +1170,14 @@ function PortalForm({
       type: "textarea",
       required: true,
     });
-  if (t.kind === "exam-mark")
-    fields.push({
-      key: "studentId",
-      label: "Student",
-      required: true,
-      options: examStudents.map((s) => ({
-        value: s.id,
-        label: `${s.name} · Roll ${s.roll}`,
-      })),
-    });
-  if (t.kind === "grade" || t.kind === "exam-mark")
+  if (t.kind === "grade")
     fields.push(
       {
         key: "score",
-        label: `Marks (out of ${t.kind === "grade" ? homework?.maxMarks : exam?.maxMarks})`,
+        label: `Marks (out of ${homework?.maxMarks})`,
         type: "number",
         min: "0",
-        max: String(
-          (t.kind === "grade" ? homework?.maxMarks : exam?.maxMarks) || 0,
-        ),
+        max: String(homework?.maxMarks || 0),
         step: ".01",
         required: true,
       },
@@ -1367,13 +1190,11 @@ function PortalForm({
     );
   const titles = {
     homework: "Set homework",
-    exam: "Schedule an exam",
     leave: "Apply for leave",
     "book-request": "Request library books",
     profile: "Edit your contact details",
     submission: ownSubmission ? "Update your response" : "Submit homework",
     grade: "Review homework",
-    "exam-mark": "Enter exam marks",
   };
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1389,16 +1210,6 @@ function PortalForm({
           due: v("due"),
           maxMarks: n("maxMarks"),
           instructions: v("instructions"),
-        });
-    else if (t.kind === "exam")
-      fn = (data) =>
-        A.createExam(data, a, {
-          title: v("title"),
-          classId: v("classId"),
-          subject: v("subject"),
-          date: v("date"),
-          maxMarks: n("maxMarks"),
-          location: v("location"),
         });
     else if (t.kind === "leave" || t.kind === "book-request")
       fn = (data) =>
@@ -1423,39 +1234,25 @@ function PortalForm({
         });
     else if (t.kind === "submission")
       fn = (data) => A.submitHomework(data, a, t.id!, v("text"));
-    else if (t.kind === "grade")
-      fn = (data) => A.gradeHomework(data, a, t.id!, n("score"), v("feedback"));
     else
-      fn = (data) =>
-        A.recordExamMark(
-          data,
-          a,
-          t.id!,
-          v("studentId"),
-          n("score"),
-          v("feedback"),
-        );
+      fn = (data) => A.gradeHomework(data, a, t.id!, n("score"), v("feedback"));
     const message =
       t.kind === "grade"
         ? "Review saved. The student can now see their marks and feedback."
-        : t.kind === "exam-mark"
-          ? "Marks saved privately. Publish the exam when every student is marked."
-          : t.kind === "submission"
-            ? "Response submitted to your teacher."
-            : t.kind === "leave" || t.kind === "book-request"
-              ? "Request sent to Management for review."
-              : t.kind === "profile"
-                ? "Contact details updated in the school record."
-                : "Record saved and available to the assigned class.";
+        : t.kind === "submission"
+          ? "Response submitted to your teacher."
+          : t.kind === "leave" || t.kind === "book-request"
+            ? "Request sent to Management for review."
+            : t.kind === "profile"
+              ? "Contact details updated in the school record."
+              : "Record saved and available to the assigned class.";
     if (commit(fn, message)) onClose();
   }
   return (
     <Modal title={titles[t.kind]} onClose={onClose}>
       <form className="management-form" onSubmit={submit}>
         <ErrorMessage error={error} />
-        {(t.kind === "homework" ||
-          t.kind === "exam" ||
-          t.kind === "book-request") &&
+        {(t.kind === "homework" || t.kind === "book-request") &&
           !classes.length && (
             <p className="form-help">
               Ask Management to assign you a class before creating this record.
@@ -1481,12 +1278,6 @@ function PortalForm({
             </strong>
             <p className="response-text">{submission.text}</p>
           </div>
-        )}
-        {t.kind === "exam-mark" && exam && (
-          <p className="form-help">
-            {exam.title} · Marks remain hidden from students until you publish
-            the completed exam.
-          </p>
         )}
         {t.kind === "leave" && (
           <p className="form-help">
@@ -1560,7 +1351,6 @@ function PortalDetail({
   data: d,
   actor: a,
   row: r,
-  commit,
   open,
   error,
   onClose,
@@ -1568,7 +1358,6 @@ function PortalDetail({
   data: A.SchoolData;
   actor: A.Actor;
   row: Row;
-  commit: Commit;
   open: (t: Target) => void;
   error: string;
   onClose: () => void;
@@ -1577,10 +1366,6 @@ function PortalDetail({
     h =
       r.kind === "homework"
         ? d.academic.homework.find((h) => h.id === r.id)
-        : undefined,
-    exam =
-      r.kind === "exam"
-        ? d.academic.exams.find((e) => e.id === r.id)
         : undefined,
     submissions = h
       ? d.academic.submissions.filter(
@@ -1674,66 +1459,6 @@ function PortalDetail({
                 >
                   <Plus size={16} />
                   {submissions.length ? "Update response" : "Submit response"}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-        {exam && (
-          <>
-            <h3>Class marks</h3>
-            <p className="scope-note">
-              {exam.published
-                ? "Published results are locked. Students see only their own result."
-                : "Enter marks for every active student. Scores stay private until published."}
-            </p>
-            {d.students
-              .filter(
-                (s) => s.classId === exam.classId && s.status === "Active",
-              )
-              .map((s) => {
-                const mark = d.academic.marks.find(
-                  (m) => m.examId === exam.id && m.studentId === s.id,
-                );
-                return (
-                  <div className="portal-mark" key={s.id}>
-                    <span>
-                      <b>{s.name}</b>
-                      <small>Roll {s.roll}</small>
-                    </span>
-                    <strong>
-                      {mark ? `${mark.score} / ${exam.maxMarks}` : "Not marked"}
-                    </strong>
-                    {!exam.published && (
-                      <button
-                        className="secondary"
-                        onClick={() =>
-                          open({
-                            kind: "exam-mark",
-                            id: exam.id,
-                            studentId: s.id,
-                          })
-                        }
-                      >
-                        {mark ? "Edit marks" : "Enter marks"}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            {!exam.published && (
-              <div className="dialog-actions">
-                <button
-                  className="primary"
-                  onClick={() =>
-                    commit(
-                      (data) => A.publishExam(data, a, exam.id),
-                      "Exam results published. Students can now see their own marks.",
-                    )
-                  }
-                >
-                  <Check size={16} />
-                  Publish results
                 </button>
               </div>
             )}

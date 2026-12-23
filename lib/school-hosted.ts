@@ -204,23 +204,16 @@ export function applyPortal(d: A.SchoolData, account: Account, proposed: A.Schoo
   if (sub) return A.gradeHomework(d, actor, sub.id, sub.score!, sub.feedback);
   const reg = [...additions(before.registers, proposed.registers), ...edits(before.registers, proposed.registers)][0];
   if (reg) return A.saveTeacherRegister(d, actor, reg.classId, reg.date, reg.marks);
-  const newExams = additions(before.academic.exams, proposed.academic.exams);
-  if (newExams.length) {
-    const e = newExams[0];
-    return A.scheduleExamPapers(d, actor, { title: e.title, classId: e.classId, location: e.location,
-      papers: newExams.map(x => ({ subjectId: x.subjectId!, date: x.date,
-        maxMarks: x.maxMarks, passingMarks: A.passingMarks(x) })) });
-  }
-  const changedExam = edits(before.academic.exams, proposed.academic.exams).find(e => e.published);
-  if (changedExam) return A.publishExam(d, actor, changedExam.id);
+  // Exams and marks are retired. The rows stay as academic history, but a write
+  // to them is refused here as well as hidden from the navigation, so removing
+  // the menu is not the only thing stopping it.
   const markKey = (m: A.ExamMark) => m.examId + ":" + m.studentId;
   const oldMarks = new Map(before.academic.marks.map(m => [markKey(m), m]));
-  const marks = proposed.academic.marks.filter(m => !equal(m, oldMarks.get(markKey(m))));
-  if (marks.length) {
-    let next = d;
-    for (const m of marks) next = A.recordExamMark(next, actor, m.examId, m.studentId, m.score, m.feedback);
-    return next;
-  }
+  if (additions(before.academic.exams, proposed.academic.exams).length
+    || edits(before.academic.exams, proposed.academic.exams).length
+    || proposed.academic.marks.some(m => !equal(m, oldMarks.get(markKey(m))))
+    || proposed.academic.marks.length !== before.academic.marks.length)
+    throw Error("Examinations have been replaced by term results, which School Admin enters.");
   throw Error("This change is not permitted.");
 }
 

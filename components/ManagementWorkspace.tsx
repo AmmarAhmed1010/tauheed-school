@@ -21,7 +21,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Download,
-  FileText,
   GraduationCap,
   LayoutDashboard,
   Library,
@@ -40,10 +39,8 @@ import { SchoolRecords, ExpenseChart } from "./SchoolVisuals";
 import { sectionLabel, WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { ClassDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
-import { ResultCardsWorkspace } from "./ResultCards";
 import { roleLabel, type LoginRole } from "./LoginScreen";
 import { hostedSnapshot, schoolStorage as schoolRecords } from "@/lib/hosted-client";
-import * as A from "@/lib/academic";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -55,8 +52,6 @@ const pages = [
   { name: "Approval center", icon: ShieldCheck },
   { name: "Notice board", icon: Bell },
   { name: "Fee collection", icon: Wallet },
-  { name: "Result cards", icon: BookMarked },
-  { name: "Exams", icon: FileText },
   { name: "Library", icon: Library },
   { name: "Expenses", icon: Activity },
 ];
@@ -84,9 +79,6 @@ const descriptions: Record<string, string> = {
   Calendar: "School events and dates, in chronological order.",
   Teachers: "Teaching staff and contact details.",
   Students: "Admissions, class placement and guardian contacts.",
-  "Result cards":
-    "Published subject results, student report cards and PDF downloads.",
-  Exams: "Review examination papers and publish completed results.",
   Classes: "Class teachers and enrolment.",
   "Subjects & books": "Subjects, assigned teachers and reading lists.",
   Attendance: "Mark and save a dated register for each class.",
@@ -354,7 +346,6 @@ export function ManagementWorkspace({
       const slug = window.location.hash.split("?")[0].split("/")[1];
       return rolePages.find(page => getSlug(page.name) === slug)?.name || "Dashboard";
     }),
-    [resultStudentId, setResultStudentId] = useState(""),
     [campus, setCampus] = useState(""),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All"),
@@ -409,12 +400,9 @@ export function ManagementWorkspace({
       setPage(
         slug === "subjects-books" && role !== "IT"
           ? "Classes"
-          : slug === "result-cards" && role === "Management"
-            ? "Result cards"
           : rolePages.find((p) => getSlug(p.name) === slug)?.name || "Dashboard",
       );
       setCampus("");
-      setResultStudentId(new URLSearchParams(q).get("student") || "");
       setSearch("");
       setFilter("All");
       setDetail(new URLSearchParams(q).get("record"));
@@ -505,15 +493,6 @@ export function ManagementWorkspace({
     setError("");
   }
   function open(t: Target) {
-    if (t.page === "Result cards") {
-      const q = new URLSearchParams();
-      if (campus) q.set("campus", campus);
-      if (t.id) q.set("student", t.id);
-      if (role !== "Management") return;
-      window.location.hash = `management/result-cards?${q}`;
-      return;
-    }
-
     if (page !== "Classes") setDetail(null);
     setError("");
     setForm(t);
@@ -613,24 +592,6 @@ export function ManagementWorkspace({
                 onBack={() => go("Classes")}
                 onAction={open}
               />
-          ) : page === "Exams" ? (
-            <section className="parent-records">
-              {A.ensureAcademic(data).academic.exams.length === 0 && <p>No examinations recorded.</p>}
-              {A.ensureAcademic(data).academic.exams.map(e => <article key={e.id}>
-                <strong>{e.title} · {e.subject}</strong>
-                <p>{data.classes.find(c => c.id === e.classId)?.name} · {M.dateLabel(e.date)} · {e.published ? "Published" : "Private"}</p>
-                {!e.published && <button className="secondary" onClick={() => commit(
-                  d => A.publishSchoolExam(A.ensureAcademic(d), e.id), "Exam results published."
-                )}>Publish results</button>}
-              </article>)}
-            </section>
-          ) : page === "Result cards" ? (
-            <ResultCardsWorkspace
-              key={campus + resultStudentId}
-              data={data}
-              campus={campus}
-              initialStudentId={resultStudentId}
-            />
           ) : page === "Dashboard" ? (
             <ManagementDashboard data={data} campus={campus} go={go} modules={rolePages} />
           ) : page === "Attendance" ? (
@@ -1769,17 +1730,6 @@ function RecordDetail({
               }
             >
               {notice.status === "Draft" ? "Publish notice" : "Move to draft"}
-            </button>
-          </div>
-        )}
-        {page === "Students" && (
-          <div className="dialog-actions">
-            <button
-              className="primary"
-              onClick={() => open({ page: "Result cards", id: row.id })}
-            >
-              View result card
-              <ArrowRight size={15} />
             </button>
           </div>
         )}

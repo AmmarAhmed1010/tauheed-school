@@ -1,22 +1,24 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap, Grid2X2, LogOut, Settings, Wallet, Award, Clock3, Library } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap, Grid2X2, LogOut, Settings, Wallet, Award, Clock3 } from "lucide-react";
 import { useRecordQuery } from "@/lib/records-client";
 import type { ReportPublications } from "@/lib/school-records-types";
-import { PublishedReportView, termLabel } from "./StudentReports";
+import { PublishedReportView } from "./StudentReports";
+import { ParentTermResults } from "./TermResults";
+import { termLabel } from "@/lib/student-report";
 import { RecordFeedback } from "./RecordControls";
 import { hostedSnapshot, saveHosted } from "@/lib/hosted-client";
 import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
-import { ResultCardsWorkspace } from "./ResultCards";
 import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { DashboardNotifications } from "./DashboardNotifications";
 import { dashboardNotices } from "@/lib/dashboard-notifications";
 
-const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Report", "Results", "Fees", "Leave", "Books", "Notices"] as const;
+// The spec puts the library out of scope for parents.
+const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Report", "Results", "Fees", "Leave", "Notices"] as const;
 type Tab = typeof tabs[number];
 const tabIcons = { Overview: Grid2X2, Attendance: ClipboardCheck, Homework: BookOpen, Timetable: Clock3,
-  Report: FileText, Results: Award, Fees: Wallet, Leave: CalendarDays, Books: Library, Notices: Bell };
+  Report: FileText, Results: Award, Fees: Wallet, Leave: CalendarDays, Notices: Bell };
 const parentSections = tabs.map(name => ({ name, icon: tabIcons[name] }));
 
 export function ParentWorkspace({ onSettings, onLogout, displayName }: {
@@ -55,7 +57,6 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
     .sort((a, b) => b.date.localeCompare(a.date)) || [];
   const homework = data?.academic.homework.filter(h => h.classId === child?.classId) || [];
   const requests = data?.requests.filter(r => (r.requesterRole === "Parent" || r.requesterRole === "Student") && r.requesterId === child?.id) || [];
-  const loans = data?.loans.filter(l => l.studentId === child?.id) || [];
   const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   function rows(items: { key: string; title: string; detail: string }[]) {
     return items.length ? <div className="parent-records">{items.map(r => <article key={r.key}>
@@ -99,7 +100,7 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
         <section><h2>{tab}</h2>
           {tab === "Overview" && <>
             <div className="parent-overview-profile"><span>Student profile</span><h3>{child.name}</h3><p>{classroom?.name || "Unassigned class"} · Roll {child.roll}</p></div>
-            <WorkspaceCards sections={parentSections.filter(section => !["Overview", "Books"].includes(section.name))}
+            <WorkspaceCards sections={parentSections.filter(section => section.name !== "Overview")}
               title="School information" onNavigate={name => { setTab(name as Tab); setError(""); }} />
             <div className="workspace-overview">
               <article><ClipboardCheck size={23} /><div><strong>{registers.length}</strong><span>Recorded attendance days</span></div></article>
@@ -116,8 +117,7 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
           {tab === "Timetable" && rows(lessons.map(l => ({ key: l.id, title: l.subject,
             detail: (dayNames[l.weekday - 1] || "Day " + l.weekday) + " · " + l.start + "–" + l.end + " · " + l.room })))}
           {tab === "Report" && <ParentReportTab key={child.id} studentId={child.id} />}
-          {tab === "Results" && data && <ResultCardsWorkspace key={child.id} data={data}
-            actor={{ role: "Student", id: child.id }} initialStudentId={child.id} />}
+          {tab === "Results" && <ParentTermResults key={child.id} studentId={child.id} />}
           {tab === "Fees" && (fees.length ? <div className="parent-records">{fees.map(f => <article key={f.id}>
             <strong>{f.month}</strong>
             <p>{M.currency(f.amount)} · Paid {M.currency(M.paid(f))} · Balance {M.currency(M.balance(f))}</p>
@@ -128,9 +128,6 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
             <button className="secondary" onClick={() => void voucher(f)}>Download voucher</button>
           </article>)}</div> : <p className="scope-note">No fee vouchers available.</p>)}
           {tab === "Fees" && error && <p role="alert">{error}</p>}
-          {tab === "Books" && rows(loans.map(l => ({ key: l.id,
-            title: data?.books.find(b => b.id === l.bookId)?.title || "Book",
-            detail: "Issued " + M.dateLabel(l.issued) + " · Due " + M.dateLabel(l.due) + (l.returned ? " · Returned" : "") })))}
           {tab === "Notices" && rows((data?.notices || []).map(n => ({ key: n.id, title: n.title, detail: n.content })))}
           {tab === "Leave" && <>
             <form className="management-form" onSubmit={leave}>

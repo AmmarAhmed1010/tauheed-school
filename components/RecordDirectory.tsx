@@ -15,10 +15,9 @@ export type DirectoryKind = "students" | "classes" | "fees";
 export type DirectoryState = { search: string; classroom: SearchRecord | null; month: string; status: string; offset: number };
 export const emptyDirectory = (): DirectoryState => ({ search: "", classroom: null, month: "", status: "", offset: 0 });
 
-export function RecordDirectory({ kind, role, bootstrap, campus, state, onState, onChanged, onResults, initialRecordId }: {
+export function RecordDirectory({ kind, role, bootstrap, campus, state, onState, onChanged, initialRecordId }: {
   kind: DirectoryKind; role: RecordRole; bootstrap: Bootstrap; campus: string;
   state: DirectoryState; onState: (state: DirectoryState) => void; onChanged: () => void;
-  onResults: (studentId: string) => void;
   initialRecordId: string;
 }) {
   const [selected, setSelected] = useState("");
@@ -112,7 +111,7 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
           <button className="secondary" disabled={!result.data.hasMore} onClick={() => update({ offset: state.offset + 20 })}>Next</button>
         </nav>}
       </RecordFeedback>}
-    {selected && (kind === "students" ? <StudentRecordDialog id={selected} role={role} campus={campus} onClose={() => setSelected("")} onChanged={changed} onResults={onResults} />
+    {selected && (kind === "students" ? <StudentRecordDialog id={selected} role={role} campus={campus} onClose={() => setSelected("")} onChanged={changed} />
       : kind === "fees" ? <FeeRecordDialog id={selected} onClose={() => setSelected("")} onChanged={changed} />
         : <ClassRecordDialog id={selected} role={role} branches={bootstrap.branches} onClose={() => setSelected("")} onChanged={changed} />)}
     {create && <RecordModal title={addLabel} onClose={() => setCreate(false)}>

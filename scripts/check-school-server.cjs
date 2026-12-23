@@ -73,18 +73,20 @@ if (!subject) {
   manage(d => M.addSubject(d, { name: "Integration subject", classId: "c1", teacherId: "t1", books: "" }));
   subject = state.subjects.at(-1);
 }
+// Exams are retired. History already in the workspace stays readable and keeps
+// its role filtering, but no role may write an exam or a mark any more.
+state.academic.exams.push({ id: "history-1", teacherId: "t1", createdBy: "t1", classId: "c1",
+  title: "Historic exam", subject: "Mathematics", date: M.today(), location: "Hall",
+  maxMarks: 50, passingMarks: 20, published: true });
+state.academic.marks.push({ examId: "history-1", studentId: "s1", score: 40, feedback: "" });
+state.academic.marks.push({ examId: "history-1", studentId: "s3", score: 10, feedback: "" });
+assert.equal(S.viewSchool(state, parent).academic.marks.find(m => m.examId === "history-1" && m.studentId === "s1").score, 40);
 view = S.viewSchool(state, teacher);
-save(teacher, A.scheduleExamPapers(view, teacherActor, { title: "Integration exam", classId: "c1",
-  location: "Hall", papers: [{ subjectId: subject.id, date: M.today(), maxMarks: 50, passingMarks: 20 }] }));
-const exam = state.academic.exams.find(e => e.title === "Integration exam");
-assert.ok(exam);
+view.academic.exams.push({ ...view.academic.exams[0], id: "new-exam", title: "Blocked exam" });
+assert.throws(() => S.applySchool(state, teacher, view), /replaced by term results/);
 view = S.viewSchool(state, teacher);
-save(teacher, A.saveExamMarks(view, teacherActor, exam.id, [
-  { studentId: "s1", score: 40 }, { studentId: "s2", score: 35 },
-]));
-view = S.viewSchool(state, teacher);
-save(teacher, A.publishExam(view, teacherActor, exam.id));
-assert.equal(S.viewSchool(state, parent).academic.marks.find(m => m.examId === exam.id && m.studentId === "s1").score, 40);
+view.academic.marks.push({ examId: "history-1", studentId: "s2", score: 30, feedback: "" });
+assert.throws(() => S.applySchool(state, teacher, view), /replaced by term results/);
 view = S.viewSchool(state, teacher);
 view = save(teacher, A.createHomework(view, teacherActor, {
   classId: "c1", title: "Integration homework", subject: "Mathematics",
@@ -143,17 +145,13 @@ save(teacher, mobileChange(mobileView, teacher, "homework", {
 }));
 assert.ok(state.academic.homework.some(h => h.title === "Mobile assignment" && h.teacherId === "t1"));
 mobileView = S.viewSchool(state, teacher);
-save(teacher, mobileChange(mobileView, teacher, "exam", {
+// The mobile app still carries the old exam payloads. The server refuses them,
+// so an old build cannot write exams after this release.
+assert.throws(() => save(teacher, mobileChange(mobileView, teacher, "exam", {
   classId: "c1", subjectId: subject.id, title: "Mobile exam", date: M.today(),
   maxMarks: "20", location: "Hall",
-}));
-const mobileExam = state.academic.exams.find(e => e.title === "Mobile exam");
-assert.ok(mobileExam);
-mobileView = S.viewSchool(state, teacher);
-save(teacher, mobileChange(mobileView, teacher, "examMarks", { id: mobileExam.id, marks: "s1,18,Good\ns2,16" }));
-mobileView = S.viewSchool(state, teacher);
-save(teacher, mobileChange(mobileView, teacher, "publishExam", { id: mobileExam.id }));
-assert.equal(state.academic.exams.find(e => e.id === mobileExam.id).published, true);
+})), /replaced by term results/);
+
 const teacherView = S.viewSchool(state, teacher);
 for (const student of teacherView.students) {
   const original = state.students.find(s => s.id === student.id);
@@ -161,4 +159,4 @@ for (const student of teacherView.students) {
   assert.equal(student.phone, original.phone);
   assert.equal(student.email, "");
 }
-console.log("Passed server persistence rules for management modules, attendance, requests, exams, homework and role scope.");
+console.log("Passed server persistence rules for management modules, attendance, requests, retired exams, homework and role scope.");

@@ -48,7 +48,7 @@ function identity(account: Account) {
 // Record queries a parent may run for a linked child. The database applies the
 // child scope; this list only stops unsupported kinds before they reach it.
 const parentKinds: RecordKind[] = ["student", "student-fees", "fee", "fee-collection",
-  "report-publications", "published-report"];
+  "report-publications", "published-report", "term-results"];
 
 // Identity for school_query_records, which accepts Parent and carries the linked
 // child scope. Every other procedure takes staff identity only.
@@ -94,6 +94,9 @@ export async function queryRecords(account: Account, kind: RecordKind, params: R
   }
   if (["report-publications", "published-report"].includes(kind) && !["Management", "Teacher"].includes(account.role))
     throw new RecordServiceError("Report access required.", 403);
+  // Term results replace the exam system, which teachers no longer take part in.
+  if (kind === "term-results" && account.role !== "Management")
+    throw new RecordServiceError("Result access required.", 403);
   if (["fees", "fee", "fee-summary", "teachers"].includes(kind) && account.role !== "Management")
     throw new RecordServiceError("School management access required.", 403);
   return procedure("school_query_records", { ...identity(account), p_kind: kind, p_params: params });
@@ -110,6 +113,11 @@ export async function writeRecords(account: Account, actor: string, command: Rec
   if (command.action === "report.publish") {
     if (!["Management", "Teacher"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
     return procedure("school_publish_reports", { ...who, p_actor: actor, p_input: command.input });
+  }
+  if (command.action.startsWith("result.")) {
+    if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
+    return procedure("school_write_term_result", { p_school: "main", p_role: account.role, p_actor: actor,
+      p_version: command.revision, p_action: command.action, p_input: command.input });
   }
   if (command.action !== "attendance.save" && account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
   return procedure("school_write_records", { ...who, p_actor: actor, p_revision: command.revision, p_action: command.action,

@@ -120,50 +120,6 @@ assert.throws(
   () => A.submitHomework(d, student, homework.id, "Change after review"),
   /Reviewed homework/,
 );
-d = A.createExam(d, teacher, {
-  classId: "c1",
-  title: "Portal QA exam",
-  subject: "Mathematics",
-  date: M.today(),
-  location: "Room 204",
-  maxMarks: 50,
-});
-const exam = d.academic.exams[0];
-d = A.recordExamMark(d, teacher, exam.id, "s1", 45, "Clear working");
-assert.equal(
-  A.studentExams(d, "s1").find((r) => r.exam.id === exam.id).mark,
-  undefined,
-  "Students must not see draft scores",
-);
-assert.throws(() => A.publishExam(d, teacher, exam.id), /every active student/);
-assert.throws(
-  () => A.recordExamMark(d, otherTeacher, exam.id, "s2", 35, ""),
-  /does not belong/,
-);
-assert.throws(
-  () => A.recordExamMark(d, teacher, exam.id, "s3", 35, ""),
-  /exam class/,
-);
-d = A.recordExamMark(d, teacher, exam.id, "s2", 40, "");
-d = A.publishExam(d, teacher, exam.id);
-assert.equal(
-  A.studentExams(d, "s1").find((r) => r.exam.id === exam.id).mark.score,
-  45,
-);
-assert.equal(
-  A.studentExams(d, "s2").find((r) => r.exam.id === exam.id).mark.score,
-  40,
-);
-assert.ok(
-  A.studentExams(d, "s1").every((r) => !r.mark || r.mark.studentId === "s1"),
-  "Only the current student’s published scores are exposed",
-);
-assert.ok(!A.studentExams(d, "s3").some((r) => r.exam.id === exam.id));
-assert.throws(
-  () => A.recordExamMark(d, teacher, exam.id, "s1", 46, ""),
-  /Published results/,
-);
-assert.throws(() => A.publishExam(d, teacher, exam.id), /already published/);
 d = A.sendRequest(d, student, {
   kind: "Leave",
   from: M.today(),
@@ -276,5 +232,5 @@ assert.throws(
 assert.deepEqual(JSON.parse(JSON.stringify(d)), d);
 assert.equal(JSON.stringify(base), before);
 console.log(
-  "Passed Teacher/Student flows: shared attendance, homework submission/review, class scope, draft/published results, score limits, leave and book requests, Management decisions/payments, notice audiences, own-profile updates, migration and persistence.",
+  "Passed Teacher/Student flows: shared attendance, homework submission/review, class scope, score limits, leave and book requests, Management decisions/payments, notice audiences, own-profile updates, migration and persistence.",
 );

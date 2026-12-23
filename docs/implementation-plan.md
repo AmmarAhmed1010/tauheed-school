@@ -138,9 +138,29 @@ against live data for staff use at the meeting itself.
 School Admin and the class teacher may both publish a term. Subject teachers
 write their own remarks but cannot publish.
 
-## Phase 3 — Term results
+## Phase 3 — Term results — done
 
 Migration `202612200011_term_results.sql`.
+
+Results are keyed on `(student, term, subject)`, so a subject cannot be entered
+twice for a term. Status lives on the row rather than the term, which gives a
+third state the spec did not name: **Part published**, when a subject is added to
+an already published term. The parent sees the published subjects and not the new
+draft. A correction to an already published subject stays published and reaches
+the parent straight away, matching how re-publishing works for reports.
+
+The retirement went wider than this plan expected. Exam logic reached into
+`lib/school-hosted.ts`, `scripts/check-portals.mjs` and
+`scripts/check-school-server.cjs`, not just the files listed below. `applyPortal`
+now **raises** on any exam or mark write instead of silently ignoring it, which
+is the Phase 4 server-side requirement brought forward because removing the
+domain functions forced it. The mobile app still carries the old exam payloads,
+so `check-school-server.cjs` asserts the server refuses them: an old mobile build
+cannot write exams after this release.
+
+The `Exam` and `ExamMark` types and the `academic.exams` / `academic.marks`
+arrays are kept, because `school_read_workspace` still returns those rows and the
+role filtering over them is still tested. Only the write paths are gone.
 
 The spec replaces the exam and result card system with simpler term results that
 School Admin enters directly in Student details.
@@ -168,9 +188,15 @@ stop, and whether to backfill published exam marks into term results is decided
 after reviewing what production actually holds. Do not delete the tables in the
 same release that stops writing to them.
 
-## Phase 4 — Roles
+## Phase 4 — Roles — done
 
-No migration. Independent of the other phases and quick.
+No migration.
+
+IT now has exactly the four spec tabs, so it has no dashboard at all; `landingSection()`
+in `OnDemandWorkspace` gives each role its own first page and `SchoolApp.activate()`
+uses it instead of always routing to `role/dashboard`. The server-side half — making
+`applyPortal` refuse exam and mark writes — landed in Phase 3, because removing the
+domain functions forced it there.
 
 - Web IT trimmed to Teacher, Student, Attendance and Approval Center. This
   removes the IT Dashboard, so `SchoolApp.activate()` needs a per-role landing

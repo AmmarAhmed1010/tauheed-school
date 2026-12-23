@@ -10,13 +10,14 @@ import { RecordModal } from "./RecordModal";
 import { RecordFeedback, SearchInput } from "./RecordControls";
 import { ClassRecordForm, PaymentRecordForm, ReversePaymentForm, StudentRecordForm, SubjectRecordForm } from "./RecordForms";
 import { StudentReportView } from "./StudentReports";
+import { TermResultsPanel } from "./TermResults";
 import { StudentIdCard } from "./StudentIdCard";
 import { PaymentReceipt } from "./PaymentReceipt";
 import { PrintDocument } from "./PrintDocument";
 import { VoucherDocument } from "./VoucherDocument";
 
-export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onResults, scanNext }: {
-  id: string; role: RecordRole; campus: string; onClose: () => void; onChanged: () => void; onResults?: (studentId: string) => void; scanNext?: ReactNode;
+export function StudentRecordDialog({ id, role, campus, onClose, onChanged, scanNext }: {
+  id: string; role: RecordRole; campus: string; onClose: () => void; onChanged: () => void; scanNext?: ReactNode;
 }) {
   const query = useRecordQuery<StudentDetail>("student", { id });
   const [edit, setEdit] = useState(false);
@@ -42,13 +43,13 @@ export function StudentRecordDialog({ id, role, campus, onClose, onChanged, onRe
               <div><dt>Notes</dt><dd>{student.note || "None"}</dd></div></>}
           </dl>
           {role !== "IT" && <StudentReportView id={id} />}
+          {role === "Management" && <TermResultsPanel key={id} studentId={id} />}
           {role === "Management" && <section className="fee-accordion">
             <button type="button" className="secondary" aria-expanded={feesOpen} onClick={() => setFeesOpen(open => !open)}>Fee details</button>
             {feesOpen && <StudentFeeDetails id={id} />}
           </section>}
           <StudentIdCard key={id} student={student} className={query.data.class.name} canEdit={role === "Management"} />
-          <div className="dialog-actions">{role === "Management" && <><button className="primary" onClick={() => setEdit(true)}>Edit student</button>
-            {onResults && <button className="secondary" onClick={() => onResults(id)}>View result card</button>}</>}
+          <div className="dialog-actions">{role === "Management" && <button className="primary" onClick={() => setEdit(true)}>Edit student</button>}
             <button className="secondary" onClick={query.refresh}>Refresh record</button></div>
         </div>)}
     </RecordFeedback>

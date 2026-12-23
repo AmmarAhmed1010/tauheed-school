@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRecordQuery } from "@/lib/records-client";
 import type { PublishedReport, ReportPublications, SearchRecord } from "@/lib/school-records-types";
-import { attendanceRate, classRatingAreas, reportRatings, type ClassRemark, type ReportRating, type StudentReport, type SubjectRemark } from "@/lib/student-report";
+import { attendanceRate, classRatingAreas, reportRatings, termChoices, termLabel, type ClassRemark, type ReportRating, type StudentReport, type SubjectRemark } from "@/lib/student-report";
 import { RecordFeedback, RecordPicker } from "./RecordControls";
 import { useRecordCommand } from "./RecordForms";
 import { ClassPrintWorkspace } from "./ClassPrintWorkspace";
@@ -72,14 +72,6 @@ export function StudentReportView({ id, onBack }: { id: string; onBack?: () => v
   </div>;
 }
 
-// Parent-teacher meeting terms. Publishing freezes the remarks and attendance as
-// they stand, so parents read what was shown at the meeting and never a draft.
-export const reportTerms = ["T1", "T2", "T3"] as const;
-export const termLabel = (term: string) => {
-  const [year, index] = term.split("-T");
-  return index ? `Term ${index} ${year}` : term;
-};
-
 function ReportPublishing({ studentId }: { studentId: string }) {
   const query = useRecordQuery<ReportPublications>("report-publications", { id: studentId });
   const [term, setTerm] = useState(`${new Date().getFullYear()}-T1`);
@@ -104,8 +96,7 @@ function ReportPublishing({ studentId }: { studentId: string }) {
             Publishing a term again replaces its frozen copy.</p>
           <div className="records-actions">
             <label className="field">Term<select value={term} onChange={event => setTerm(event.target.value)}>
-              {[new Date().getFullYear(), new Date().getFullYear() - 1].map(year => reportTerms.map(t =>
-                <option key={`${year}-${t}`} value={`${year}-${t}`}>{termLabel(`${year}-${t}`)}</option>))}
+              {termChoices().map(value => <option key={value} value={value}>{termLabel(value)}</option>)}
             </select></label>
             <button type="button" className="primary" disabled={action.busy} onClick={() => void publish()}>
               {action.busy ? "Publishing…" : "Publish to parents"}</button>

@@ -25,18 +25,22 @@ const managementSections = [
   { name: "Attendance", icon: ClipboardCheck }, { name: "Approval center", icon: ShieldCheck }, { name: "Notice board", icon: Bell },
   { name: "Student reports", icon: FileText },
   { name: "Scan records", icon: BookOpen },
-  { name: "Result cards", icon: BookMarked }, { name: "Exams", icon: FileText },
   { name: "Library", icon: Library }, { name: "Expenses", icon: Wallet },
 ];
+// The spec's teacher tabs, plus Student reports. No exam or result workflow.
 const teacherSections = [
   { name: "Dashboard", icon: Home }, { name: "My classes", icon: BookMarked }, { name: "My students", icon: GraduationCap },
-  { name: "Attendance", icon: ClipboardCheck }, { name: "Homework", icon: BookOpen }, { name: "Exam management", icon: FileText },
+  { name: "Attendance", icon: ClipboardCheck }, { name: "Homework", icon: BookOpen },
   { name: "Student reports", icon: FileText },
   { name: "Scan records", icon: BookOpen },
-  { name: "Result cards", icon: BookMarked }, { name: "Leave requests", icon: CalendarDays }, { name: "Calendar", icon: CalendarDays },
+  { name: "Leave requests", icon: CalendarDays }, { name: "Calendar", icon: CalendarDays },
   { name: "Notice board", icon: Bell }, { name: "My profile", icon: Users },
   { name: "Reports", icon: Users }, { name: "Books", icon: Library }, { name: "Request management", icon: ShieldCheck },
 ];
+// IT has exactly four tabs and no dashboard, so its landing page is the first of
+// them rather than role/dashboard.
+export const itSectionNames = ["Teachers", "Students", "Attendance", "Approval center"];
+export const landingSection = (role: RecordRole) => role === "IT" ? itSectionNames[0] : "Dashboard";
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
 const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records"]);
 const roleName = (role: RecordRole) => role === "Management" ? "School Admin" : role;
@@ -45,12 +49,13 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   role: RecordRole; personId: string | null; onSettings: () => void; onLogout: () => void; displayName?: string;
 }) {
   const sections = role === "Teacher" ? teacherSections : role === "IT"
-    ? managementSections.filter(section => ["Dashboard", "Teachers", "Students", "Attendance", "Approval center", "Scan records"].includes(section.name)) : managementSections;
+    ? managementSections.filter(section => itSectionNames.includes(section.name)) : managementSections;
   const sectionsKey = sections.map(section => section.name).join("|");
   const [page, setPage] = useState(() => {
-    if (typeof window === "undefined") return "Dashboard";
+    if (typeof window === "undefined") return landingSection(role);
     const [prefix, path] = window.location.hash.slice(1).split("?")[0].split("/");
-    return prefix === role.toLowerCase() ? sections.find(section => slug(section.name) === path)?.name || "Dashboard" : "Dashboard";
+    return (prefix === role.toLowerCase() && sections.find(section => slug(section.name) === path)?.name)
+      || landingSection(role);
   });
   const [initialRecordId, setInitialRecordId] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.hash.split("?")[1]).get("record") || "");
@@ -104,7 +109,7 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   const kind: DirectoryKind | null = ["Students", "My students"].includes(page) ? "students" : ["Classes", "My classes"].includes(page) ? "classes" : page === "Fee collection" ? "fees" : null;
   const mainNames = role === "Management" ? ["Fee collection", "Calendar", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board"]
     : role === "IT" ? ["Teachers", "Students", "Attendance", "Approval center"]
-      : ["My classes", "My students", "Student reports", "Attendance", "Homework", "Exam management", "Result cards", "Leave requests", "Calendar", "Notice board", "My profile"];
+      : ["My classes", "My students", "Student reports", "Attendance", "Homework", "Leave requests", "Calendar", "Notice board", "My profile"];
   const main = mainNames.flatMap(name => sections.filter(section => section.name === name));
   return <div className="shell management records-workspace">
     <a className="management-skip" href="#records-main">Skip to content</a>
@@ -142,7 +147,7 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
           </section>
         </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
           onState={next => setViews(previous => ({ ...previous, [kind]: next }))} onChanged={bootstrap.refresh}
-          onResults={student => navigate("Result cards", { student })} initialRecordId={initialRecordId} />
+          initialRecordId={initialRecordId} />
           : <AttendanceWorkspace key={campus} campus={campus} onDirtyChange={setDirty} onChanged={bootstrap.refresh} />)}
       </RecordFeedback><footer className="footer"><span>Tauheed School</span><span>{roleName(role)} workspace</span></footer></div>}
     </main>

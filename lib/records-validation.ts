@@ -1,7 +1,8 @@
 import type { RecordAction, RecordCommand } from "./school-records-types";
 import { classRatingAreas, reportRatings } from "./student-report.ts";
 
-const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fees.generate", "fee.pay", "fee.reverse", "attendance.save", "report.save", "report.publish"];
+const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fees.generate", "fee.pay", "fee.reverse", "attendance.save", "report.save", "report.publish",
+  "result.save", "result.publish", "result.delete"];
 export function validateRecordCommand(value: unknown): RecordCommand {
   if (!value || typeof value !== "object") throw Error("Invalid record command.");
   const body = value as RecordCommand;
@@ -17,6 +18,8 @@ export function validateRecordCommand(value: unknown): RecordCommand {
     "fee.pay": ["id", "requestId", "amount", "date", "reference"],
     "fee.reverse": ["paymentId", "requestId", "reason"],
     "report.publish": ["classId", "term"],
+    "result.save": ["studentId", "term", "subject", "marksEarned", "totalMarks", "feedback"],
+    "result.publish": ["studentId", "term"], "result.delete": ["studentId", "term", "subject"],
     "attendance.save": ["classId", "date", "marks"],
     "report.save": ["studentId", "section", "subjectId", "rating", "ratings", "comment"],
   };
@@ -60,6 +63,20 @@ export function validateRecordCommand(value: unknown): RecordCommand {
   if (body.action === "report.publish") {
     text("classId");
     if (!/^\d{4}-T[1-3]$/.test(String(input.term))) throw Error("Choose a valid term.");
+  }
+  if (body.action.startsWith("result.")) {
+    text("studentId");
+    if (!/^\d{4}-T[1-3]$/.test(String(input.term))) throw Error("Choose a valid term.");
+    if (body.action !== "result.publish") text("subject", true, 120);
+    if (body.action === "result.save") {
+      const total = input.totalMarks, earned = input.marksEarned;
+      if (typeof total !== "number" || !Number.isFinite(total) || total <= 0 || total > 9999
+        || Math.abs(total * 100 - Math.round(total * 100)) > .0001) throw Error("Enter valid total marks.");
+      if (typeof earned !== "number" || !Number.isFinite(earned) || earned < 0
+        || Math.abs(earned * 100 - Math.round(earned * 100)) > .0001) throw Error("Enter valid marks earned.");
+      if (earned > total) throw Error("Marks earned cannot exceed the total marks.");
+      text("feedback", false, 2000);
+    }
   }
   if (body.action === "fee.reverse") {
     text("paymentId"); text("reason", true, 500); text("requestId");

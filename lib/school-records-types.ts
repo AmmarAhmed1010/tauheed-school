@@ -4,8 +4,9 @@ import type { StudentReport } from "./student-report";
 export type RecordRole = "Management" | "IT" | "Teacher";
 export type RecordKind = "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
   "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report" | "scan" | "fee-collection" | "student-fees" | "photo" |
-  "report-publications" | "published-report";
-export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save" | "report.publish";
+  "report-publications" | "published-report" | "term-results";
+export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save" | "report.publish" |
+  "result.save" | "result.publish" | "result.delete";
 export type RecordParams = Record<string, string | number>;
 export type Bootstrap = { revision: number; branches: Branch[]; personName: string | null;
   summary: { students: number; classes: number; teachers: number; registers: number; pending: number } };
@@ -32,5 +33,11 @@ export type FeeCollection = { otherDues: number; receipts: Receipt[]; reversals:
 export type ReportPublication = { term: string; publishedAt: string; publisherName: string };
 export type ReportPublications = { items: ReportPublication[]; canPublish: boolean; classId: string };
 export type PublishedReport = ReportPublication & { record: StudentReport };
+export type TermResultSubject = { subject: string; marksEarned: number; totalMarks: number;
+  feedback: string; status: "Draft" | "Published"; version: number };
+export type TermResult = { term: string; status: "Draft" | "Part published" | "Published";
+  marksEarned: number; totalMarks: number; percentage: number | null; subjects: TermResultSubject[] };
+export type TermResults = { studentId: string; studentName: string; roll: string;
+  className: string; terms: TermResult[] };
 export type ScanResult = { kind: "student" | "fee"; id: string };
 export type CommandResult = { revision: number; id: string; created: number; replayed?: boolean; receipt?: Receipt };

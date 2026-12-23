@@ -8,7 +8,7 @@ import { dashboardNotices } from "@/lib/dashboard-notifications";
 import { today } from "@/lib/management";
 
 export const dynamic = "force-dynamic";
-const kinds: RecordKind[] = ["bootstrap", "notifications", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report", "scan", "fee-collection", "student-fees", "photo", "report-publications", "published-report"];
+const kinds: RecordKind[] = ["bootstrap", "notifications", "fee-summary", "students", "classes", "fees", "teachers", "student", "fee", "class", "class-students", "class-subjects", "class-timetable", "attendance", "student-report", "scan", "fee-collection", "student-fees", "photo", "report-publications", "published-report", "term-results"];
 function failure(error: unknown) {
   return error instanceof RecordServiceError ? json({ error: error.message }, error.status)
     : json({ error: "Could not reach the school record service." }, 503);
