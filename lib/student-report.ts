@@ -5,7 +5,8 @@ export const classRatingAreas = [
 ] as const;
 export type ReportRating = typeof reportRatings[number];
 export type ClassRatingArea = typeof classRatingAreas[number][0];
-export type ReportSection = { version: number; comment: string; updatedAt: string | null; canEdit: boolean };
+// A published snapshot carries no editing flags.
+export type ReportSection = { version: number; comment: string; updatedAt: string | null; canEdit?: boolean };
 export type SubjectRemark = ReportSection & { subjectId: string; name: string; teacherName: string; rating: ReportRating | null };
 export type ClassRemark = ReportSection & { teacherName: string | null; ratings: Partial<Record<ClassRatingArea, ReportRating>> };
 export type StudentReport = {

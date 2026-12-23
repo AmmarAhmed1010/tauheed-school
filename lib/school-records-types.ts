@@ -1,9 +1,11 @@
 import type { Branch, ClassRoom, Fee, Mark, Student } from "./management";
+import type { StudentReport } from "./student-report";
 
 export type RecordRole = "Management" | "IT" | "Teacher";
 export type RecordKind = "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
-  "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report" | "scan" | "fee-collection" | "student-fees" | "photo";
-export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save";
+  "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report" | "scan" | "fee-collection" | "student-fees" | "photo" |
+  "report-publications" | "published-report";
+export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save" | "report.publish";
 export type RecordParams = Record<string, string | number>;
 export type Bootstrap = { revision: number; branches: Branch[]; personName: string | null;
   summary: { students: number; classes: number; teachers: number; registers: number; pending: number } };
@@ -27,5 +29,8 @@ export type Receipt = { number: string; paymentId: string; feeId: string; vouche
   month: string; amount: number; reference: string; date: string; recordedAt: string; cashier: string; balance: number; otherDues: number;
   schoolAddress?: string; schoolPhone?: string; schoolEmail?: string };
 export type FeeCollection = { otherDues: number; receipts: Receipt[]; reversals: string[] };
+export type ReportPublication = { term: string; publishedAt: string; publisherName: string };
+export type ReportPublications = { items: ReportPublication[]; canPublish: boolean; classId: string };
+export type PublishedReport = ReportPublication & { record: StudentReport };
 export type ScanResult = { kind: "student" | "fee"; id: string };
 export type CommandResult = { revision: number; id: string; created: number; replayed?: boolean; receipt?: Receipt };

@@ -1,7 +1,7 @@
 import type { RecordAction, RecordCommand } from "./school-records-types";
 import { classRatingAreas, reportRatings } from "./student-report.ts";
 
-const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fees.generate", "fee.pay", "fee.reverse", "attendance.save", "report.save"];
+const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fees.generate", "fee.pay", "fee.reverse", "attendance.save", "report.save", "report.publish"];
 export function validateRecordCommand(value: unknown): RecordCommand {
   if (!value || typeof value !== "object") throw Error("Invalid record command.");
   const body = value as RecordCommand;
@@ -16,6 +16,7 @@ export function validateRecordCommand(value: unknown): RecordCommand {
     "fees.issue": ["classId", "month", "amount"], "fees.generate": ["month"],
     "fee.pay": ["id", "requestId", "amount", "date", "reference"],
     "fee.reverse": ["paymentId", "requestId", "reason"],
+    "report.publish": ["classId", "term"],
     "attendance.save": ["classId", "date", "marks"],
     "report.save": ["studentId", "section", "subjectId", "rating", "ratings", "comment"],
   };
@@ -56,6 +57,10 @@ export function validateRecordCommand(value: unknown): RecordCommand {
   if (body.action === "fees.issue") { text("classId"); text("month"); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.month))) throw Error("Choose a valid month."); }
   if (["fee.pay", "attendance.save"].includes(body.action)) dateField("date");
   if (body.action === "fees.generate" && !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.month))) throw Error("Choose a valid month.");
+  if (body.action === "report.publish") {
+    text("classId");
+    if (!/^\d{4}-T[1-3]$/.test(String(input.term))) throw Error("Choose a valid term.");
+  }
   if (body.action === "fee.reverse") {
     text("paymentId"); text("reason", true, 500); text("requestId");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(input.requestId))) throw Error("Invalid reversal request.");

@@ -104,9 +104,23 @@ the constraint. There is no unique constraint on student and month today, and
 exist in production. Add a preflight that reports duplicates, reconcile them,
 then add the constraint. Do not add the constraint blind.
 
-## Phase 2 — PTM reports
+## Phase 2 — PTM reports — done
 
 Migration `202612200010_report_publication.sql`.
+
+A term is written `YYYY-Tn`, n being 1 to 3, so terms sort by text; the UI shows
+it as "Term 1 2026". Publishing works on a whole class at once, which is the
+actual PTM workflow, and re-publishing a term replaces its frozen copy so a
+correction made after the meeting can be re-issued. The snapshot is the existing
+`school_student_report` payload with the editing flags dropped, so a parent's
+report renders through the same `ReportPrint` layout as a teacher's.
+
+Scope is shared: staff and parents both read published reports through
+`school_published_reports`, which calls the Phase 0 `school_visible_student`, so
+a teacher and a parent can never see a student the other may not. IT is refused
+outright. `report.publish` routes straight to its own procedure from the records
+server rather than through `school_write_records`, which keeps the write
+dispatcher from growing another layer.
 
 Reports are currently one evolving version per student with no publish gate.
 Rather than version the live remarks by term, publish writes a frozen snapshot,

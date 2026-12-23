@@ -1,6 +1,10 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Grid2X2, LogOut, Settings, Wallet, Award, Clock3, Library } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap, Grid2X2, LogOut, Settings, Wallet, Award, Clock3, Library } from "lucide-react";
+import { useRecordQuery } from "@/lib/records-client";
+import type { ReportPublications } from "@/lib/school-records-types";
+import { PublishedReportView, termLabel } from "./StudentReports";
+import { RecordFeedback } from "./RecordControls";
 import { hostedSnapshot, saveHosted } from "@/lib/hosted-client";
 import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
@@ -9,10 +13,10 @@ import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { DashboardNotifications } from "./DashboardNotifications";
 import { dashboardNotices } from "@/lib/dashboard-notifications";
 
-const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Results", "Fees", "Leave", "Books", "Notices"] as const;
+const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Report", "Results", "Fees", "Leave", "Books", "Notices"] as const;
 type Tab = typeof tabs[number];
 const tabIcons = { Overview: Grid2X2, Attendance: ClipboardCheck, Homework: BookOpen, Timetable: Clock3,
-  Results: Award, Fees: Wallet, Leave: CalendarDays, Books: Library, Notices: Bell };
+  Report: FileText, Results: Award, Fees: Wallet, Leave: CalendarDays, Books: Library, Notices: Bell };
 const parentSections = tabs.map(name => ({ name, icon: tabIcons[name] }));
 
 export function ParentWorkspace({ onSettings, onLogout, displayName }: {
@@ -111,6 +115,7 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
           }))}
           {tab === "Timetable" && rows(lessons.map(l => ({ key: l.id, title: l.subject,
             detail: (dayNames[l.weekday - 1] || "Day " + l.weekday) + " · " + l.start + "–" + l.end + " · " + l.room })))}
+          {tab === "Report" && <ParentReportTab key={child.id} studentId={child.id} />}
           {tab === "Results" && data && <ResultCardsWorkspace key={child.id} data={data}
             actor={{ role: "Student", id: child.id }} initialStudentId={child.id} />}
           {tab === "Fees" && (fees.length ? <div className="parent-records">{fees.map(f => <article key={f.id}>
@@ -142,4 +147,36 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
       </>}
     </div>
   </main>;
+}
+
+// Parents read published terms only, never a teacher's live draft.
+function ParentReportTab({ studentId }: { studentId: string }) {
+  const query = useRecordQuery<ReportPublications>("report-publications", { id: studentId });
+  const [term, setTerm] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const terms = query.data?.items || [];
+  const current = term || terms[0]?.term || "";
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting(false);
+    document.body.classList.add("printing-student-report");
+    window.addEventListener("afterprint", done);
+    const frame = requestAnimationFrame(() => window.print());
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("afterprint", done); document.body.classList.remove("printing-student-report"); };
+  }, [printing]);
+  return <RecordFeedback {...query} onRetry={query.refresh}>
+    {query.data && (!terms.length
+      ? <p className="scope-note">No parent-teacher meeting report has been published yet. The school publishes each term after the meeting.</p>
+      : <>
+        <div className="records-filters no-print">
+          <label className="field">Term<select value={current} onChange={event => setTerm(event.target.value)}>
+            {terms.map(item => <option key={item.term} value={item.term}>{termLabel(item.term)}</option>)}
+          </select></label>
+          <button type="button" className="secondary" onClick={() => setPrinting(true)}>Print or save as PDF</button>
+        </div>
+        <div className={printing ? "student-report-print" : undefined}>
+          <PublishedReportView key={current} studentId={studentId} term={current} />
+        </div>
+      </>)}
+  </RecordFeedback>;
 }

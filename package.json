@@ -12,6 +12,7 @@
     "check:student-id": "node --experimental-strip-types scripts/check-student-id.mjs",
     "check:scan-payments": "node --experimental-strip-types scripts/check-scan-payments.mjs",
     "check:fees": "node --experimental-strip-types scripts/check-fees.mjs",
+    "check:publication": "node --experimental-strip-types scripts/check-report-publication.mjs",
     "check:reports": "node --experimental-strip-types scripts/check-student-reports.mjs",
     "preview:records": "node --experimental-strip-types scripts/preview-records.mjs",
     "check": "tsc --noEmit && node --experimental-strip-types scripts/check-management.mjs && node --experimental-strip-types scripts/check-portals.mjs && node --experimental-strip-types scripts/check-presentation.mjs && node --experimental-strip-types scripts/check-expanded-demo.mjs && node --experimental-strip-types scripts/check-exams.mjs && node --experimental-strip-types scripts/check-result-cards.mjs && node --experimental-strip-types scripts/check-school-identity.mjs && node scripts/check-school-server.cjs"

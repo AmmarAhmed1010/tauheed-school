@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRecordQuery } from "@/lib/records-client";
-import type { SearchRecord } from "@/lib/school-records-types";
+import type { PublishedReport, ReportPublications, SearchRecord } from "@/lib/school-records-types";
 import { attendanceRate, classRatingAreas, reportRatings, type ClassRemark, type ReportRating, type StudentReport, type SubjectRemark } from "@/lib/student-report";
 import { RecordFeedback, RecordPicker } from "./RecordControls";
 import { useRecordCommand } from "./RecordForms";
@@ -56,6 +56,7 @@ export function StudentReportView({ id, onBack }: { id: string; onBack?: () => v
               : <><p>{subject.rating || "No rating yet"}</p>{subject.comment && <p className="student-report-comment">{subject.comment}</p>}</>}
           </div>)}
         </section>
+        <ReportPublishing studentId={id} />
         <section className="student-report-section"><div className="student-report-entry-head"><div><h3>Class teacher remarks</h3>
           <small>{data.classRemark.teacherName || "No class teacher assigned"}</small></div>
           {data.classRemark.canEdit && editing !== "class" && <button type="button" className="secondary no-print" disabled={editing !== null} onClick={() => { setEditing("class"); setMessage(""); }}>Update class remarks</button>}</div>
@@ -69,6 +70,64 @@ export function StudentReportView({ id, onBack }: { id: string; onBack?: () => v
     </RecordFeedback>
     {printing && data && createPortal(<div className="student-report-print"><ReportPrint data={data} /></div>, document.body)}
   </div>;
+}
+
+// Parent-teacher meeting terms. Publishing freezes the remarks and attendance as
+// they stand, so parents read what was shown at the meeting and never a draft.
+export const reportTerms = ["T1", "T2", "T3"] as const;
+export const termLabel = (term: string) => {
+  const [year, index] = term.split("-T");
+  return index ? `Term ${index} ${year}` : term;
+};
+
+function ReportPublishing({ studentId }: { studentId: string }) {
+  const query = useRecordQuery<ReportPublications>("report-publications", { id: studentId });
+  const [term, setTerm] = useState(`${new Date().getFullYear()}-T1`);
+  const [message, setMessage] = useState("");
+  const action = useRecordCommand();
+  const data = query.data;
+  async function publish() {
+    if (!data?.classId) return;
+    setMessage("");
+    const saved = await action.send({ revision: 0, action: "report.publish", input: { classId: data.classId, term } });
+    if (saved) { setMessage(`${termLabel(term)} published for ${saved.created} students in this class.`); query.refresh(); }
+  }
+  return <section className="student-report-section no-print"><h3>Parent-teacher meeting</h3>
+    <RecordFeedback {...query} onRetry={query.refresh}>
+      {data && <>
+        {!data.items.length && <p>No term has been published to parents yet.</p>}
+        {!!data.items.length && <dl className="student-report-ratings">{data.items.map(item =>
+          <div key={item.term}><dt>{termLabel(item.term)}</dt>
+            <dd>Published {new Date(item.publishedAt).toLocaleDateString()} by {item.publisherName || "the school"}</dd></div>)}</dl>}
+        {data.canPublish && <>
+          <p className="scope-note">Publishing freezes the remarks and attendance above for the whole class.
+            Publishing a term again replaces its frozen copy.</p>
+          <div className="records-actions">
+            <label className="field">Term<select value={term} onChange={event => setTerm(event.target.value)}>
+              {[new Date().getFullYear(), new Date().getFullYear() - 1].map(year => reportTerms.map(t =>
+                <option key={`${year}-${t}`} value={`${year}-${t}`}>{termLabel(`${year}-${t}`)}</option>))}
+            </select></label>
+            <button type="button" className="primary" disabled={action.busy} onClick={() => void publish()}>
+              {action.busy ? "Publishing…" : "Publish to parents"}</button>
+          </div></>}
+        {!data.canPublish && <p className="scope-note">Only the class teacher or School Admin can publish a term.</p>}
+        {message && <p role="status" className="records-notice">{message}</p>}
+        {action.error && <p className="records-error" role="alert">{action.error}</p>}
+      </>}
+    </RecordFeedback>
+  </section>;
+}
+
+// A frozen snapshot renders through the same print layout as the live report.
+export function PublishedReportView({ studentId, term }: { studentId: string; term: string }) {
+  const query = useRecordQuery<PublishedReport>("published-report", { id: studentId, term });
+  return <RecordFeedback {...query} onRetry={query.refresh}>
+    {query.data && <div className="student-report">
+      <p className="scope-note">{termLabel(query.data.term)} · published
+        {" " + new Date(query.data.publishedAt).toLocaleDateString()} by {query.data.publisherName || "the school"}</p>
+      <ReportPrint data={query.data.record} />
+    </div>}
+  </RecordFeedback>;
 }
 
 export function ReportPrint({ data }: { data: StudentReport }) {
