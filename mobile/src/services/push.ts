@@ -1,6 +1,9 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
+// AndroidImportance reaches the package index through an `export *`, which the
+// lint resolver cannot follow as a namespace member.
+import { AndroidImportance } from "expo-notifications";
 
 // Attendance, notices and leave decisions arrive as push notifications. The app
 // asks for permission once, after sign-in, and gives the token up on sign-out so
@@ -22,7 +25,7 @@ export async function devicePushToken(): Promise<{ token: string; platform: stri
     if (Platform.OS === "android")
       await Notifications.setNotificationChannelAsync("default", {
         name: "School notices",
-        importance: Notifications.AndroidImportance.DEFAULT,
+        importance: AndroidImportance.DEFAULT,
       });
     const existing = await Notifications.getPermissionsAsync();
     const granted = existing.granted
