@@ -237,9 +237,29 @@ child and a broadcast against the family.
 - A notice targeted at one child appears on that child's record in the parent
   portal rather than in the family-wide list.
 
-## Phase 6 — Push notifications
+## Phase 6 — Push notifications — done
 
 Migration `202612200013_push_devices.sql`.
+
+The three triggers sit on the tables, not in the write paths, because
+attendance, notices and leave decisions are each written by both the records
+API and the legacy whole-workspace save. Putting them in `school_write_records`
+would have missed every legacy write.
+
+The outbox stores who a message is for, never the tokens. Tokens are resolved
+when the message is actually sent, so a parent linked to a child after the event
+still hears about it and one who was unlinked does not — covered by a test.
+While a message is still waiting, a repeat of the same event coalesces into it,
+so re-saving a register does not notify a parent twice. A message is retried
+five times and then settled with its error, so the outbox cannot grow without
+bound.
+
+Attendance uses a statement trigger over a transition table, so one register
+produces one message rather than one per mark. A transition table may only serve
+one event, so insert and update have a trigger each over the same function.
+
+Expo needs no paid service. `EXPO_ACCESS_TOKEN` is optional and only needed for
+projects that enforce one.
 
 - `expo-notifications` in the mobile app, with permission request and token
   registration on sign-in.

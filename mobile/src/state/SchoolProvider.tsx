@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState } from "react-native";
 import * as api from "../services/api";
 import { accountNameFromToken } from "../services/account-name";
+import { devicePushToken } from "../services/push";
 import { Account, SchoolData } from "../types/school";
 
 type SchoolState = {
@@ -28,6 +29,7 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
   const inFlight = useRef(false);
   const generation = useRef(0);
   const polling = useRef(false);
+  const pushDevice = useRef<string | null>(null);
   const refreshing = useRef<{ session: api.Session; promise: Promise<api.Session> } | null>(null);
   function message(e: unknown) { setError(e instanceof Error ? e.message : "Something went wrong."); }
   const remember = useCallback(async (result: api.Login, expected?: api.Session) => {
@@ -69,6 +71,17 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
     const data = await authenticated(api.getData);
     setSnapshot(data); setAccount({ ...result.account,
       name: result.account.name || accountNameFromToken(result.session.accessToken) });
+    void registerDevice();
+  }
+  // Registering a device must never hold up or fail a sign-in: without a token
+  // the app simply works without notifications.
+  async function registerDevice() {
+    try {
+      const device = await devicePushToken();
+      if (!device) return;
+      pushDevice.current = device.token;
+      await authenticated(token => api.registerPushDevice(token, device.token, device.platform));
+    } catch { /* The next sign-in tries again. */ }
   }
   useEffect(() => {
     let active = true;
@@ -131,6 +144,11 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
   });
   async function signOut() {
     if (inFlight.current) return;
+    // Give the token up first, while the session is still usable, so a shared
+    // device stops notifying whoever used it last.
+    const device = pushDevice.current;
+    if (device) await authenticated(token => api.forgetPushDevice(token, device)).catch(() => {});
+    pushDevice.current = null;
     generation.current++;
     session.current = null; setAccount(null); setSnapshot(null); setError("");
     await SecureStore.deleteItemAsync(refreshKey).catch(() => {});

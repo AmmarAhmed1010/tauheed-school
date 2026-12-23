@@ -33,6 +33,10 @@ export const putData = (token: string, snapshot: Snapshot) =>
   request<Snapshot>("data", "POST", snapshot, token);
 export const getStudentReport = (token: string, id: string) =>
   request<import("../types/student-report").StudentReport>(`records?kind=student-report&id=${encodeURIComponent(id)}`, "GET", undefined, token);
+export const registerPushDevice = (token: string, device: string, platform: string) =>
+  request<{ registered: boolean }>("push-device", "POST", { token: device, platform }, token);
+export const forgetPushDevice = (token: string, device: string) =>
+  request<{ removed: number }>("push-device", "DELETE", { token: device }, token);
 export type ReportCommand = { revision: number; action: "report.save"; input: Record<string, unknown> };
 export const saveStudentReport = (token: string, command: ReportCommand) =>
   request<{ revision: number; id: string }>("records", "POST", command, token);

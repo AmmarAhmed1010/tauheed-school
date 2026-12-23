@@ -6,7 +6,7 @@ export class RecordServiceError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
-async function procedure(name: string, body: Record<string, unknown>) {
+export async function procedure(name: string, body: Record<string, unknown>) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
   const response = await fetch(process.env.NEXT_PUBLIC_SUPABASE_URL!.replace(/\/$/, "") + "/rest/v1/rpc/" + name, {
     method: "POST", cache: "no-store", headers: { apikey: key,

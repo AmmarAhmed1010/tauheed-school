@@ -50,6 +50,7 @@ jobs:
       - run: npm run check:publication
       - run: npm run check:term-results
       - run: npm run check:notices
+      - run: npm run check:push
       - run: npm run check:reports
       - run: node --test scripts/ci/*.test.mjs
       - run: npm run build
