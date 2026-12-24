@@ -24,14 +24,6 @@ export async function procedure(name: string, body: Record<string, unknown>) {
   return result;
 }
 
-// Monthly voucher generation. This runs from the scheduled route with no signed-in
-// user, so it carries School Admin authority and no actor.
-export async function generateMonthlyVouchers(forMonth: string) {
-  return procedure("school_generate_vouchers",
-    { p_school: "main", p_role: "Management", p_actor: null, p_month: forMonth }) as
-    Promise<{ revision: number; id: string; created: number }>;
-}
-
 export async function saveStudentPhoto(account: Account, actor: string, student: string, image: string | null, version: string) {
   if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
   return procedure("school_photo", { ...identity(account), p_student: student,

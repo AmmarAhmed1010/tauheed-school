@@ -75,12 +75,24 @@ export async function sendQueuedPush(limit = 50) {
     await procedure("school_forget_push_tokens", { p_school: "main", p_tokens: [...stale] });
   const sent = addressed.map(m => m.id).filter(id => !failed.has(id));
   if (sent.length) await procedure("school_push_settle", { p_school: "main", p_ids: sent, p_error: null });
-  // A failed message keeps its attempt count and is picked up next run until it
-  // runs out of attempts.
+  // A failed message is held, not settled: it keeps its attempt count and the
+  // next drain tries it again once its lease has run out.
   for (const [id, error] of failed)
-    await procedure("school_push_settle", { p_school: "main", p_ids: [id], p_error: error })
+    await procedure("school_push_fail", { p_school: "main", p_ids: [id], p_error: error })
       .catch(() => undefined);
 
   return { queued: messages.length, sent: sent.length, failed: failed.size,
     skipped: unaddressed.length, forgotten: stale.size };
+}
+
+// Drains the outbox from after(), once the response has already gone out.
+// Nothing here may throw: there is no longer anyone to answer, and an unhandled
+// rejection would take down the invocation. A drain that fails leaves its
+// messages claimed, and the lease hands them to the next one.
+export async function flushPush() {
+  try { return await sendQueuedPush(); }
+  catch (error) {
+    console.error("Could not send queued notifications.", error);
+    return { error: (error as Error).message };
+  }
 }

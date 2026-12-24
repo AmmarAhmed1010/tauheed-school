@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import { authenticate, bearerToken, configured, json, sameOrigin, setSession } from "@/lib/supabase-server";
 import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 import { queryRecords, RecordServiceError, writeRecords } from "@/lib/school-records-server";
+import { flushPush } from "@/lib/push-send";
 import type { RecordCommand, RecordKind, RecordParams } from "@/lib/school-records-types";
 import { validateRecordCommand } from "@/lib/records-validation";
 import { dashboardNotices } from "@/lib/dashboard-notifications";
@@ -64,6 +65,10 @@ export async function POST(req: NextRequest) {
     catch (error) { return json({ error: error instanceof Error ? error.message : "Invalid request." }, 400); }
     const result = await writeRecords(auth.account, auth.userId, body);
     if (result.conflict) return json({ error: "School records changed. Refresh this record before saving again.", conflict: true, revision: result.revision }, 409);
+    // Marking a register or publishing a notice queues a message in the database.
+    // Draining here, after the teacher has their answer, is what makes a push
+    // arrive in seconds; the scheduled run is only there to retry failures.
+    after(() => flushPush());
     const res = json(result);
     if (auth.session) setSession(res, auth.session);
     return res;

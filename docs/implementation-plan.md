@@ -63,9 +63,9 @@ Reversal is a contra entry: a negative payment row against the same voucher, so
 every existing `sum(amount)` balance stays correct with no change. This needed
 the `check (amount > 0)` from migration 002 relaxed to `amount <> 0`; the
 constraint name is resolved from the catalogue rather than assumed. Generation
-runs nightly at 19:00 UTC (midnight Asia/Karachi) from `/api/school/vouchers`
-rather than monthly, because it is idempotent: a missed night heals itself and a
-student admitted mid-month gets their first voucher the same night.
+was scheduled nightly here; migration 014 removed that. School Admin issues a
+month's vouchers from "Generate monthly vouchers" and prints the class in one
+go, so when to bill stays a decision rather than something done unasked.
 
 `monthly_fee`, `admission_date` and `due_date` are in the `school_sync_relation`
 exclusion list, so a whole-row save through the legacy snapshot can never blank
@@ -272,9 +272,20 @@ projects that enforce one.
   Late; a published notice pushes to whoever that notice targets; an approval
   decision pushes to the teacher who requested it.
 
-**Reliability.** Serverless functions cannot be relied on to finish work after
-the response is sent, so sends go to an outbox table drained by the same cron
-that generates vouchers. Attendance saves never block on delivery.
+**Reliability.** Sends go to an outbox table rather than going out inline, so an
+attendance save never blocks on delivery and never fails because the push
+service is down.
+
+The outbox was first drained only by the nightly cron, which meant a 9am absence
+reached a parent at midnight. Migration 014 corrected that: every write drains
+the outbox from `after()`, once the response has gone out, and the schedule was
+cut back to a retry at 2pm Asia/Karachi for messages that failed. Two further
+faults came out of the same review. A claim held a row only for the length of
+the claiming query, so concurrent drains would have sent duplicates; claims now
+take a lease that grows with the attempt count. And a failure was recorded with
+`school_push_settle`, which retires a message, so no retry had ever been
+possible; failures now use `school_push_fail`, and a message is abandoned once
+it is twelve hours old.
 
 Both Absent and Late push to parents, since both are actionable for a parent.
 

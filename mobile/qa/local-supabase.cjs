@@ -57,6 +57,7 @@ const rpc = {
   school_forget_push_device: ["p_school:text", "p_user:uuid", "p_token:text"],
   school_push_due: ["p_school:text", "p_limit:integer"],
   school_push_settle: ["p_school:text", "p_ids:bigint[]", "p_error:text"],
+  school_push_fail: ["p_school:text", "p_ids:bigint[]", "p_error:text"],
   school_forget_push_tokens: ["p_school:text", "p_tokens:text[]"],
   school_generate_vouchers: ["p_school:text", "p_role:text", "p_actor:uuid", "p_month:text"],
   school_fee_collection: ["p_school:text", "p_role:text", "p_fee:text"],

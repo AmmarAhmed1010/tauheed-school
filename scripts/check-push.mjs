@@ -9,7 +9,8 @@ try {
     "202612200003_master_functions.sql", "202612200004_on_demand_records.sql", "202612200005_single_school.sql",
     "202612200006_student_reports.sql", "202612200007_scan_payments_print.sql", "202612200008_parent_access.sql",
     "202612200009_fee_schedule.sql", "202612200010_report_publication.sql", "202612200011_term_results.sql",
-    "202612200012_notice_targets.sql", "202612200013_push_devices.sql"])
+    "202612200012_notice_targets.sql", "202612200013_push_devices.sql",
+    "202612200014_instant_push.sql"])
     await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
 
   const ids = { parent: "00000000-0000-0000-0000-00000000000a", other: "00000000-0000-0000-0000-00000000000b",
@@ -102,13 +103,38 @@ try {
   assert.match(batch[0].body, /approved/);
   await db.query("select school_push_settle('main',$1::bigint[],null)", [[batch[0].id]]);
 
-  // Giving up: a message is retried, then settled rather than kept for ever.
+  // The lease. Every write drains the outbox, so two requests can drain at the
+  // same moment; without a lease they would both send the same message.
   await db.exec("update school_attendance_marks set status='Late' where id='r:s'");
   const stuck = (await due())[0].id;
-  for (let attempt = 0; attempt < 5; attempt++) await due();
+  assert.equal((await due()).length, 0, "a claimed message is not offered to a second drain");
+  const age = id => db.query("update school_push_outbox set claimed_at = now() - interval '2 hours' where id=$1", [id]);
+  await age(stuck);
+  assert.equal((await due())[0]?.id, stuck, "and is offered again once its lease runs out");
+
+  // Giving up: a message is retried, then settled rather than kept for ever.
+  for (let attempt = 0; attempt < 20; attempt++) { await age(stuck); await due(); }
   assert.equal(await pending(), 0, "a message that keeps failing is given up on");
   assert.match((await db.query("select last_error from school_push_outbox where id=$1", [stuck])).rows[0].last_error,
-    /Gave up after 5 attempts/);
+    /Gave up after 20 attempts/);
+
+  // A failure is held, not retired. Settling one was the original fault: it
+  // left the scheduled run with nothing to retry.
+  await db.exec("update school_attendance_marks set status='Absent' where id='r:s'");
+  const held = (await due())[0].id;
+  await db.query("select school_push_fail('main',$1::bigint[],'Expo was unreachable')", [[held]]);
+  assert.equal(await pending(), 1, "a failed message stays in the outbox");
+  await age(held);
+  assert.equal((await due())[0]?.id, held, "and the next drain offers it again");
+  await db.query("select school_push_settle('main',$1::bigint[],null)", [[held]]);
+
+  // An absence told to a parent the next morning is worse than silence.
+  await db.exec("update school_attendance_marks set status='Late' where id='r:s'");
+  await db.exec("update school_push_outbox set created_at = now() - interval '13 hours' where settled_at is null");
+  assert.equal((await due()).length, 0);
+  assert.equal(await pending(), 0, "a message older than twelve hours is abandoned");
+  assert.match((await db.query("select last_error from school_push_outbox order by id desc limit 1")).rows[0].last_error,
+    /Abandoned after 12 hours/);
 
   // Expo reports a dead token.
   assert.deepEqual((await db.query("select school_forget_push_tokens('main',$1::text[]) result",
@@ -127,5 +153,5 @@ try {
     "public.school_register_push_device(text,uuid,text,text)",
     "public.school_queue_push(text,jsonb,text,text,jsonb)"])
     assert.equal((await db.query("select has_function_privilege('authenticated',$1,'execute') allowed", [signature])).rows[0].allowed, false);
-  console.log("Passed push: device registration, attendance, notice and leave triggers, late token resolution, coalescing and give-up.");
+  console.log("Passed push: device registration, attendance, notice and leave triggers, late token resolution, coalescing, claim leases, held failures and give-up.");
 } finally { await db.close(); }

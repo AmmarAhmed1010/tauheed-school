@@ -1,8 +1,8 @@
 {
   "crons": [
     {
-      "path": "/api/school/vouchers",
-      "schedule": "0 19 * * *"
+      "path": "/api/school/push-retry",
+      "schedule": "0 9 * * *"
     }
   ]
 }

@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import { authenticate, bearerToken, configured, json, sameOrigin, setSession } from "@/lib/supabase-server";
 import { applySchool, viewSchool } from "@/lib/school-hosted";
+import { flushPush } from "@/lib/push-send";
 import { readWorkspace, commitWorkspace } from "@/lib/school-repository";
 import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest) {
     const data = applySchool(row.data, auth.account, body.data);
     const updated = await commitWorkspace(stateId, row.revision, data, auth.userId);
     if ("conflict" in updated) return json({ error: "Records changed in another session. Reload and try again." }, 409);
+    // The snapshot path writes attendance and notices too, so it drains the
+    // outbox for the same reason the records path does.
+    after(() => flushPush());
     const res = json({ data: viewSchool(updated.data, auth.account), revision: updated.revision });
     if (auth.session) setSession(res, auth.session);
     return res;
