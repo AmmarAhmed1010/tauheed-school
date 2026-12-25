@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { TextInputProps } from "react-native";
-import { colors as C, IconName } from "./theme";
+import { colors as C, IconName, space } from "./theme";
 
 export function Icon({ name, size = 22, color = C.primary }: { name: IconName; size?: number; color?: string }) {
   return <Ionicons accessible={false} name={name} size={size} color={color} />;
@@ -80,9 +80,40 @@ export function SheetHeader({ title, onClose, subtitle }: { title: string; onClo
     <IconButton name="close" label="Close" onPress={onClose} />
   </View>;
 }
+export function StatTiles({ items }: { items: { label: string; value: string | number; icon?: IconName; tone?: "good" | "warn" | "alert" }[] }) {
+  return <View accessibilityRole="summary" style={s.tiles}>{items.map(item => {
+    const tone = item.tone === "good" ? C.green : item.tone === "warn" ? C.amber : item.tone === "alert" ? C.red : C.deep;
+    return <View key={item.label} style={s.tile} accessible accessibilityLabel={item.label + ": " + item.value}>
+      {item.icon && <Icon name={item.icon} size={20} color={tone} />}
+      <Text style={[s.tileValue, { color: tone }]}>{item.value}</Text>
+      <Text style={s.small} numberOfLines={2}>{item.label}</Text>
+    </View>;
+  })}</View>;
+}
+// A handful of choices reads better as tabs than as a search box.
+export function ChoiceTabs<T extends string>({ label, options, value, onChange }: {
+  label?: string; options: { id: T; name: string }[]; value: T; onChange: (value: T) => void;
+}) {
+  return <View style={s.field}>
+    {!!label && <Text style={s.label}>{label}</Text>}
+    <View accessibilityRole="tablist" style={s.choices}>{options.map(option => {
+      const active = option.id === value;
+      return <Pressable key={option.id || "all"} accessibilityRole="tab" accessibilityState={{ selected: active }}
+        onPress={() => onChange(option.id)} style={({ pressed }) => [s.choice, active && s.choiceActive, pressed && s.pressed]}>
+        <Text style={[s.choiceText, active && { color: C.onPrimary }]}>{option.name}</Text>
+      </Pressable>;
+    })}</View>
+  </View>;
+}
+export function BackRow({ label = "Back to home", onPress }: { label?: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={({ pressed }) => [s.back, pressed && s.pressed]}>
+    <Icon name="arrow-back" size={18} color={C.deep} /><Text style={s.backText}>{label}</Text>
+  </Pressable>;
+}
 export const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.background },
-  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 28, gap: 16 },
+  content: { paddingHorizontal: space.page, paddingTop: space.page, paddingBottom: space.xxl + 4, gap: space.lg },
   brand: { flexDirection: "row", alignItems: "center", gap: 12 },
   logo: { backgroundColor: C.deep, alignItems: "center", justifyContent: "center" },
   brandName: { color: C.ink, fontWeight: "800", fontSize: 18, letterSpacing: -0.5 },
@@ -91,7 +122,7 @@ export const s = StyleSheet.create({
   title: { color: C.ink, fontSize: 32, fontWeight: "800", letterSpacing: -1.1 },
   subtitle: { color: C.muted, fontSize: 15, lineHeight: 22 },
   heading: { color: C.ink, fontWeight: "700", fontSize: 20, letterSpacing: -0.4 },
-  card: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 18, padding: 16, gap: 8 },
+  card: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: space.radius, padding: space.card, gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   button: { backgroundColor: C.primary, borderRadius: 14, minHeight: 50, alignItems: "center",
     justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 8 },
@@ -118,5 +149,16 @@ export const s = StyleSheet.create({
   avatarText: { color: C.deep, fontWeight: "800" },
   sheetHeader: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 12,
     backgroundColor: C.surface, borderBottomWidth: 1, borderColor: C.line },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  tile: { flexGrow: 1, flexBasis: "30%", minWidth: 96, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1,
+    borderRadius: space.radius - 4, padding: space.md, gap: 2 },
+  tileValue: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
+  choices: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  choice: { minHeight: 44, paddingHorizontal: space.lg, justifyContent: "center", borderRadius: 22, backgroundColor: C.soft },
+  choiceActive: { backgroundColor: C.primary },
+  choiceText: { color: C.deep, fontWeight: "700", fontSize: 14 },
+  back: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm,
+    paddingHorizontal: space.md, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface },
+  backText: { color: C.deep, fontWeight: "700", fontSize: 14 },
   sheetTitle: { fontSize: 22, color: C.ink, fontWeight: "800", letterSpacing: -0.5 },
 });

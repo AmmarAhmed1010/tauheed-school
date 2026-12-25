@@ -32,7 +32,7 @@ const leave = mutate(parent, fixtureAccount("Parent"), "leave", { studentId: "s1
 assert.equal(leave.requests[0].requesterId, "s1");
 assert.equal(makeFixture("Teacher").classes.length, 1);
 assert.equal(mutate(original, admin, "notice", { title: "Test", content: "Hello", audience: "Whole school" }).notices[0].title, "Test");
-assert.deepEqual(available("Management").map(t => t.id), ["fees", "calendar", "teachers", "students", "classes", "attendance", "reports", "approvals", "notifications"]);
+assert.deepEqual(available("Management").map(t => t.id), ["fees", "calendar", "teachers", "students", "classes", "attendance", "reports", "approvals", "notifications", "accounts"]);
 assert.deepEqual(available("IT").map(t => t.id), ["teachers", "students", "attendance", "approvals"]);
 assert.ok(available("Teacher").some(t => t.id === "reports"));
 assert.ok(!available("Parent").some(t => t.id === "reports"));

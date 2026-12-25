@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "753184950891",
+    "project_id": "tauheed-school",
+    "storage_bucket": "tauheed-school.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:753184950891:android:6512a2d29fd0551650ff2e",
+        "android_client_info": {
+          "package_name": "app.tauheed.school.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrtNz9KkKrtwHnaYt650YFowkxDPAMynA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

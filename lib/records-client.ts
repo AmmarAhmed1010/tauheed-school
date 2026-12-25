@@ -23,6 +23,7 @@ export async function fetchRecords<T>(kind: RecordKind, params: RecordParams = {
 export async function commandRecords(command: RecordCommand): Promise<CommandResult> {
   const result = await responseBody(await fetch("/api/school/records", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) }));
   clearHosted();
+  if (command.action.startsWith("class.")) window.dispatchEvent(new Event("school-classes-changed"));
   return result;
 }
 export function useRecordQuery<T>(kind: RecordKind, params: RecordParams, enabled = true, keepPrevious = false) {

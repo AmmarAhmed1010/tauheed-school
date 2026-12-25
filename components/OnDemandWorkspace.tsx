@@ -1,7 +1,7 @@
 "use client";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BookMarked, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap,
-  Home, Library, LogOut, RefreshCw, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+  Home, KeyRound, Library, LogOut, RefreshCw, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
 import { useRecordQuery } from "@/lib/records-client";
 import { loadHosted } from "@/lib/hosted-client";
 import { dateLabel, today } from "@/lib/management";
@@ -15,6 +15,8 @@ import { AttendanceWorkspace } from "./AttendanceWorkspace";
 import { StudentReportsWorkspace } from "./StudentReports";
 import { NoticeBoardWorkspace } from "./NoticeBoard";
 import { ScanWorkspace } from "./ScanWorkspace";
+import { AccountsWorkspace } from "./AccountsWorkspace";
+import { SectionBack } from "./PageView";
 
 const loadLegacyManagement = () => import("./ManagementWorkspace").then(module => ({ default: module.ManagementWorkspace }));
 const loadLegacyTeacher = () => import("./PortalWorkspace").then(module => ({ default: module.PortalWorkspace }));
@@ -24,7 +26,7 @@ const managementSections = [
   { name: "Dashboard", icon: Home }, { name: "Fee collection", icon: Wallet }, { name: "Calendar", icon: CalendarDays },
   { name: "Teachers", icon: Users }, { name: "Students", icon: GraduationCap }, { name: "Classes", icon: BookMarked },
   { name: "Attendance", icon: ClipboardCheck }, { name: "Approval center", icon: ShieldCheck }, { name: "Notice board", icon: Bell },
-  { name: "Student reports", icon: FileText },
+  { name: "Student reports", icon: FileText }, { name: "Accounts", icon: KeyRound },
   { name: "Scan records", icon: BookOpen },
   { name: "Library", icon: Library }, { name: "Expenses", icon: Wallet },
 ];
@@ -45,7 +47,7 @@ export const landingSection = (role: RecordRole) => role === "IT" ? itSectionNam
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
 // Pages served by the records API. Everything else falls through to the legacy
 // whole-workspace screens.
-const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records", "Notice board"]);
+const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records", "Notice board", "Accounts"]);
 const roleName = (role: RecordRole) => role === "Management" ? "School Admin" : role;
 
 export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displayName }: {
@@ -110,7 +112,7 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   const data = bootstrap.data;
   const signedInName = displayName || (role === "Teacher" ? data?.personName || undefined : undefined);
   const kind: DirectoryKind | null = ["Students", "My students"].includes(page) ? "students" : ["Classes", "My classes"].includes(page) ? "classes" : page === "Fee collection" ? "fees" : null;
-  const mainNames = role === "Management" ? ["Fee collection", "Calendar", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board"]
+  const mainNames = role === "Management" ? ["Fee collection", "Calendar", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board", "Student reports", "Accounts"]
     : role === "IT" ? ["Teachers", "Students", "Attendance", "Approval center"]
       : ["My classes", "My students", "Student reports", "Attendance", "Homework", "Leave requests", "Calendar", "Notice board", "My profile"];
   const main = mainNames.flatMap(name => sections.filter(section => section.name === name));
@@ -129,6 +131,8 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
       </div></header>
       <WorkspaceNavigation sections={sections} primary={role === "Management" ? ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]
         : role === "IT" ? ["Dashboard", "Students", "Attendance", "Teachers"] : ["Dashboard", "My classes", "Attendance", "Homework"]} current={page} onNavigate={navigate} />
+      <div id="page-slot" />
+      {page !== "Dashboard" && <div className="section-back-row"><SectionBack onBack={() => navigate("Dashboard")} /></div>}
       {!primary ? <RecordFeedback loading={!bootstrap.data && bootstrap.loading} error={!bootstrap.data ? bootstrap.error : ""} onRetry={bootstrap.refresh}>
         {bootstrap.data && <LegacySection role={role} personId={personId} displayName={displayName} revision={bootstrap.data.revision}
           onSettings={onSettings} onLogout={onLogout} />}
@@ -148,11 +152,11 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
             <article><BookMarked size={24} /><div><strong>{data.summary.classes}</strong><span>Classes</span></div></article>
             <article><ClipboardCheck size={24} /><div><strong>{data.summary.registers} / {data.summary.classes}</strong><span>Registers saved today</span></div></article>
           </section>
-        </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace />
-          : page === "Notice board" ? <NoticeBoardWorkspace role={role} /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
+        </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace role={role} />
+          : page === "Notice board" ? <NoticeBoardWorkspace role={role} /> : page === "Accounts" ? <AccountsWorkspace /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
           onState={next => setViews(previous => ({ ...previous, [kind]: next }))} onChanged={bootstrap.refresh}
           initialRecordId={initialRecordId} />
-          : <AttendanceWorkspace key={campus} campus={campus} onDirtyChange={setDirty} onChanged={bootstrap.refresh} />)}
+          : <AttendanceWorkspace key={campus} campus={campus} onDirtyChange={setDirty} onChanged={bootstrap.refresh} summary={data.summary} />)}
       </RecordFeedback><footer className="footer"><span>Tauheed School</span><span>{roleName(role)} workspace</span></footer></div>}
     </main>
   </div>;

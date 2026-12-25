@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronRight, Download, GraduationCap, Plus, Search, Wallet } from "lucide-react";
+import { AlertCircle, BookMarked, ChevronRight, CircleDollarSign, Download, GraduationCap, Plus, ReceiptText, Search, Users, Wallet } from "lucide-react";
 import { fetchRecords, useRecordQuery, useSearchText } from "@/lib/records-client";
 import { currency, today, type Branch } from "@/lib/management";
 import type { Bootstrap, CommandResult, FeeSummary, RecordRole, SearchPage, SearchRecord } from "@/lib/school-records-types";
@@ -8,8 +8,10 @@ import { Badge } from "./SchoolBadge";
 import { RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
 import { RecordModal } from "./RecordModal";
 import { ClassRecordDialog, FeeRecordDialog, StudentRecordDialog } from "./RecordDetails";
-import { ClassRecordForm, GenerateVouchersForm, IssueFeesForm, StudentRecordForm } from "./RecordForms";
+import { ClassRecordForm, StudentRecordForm } from "./RecordForms";
 import { ClassPrintWorkspace } from "./ClassPrintWorkspace";
+import { StatTiles } from "./StatTiles";
+import { useClassList } from "@/lib/class-list";
 
 export type DirectoryKind = "students" | "classes" | "fees";
 export type DirectoryState = { search: string; classroom: SearchRecord | null; month: string; status: string; offset: number };
@@ -28,12 +30,20 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
   const [exporting, setExporting] = useState(false);
   const { query, ready } = useSearchText(state.search);
   const requested = !!(state.search.trim() || state.classroom || state.month || state.status || kind === "classes");
-  const result = useRecordQuery<SearchPage>(kind, { q: query, campus, classId: state.classroom?.id || "", month: state.month, status: state.status, offset: state.offset, limit: 20 }, requested && ready);
+  // Classes are listed straight away from the cached list and filtered as you type.
+  const classList = useClassList(kind === "classes");
+  const result = useRecordQuery<SearchPage>(kind, { q: query, campus, classId: state.classroom?.id || "", month: state.month, status: state.status, offset: state.offset, limit: 20 }, requested && ready && kind !== "classes");
+  const needle = state.search.trim().toLowerCase();
+  const shown = kind === "classes"
+    ? { loading: !classList.items && !classList.error, error: classList.error, refresh: classList.refresh, hasMore: false,
+      items: classList.items?.filter(item => !needle || [item.name, item.id, item.teacherName || ""].some(field => field.toLowerCase().includes(needle))) }
+    : { loading: !ready || result.loading, error: result.error, refresh: result.refresh, hasMore: !!result.data?.hasMore, items: result.data?.items };
+  const fewClasses = kind === "classes" && !!classList.items && classList.items.length <= 8;
   const summary = useRecordQuery<FeeSummary>("fee-summary", { campus, month: state.month }, kind === "fees");
   const title = kind === "students" ? "Students" : kind === "classes" ? (role === "Teacher" ? "My classes" : "Classes") : "School fees";
   const addLabel = kind === "students" ? "Admit student" : kind === "classes" ? "Create class" : "Issue fee vouchers";
   function update(patch: Partial<DirectoryState>) { onState({ ...state, ...patch, offset: patch.offset ?? 0 }); }
-  function changed() { result.refresh(); summary.refresh(); onChanged(); }
+  function changed() { if (kind === "classes") classList.refresh(); else result.refresh(); summary.refresh(); onChanged(); }
   async function exportMatches() {
     setExporting(true); setMessage("");
     try {
@@ -62,22 +72,28 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
   }
   return <>
     <div className="pagehead"><div><h1>{title}</h1><p>{kind === "classes" ? "Browse classes or search by name." : kind === "students" ? "Search for a student or browse a selected class." : "Find a student or enter a voucher number."}</p></div>
-      {role === "Management" && <button type="button" className="primary" onClick={() => { setCreate(true); setMessage(""); }}><Plus size={18} />{addLabel}</button>}
+      {role === "Management" && kind !== "fees" && <button type="button" className="primary" onClick={() => { setCreate(true); setMessage(""); }}><Plus size={18} />{addLabel}</button>}
     </div>
     {message && <p className="records-notice" role="status">{message}</p>}
-    {kind === "fees" && role === "Management" && <section className="records-query-panel">
-      <GenerateVouchersForm key={"generate:" + bootstrap.revision + ":" + formVersion} revision={bootstrap.revision} onReload={reloadForm}
-        onSaved={result => { setMessage(result.created
-          ? result.created + " monthly vouchers created. Existing vouchers were kept."
-          : "Every active student already has a voucher for that month."); changed(); }} />
-    </section>}
-    {kind === "fees" && role === "Management" && <ClassPrintWorkspace mode="vouchers" />}
     {kind === "fees" && <RecordFeedback {...summary} onRetry={summary.refresh}>
       {summary.data && <><p className="scope-note">School totals · {state.month || "All fee months"}</p>
-        <section className="records-fee-summary" aria-label="Fee summary"><div><span>Total issued</span><strong>{currency(summary.data.issued)}</strong></div>
-        <div><span>Collected</span><strong>{currency(summary.data.paid)}</strong></div><div><span>Outstanding</span><strong>{currency(summary.data.balance)}</strong></div></section></>}
+        <StatTiles label="Fee summary" items={[
+          { label: "Total issued", value: currency(summary.data.issued), icon: ReceiptText },
+          { label: "Collected", value: currency(summary.data.paid), icon: CircleDollarSign, tone: "good" },
+          { label: "Outstanding", value: currency(summary.data.balance), icon: AlertCircle, tone: summary.data.balance > 0 ? "warn" : undefined },
+          { label: "Collection rate", value: summary.data.issued ? Math.round(summary.data.paid / summary.data.issued * 100) + "%" : "—", icon: Wallet },
+        ]} /></>}
     </RecordFeedback>}
-    <section className="records-query-panel" aria-label={`${title} search`}>
+    {kind === "fees" && role === "Management" && <ClassPrintWorkspace mode="vouchers" />}
+    {kind !== "fees" && <StatTiles label={title + " summary"} items={kind === "students" ? [
+      { label: "Active students", value: bootstrap.summary?.students ?? "—", icon: GraduationCap },
+      { label: "Classes", value: bootstrap.summary?.classes ?? "—", icon: BookMarked },
+    ] : [
+      { label: "Classes", value: bootstrap.summary?.classes ?? "—", icon: BookMarked },
+      { label: "Active students", value: bootstrap.summary?.students ?? "—", icon: GraduationCap },
+      { label: "Average class size", value: bootstrap.summary?.classes ? Math.round((bootstrap.summary.students || 0) / bootstrap.summary.classes) : "—", icon: Users },
+    ]} />}
+    {!fewClasses && <section className="records-query-panel" aria-label={`${title} search`}>
       <SearchInput label={kind === "fees" ? "Search student or voucher" : kind === "students" ? "Search students" : "Search classes"}
         value={state.search} onChange={search => update({ search })} placeholder={kind === "fees" ? "Student name, ID, roll or voucher number" : "Type a name or ID — one character is enough"} />
       <div className="records-filters">
@@ -88,14 +104,15 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
         </select></label>}
       </div>
       {requested && <button type="button" className="records-clear" onClick={() => onState(emptyDirectory())}>Clear search and filters</button>}
-      {requested && ready && !!result.data?.items.length && <button type="button" className="secondary records-export" disabled={exporting} onClick={() => void exportMatches()}>
+      {kind !== "classes" && requested && ready && !!result.data?.items.length && <button type="button" className="secondary records-export" disabled={exporting} onClick={() => void exportMatches()}>
         <Download size={17} />{exporting ? "Exporting matching records…" : "Export matching records"}</button>}
-    </section>
+    </section>}
     {!requested ? <div className="records-start"><span><Search size={30} /></span><h2>{kind === "students" ? "Find a student" : "Find a fee voucher"}</h2>
       <p>Enter at least one character, or choose a filter to load matching records.</p></div>
-      : <RecordFeedback loading={!ready || result.loading} error={result.error} onRetry={result.refresh}>
-        {result.data?.items.length === 0 && <div className="records-start"><h2>No matching records</h2><p>Try a different search or clear a filter.</p></div>}
-        <div className="records-result-grid">{result.data?.items.map(item => <button type="button" className="records-result-card" key={item.id} onClick={() => setSelected(item.id)}>
+      : <RecordFeedback loading={shown.loading} error={shown.error} onRetry={shown.refresh}>
+        {shown.items?.length === 0 && <div className="records-start"><h2>{kind === "classes" && !needle ? "No classes yet" : "No matching records"}</h2>
+          <p>{kind === "classes" && !needle ? "Add a class to get started." : "Try a different search or clear a filter."}</p></div>}
+        <div className="records-result-grid">{shown.items?.map(item => <button type="button" className="records-result-card" key={item.id} onClick={() => setSelected(item.id)}>
           <span className="records-result-icon">{kind === "fees" ? <Wallet size={25} /> : <GraduationCap size={25} />}</span>
           <strong>{item.name}</strong><span>{kind === "classes" ? "Class" : `${item.className} · Roll ${item.roll}`}</span>
           {kind === "classes" ? <span>{item.teacherName || "No class teacher"} · {item.studentCount} students</span>
@@ -105,7 +122,7 @@ export function RecordDirectory({ kind, role, bootstrap, campus, state, onState,
             {kind === "fees" && !!item.balance && !!item.dueDate && today() > item.dueDate && <Badge text="Overdue" />}
             <ChevronRight size={19} /></footer>
         </button>)}</div>
-        {result.data && (state.offset > 0 || result.data.hasMore) && <nav className="records-pagination" aria-label={`${title} result pages`}>
+        {kind !== "classes" && result.data && (state.offset > 0 || result.data.hasMore) && <nav className="records-pagination" aria-label={`${title} result pages`}>
           <button className="secondary" disabled={!state.offset} onClick={() => update({ offset: Math.max(0, state.offset - 20) })}>Previous</button>
           <span aria-live="polite">Page {Math.floor(state.offset / 20) + 1}</span>
           <button className="secondary" disabled={!result.data.hasMore} onClick={() => update({ offset: state.offset + 20 })}>Next</button>
@@ -126,5 +143,5 @@ function CreateRecordForm({ kind, revision, branches, campus, onReload, onSaved 
   kind: DirectoryKind; revision: number; branches: Branch[]; campus: string; onReload: () => void; onSaved: (result: CommandResult) => void;
 }) {
   const props = { revision, campus, onReload, onSaved };
-  return kind === "students" ? <StudentRecordForm {...props} /> : kind === "classes" ? <ClassRecordForm {...props} branches={branches} /> : <IssueFeesForm {...props} />;
+  return kind === "students" ? <StudentRecordForm {...props} /> : <ClassRecordForm {...props} branches={branches} />;
 }

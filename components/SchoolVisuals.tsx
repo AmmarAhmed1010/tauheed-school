@@ -770,7 +770,7 @@ function DirectoryCards({
               )
               .filter(([k]) =>
                 people
-                  ? ["Email", "Guardian phone"].includes(k)
+                  ? ["Email", "Parent/Guardian number"].includes(k)
                   : [
                       "Class teacher",
                       "Teacher",

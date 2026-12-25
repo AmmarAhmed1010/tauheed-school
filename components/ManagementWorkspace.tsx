@@ -41,6 +41,8 @@ import { ClassDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { roleLabel, type LoginRole } from "./LoginScreen";
 import { hostedSnapshot, schoolStorage as schoolRecords } from "@/lib/hosted-client";
+import { SectionBack } from "./PageView";
+import { defaultPassword, formatPhone, normalizePhone, phoneHint, phoneRule, typePhone } from "@/lib/phone";
 const KEY = "school-pk-management-v1";
 const pages = [
   { name: "Dashboard", icon: LayoutDashboard },
@@ -69,9 +71,11 @@ type Target = {
   classId?: string;
   branchId?: string;
 };
+type SaveExtra = { loginPasswords?: Record<string, string> } | undefined;
 type Commit = (
   fn: (d: M.ManagementData) => M.ManagementData,
   message: string,
+  extra?: SaveExtra | (() => SaveExtra),
 ) => boolean;
 const descriptions: Record<string, string> = {
   Requirements: "Review platform deliverables and release acceptance criteria.",
@@ -161,11 +165,11 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
       id: t.id,
       name: t.name,
       info: t.subject,
-      extra: t.email || t.phone,
+      extra: formatPhone(t.phone) || t.email,
       status: t.status,
       fields: [
         ["Subject", t.subject],
-        ["Phone", t.phone || "Not provided"],
+        ["Mobile number (login)", formatPhone(t.phone) || "Not provided"],
         ["Email", t.email || "Not provided"],
         ["Note", t.note || "—"],
       ],
@@ -175,13 +179,13 @@ function rowsFor(d: M.ManagementData, page: string, campus: string): ViewRow[] {
       id: t.id,
       name: t.name,
       info: `${cl(t.classId)} · Roll ${t.roll}`,
-      extra: `Guardian: ${t.guardian}`,
+      extra: `Parent/Guardian: ${t.guardian}`,
       status: t.status,
       fields: [
         ["Class", cl(t.classId)],
         ["Roll number", t.roll],
-        ["Guardian", t.guardian],
-        ["Guardian phone", t.phone],
+        ["Parent/Guardian", t.guardian],
+        ["Parent/Guardian number", formatPhone(t.phone)],
         ["School email", t.email || "Not provided"],
         ["Note", t.note || "—"],
       ],
@@ -450,13 +454,15 @@ export function ManagementWorkspace({
   function commit(
     fn: (d: M.ManagementData) => M.ManagementData,
     message: string,
+    extra?: SaveExtra | (() => SaveExtra),
   ) {
     try {
       if (!data) return false;
       const raw = schoolRecords.getItem(KEY),
         latest = raw ? (JSON.parse(raw) as M.ManagementData) : data;
       const next = fn(latest);
-      schoolRecords.setItem(KEY, JSON.stringify(next), message);
+      // Read after fn runs, since a new record's id only exists once it is made.
+      schoolRecords.setItem(KEY, JSON.stringify(next), message, typeof extra === "function" ? extra() : extra);
       setData(next);
       setError("");
       return true;
@@ -551,11 +557,7 @@ export function ManagementWorkspace({
         </>}
         <div className="content">
           {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
-          {page !== "Dashboard" && (
-            <button className="management-back" onClick={() => go("Dashboard")}>
-              <ArrowRight size={16} /> School modules
-            </button>
-          )}
+          {page !== "Dashboard" && !embedded && <SectionBack onBack={() => go("Dashboard")} />}
           {!detailPage && page !== "Dashboard" && (
             <>
               <div className="pagehead">
@@ -1126,10 +1128,12 @@ function ManagementForm({
       ? data.subjects.find((subject) => subject.id === target.id)
       : {}),
   });
+  const [formError, setFormError] = useState("");
+  const f_phone = (key: string) => key === "phone";
   const set = (key: string, value: string) =>
     setValues((old) => ({
       ...old,
-      [key]: value,
+      [key]: f_phone(key) ? typePhone(value) : value,
       ...(key === "branchId" || key === "classId" ? { teacherId: "" } : {}),
     }));
   const classOptions = M.scope(data, campus).classes.map((c) => ({
@@ -1157,7 +1161,8 @@ function ManagementForm({
     fields = [
       { key: "name", label: "Teacher name", required: true },
       { key: "subject", label: "Subject / specialism", required: true },
-      { key: "phone", label: "Phone", type: "tel" },
+      { key: "phone", label: "Mobile number (login)", type: "tel", required: true, placeholder: phoneHint },
+      { key: "loginPassword", label: "Login password", placeholder: values.name?.trim() ? defaultPassword(values.name) : "Teacher name + 1234" },
       { key: "email", label: "Email", type: "email" },
       {
         key: "status",
@@ -1181,8 +1186,8 @@ function ManagementForm({
         placeholder: "e.g. 009",
       },
       { key: "fatherName", label: "Father name" },
-      { key: "guardian", label: "Guardian name", required: true },
-      { key: "phone", label: "Guardian phone", type: "tel", required: true },
+      { key: "guardian", label: "Parent/Guardian name", required: true },
+      { key: "phone", label: "Parent/Guardian number", type: "tel", required: true, placeholder: phoneHint },
       { key: "email", label: "Family contact email", type: "email" },
       note,
     ];
@@ -1370,18 +1375,30 @@ function ManagementForm({
     const v = (k: string) => (values[k] || "").trim(),
       n = (k: string) => Number(v(k));
     let nextRecordId = "";
+    let extra: { loginPasswords?: Record<string, string> } | undefined;
     let fn: (d: M.ManagementData) => M.ManagementData;
+    if ((target.page === "Teachers" || target.page === "Students") && !normalizePhone(v("phone"))) {
+      setFormError(phoneRule);
+      return;
+    }
+    if (target.page === "Teachers" && v("loginPassword") && v("loginPassword").length < 6) {
+      setFormError("Login passwords need at least 6 characters.");
+      return;
+    }
     if (target.page === "Teachers")
-      fn = (d) =>
-        M.addTeacher(d, {
+      fn = (d) => {
+        const next = M.addTeacher(d, {
           name: v("name"),
           branchId: v("branchId"),
           subject: v("subject"),
-          phone: v("phone"),
+          phone: normalizePhone(v("phone")) || v("phone"),
           email: v("email"),
           status: v("status") as M.Teacher["status"],
           note: v("note"),
         });
+        if (v("loginPassword")) extra = { loginPasswords: { [next.teachers[0].id]: v("loginPassword") } };
+        return next;
+      };
     else if (target.page === "Students")
       fn = (d) =>
         M.addStudent(d, {
@@ -1478,7 +1495,7 @@ function ManagementForm({
         });
     if (
       commit(
-        fn,
+        (d) => fn(d),
         target.page === "Fee collection"
           ? "Vouchers issued for students without a voucher for this month."
           : target.page === "Payment"
@@ -1486,6 +1503,7 @@ function ManagementForm({
             : target.page === "Loan"
               ? "Book issued. Available copies updated."
               : "Record saved with all entered details.",
+        () => extra,
       )
     ) {
       onClose();
@@ -1511,7 +1529,7 @@ function ManagementForm({
       onClose={onClose}
     >
       <form className="management-form" onSubmit={save}>
-        <ErrorMessage text={error} />
+        <ErrorMessage text={formError || error} />
         {target.page === "Fee collection" && (
           <p className="form-help">
             One voucher per active student, class and month. Existing vouchers
@@ -1614,9 +1632,6 @@ function RecordDetail({
   onClose: () => void;
 }) {
   const [note, setNote] = useState(""),
-    [schoolEmail, setSchoolEmail] = useState(
-      (page === "Teachers" ? data.teachers : data.students).find(p => p.id === row.id)?.email || ""
-    ),
     [status, setStatus] = useState(row.status),
     request = data.requests.find((r) => r.id === row.id),
     fee = data.fees.find((f) => f.id === row.id),
@@ -1735,17 +1750,7 @@ function RecordDetail({
         )}
         {(page === "Teachers" || page === "Students") && (
           <div className="no-print">
-            {canManageAccounts && <form onSubmit={e => {
-              e.preventDefault();
-              commit(d => M.setSchoolEmail(d, page === "Teachers" ? "teachers" : "students", row.id, schoolEmail),
-                "School email updated.");
-            }}>
-              <label className="field">School login email
-                <input type="email" required value={schoolEmail} onChange={e => setSchoolEmail(e.target.value)} />
-              </label>
-              <p className="scope-note">Use the same verified email in Supabase Auth. Existing linked accounts remain linked.</p>
-              <div className="dialog-actions"><button className="secondary" type="submit">Save email</button></div>
-            </form>}
+            {canManageAccounts && <p className="scope-note">Logins use the mobile number above. Passwords and linked children are managed on the Accounts page.</p>}
             <label className="field">
               Record status
               <select

@@ -12,7 +12,9 @@ function rate(a: Report["attendance"]) {
   return value === null ? "—" : value + "%";
 }
 
-export function StudentReport({ id, onBack }: { id: string; onBack?: () => void }) {
+export function StudentReport({ id, onBack, editable = true, canPrint = true, onEdit }: {
+  id: string; onBack?: () => void; editable?: boolean; canPrint?: boolean; onEdit?: () => void;
+}) {
   const { getReport, saveReport } = useSchool();
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -54,7 +56,7 @@ export function StudentReport({ id, onBack }: { id: string; onBack?: () => void 
           {editing === `subject:${subject.subjectId}` ? <Editor key={subject.subjectId + subject.version} section="subject" item={subject} studentId={id}
             onCancel={() => setEditing(null)} onReload={refresh} onSaved={() => { setMessage("Subject remark saved."); refresh(); }} save={saveReport} /> : <>
             <Text style={s.subtitle}>{subject.rating || "No rating yet"}</Text>{!!subject.comment && <Text selectable style={s.subtitle}>{subject.comment}</Text>}
-            {subject.canEdit && <Button secondary label="Update remark" disabled={editing !== null} onPress={() => { setEditing(`subject:${subject.subjectId}`); setMessage(""); }} />}</>}
+            {editable && subject.canEdit && <Button secondary label="Update remark" disabled={editing !== null} onPress={() => { setEditing(`subject:${subject.subjectId}`); setMessage(""); }} />}</>}
         </View>)}
         <View style={s.card}><Text accessibilityRole="header" style={s.heading}>Class teacher remarks</Text>
           <Text style={s.small}>{report.classRemark.teacherName || "No class teacher assigned"}</Text>
@@ -63,12 +65,15 @@ export function StudentReport({ id, onBack }: { id: string; onBack?: () => void 
             {areas.map(([key, label]) => <View key={key} style={v.line}><Text style={s.subtitle}>{label}</Text>
               <Text style={s.label}>{report.classRemark.ratings[key] || "No rating yet"}</Text></View>)}
             {!!report.classRemark.comment && <Text selectable style={s.subtitle}>{report.classRemark.comment}</Text>}
-            {report.classRemark.canEdit && <Button secondary label="Update class remarks" disabled={editing !== null}
+            {editable && report.classRemark.canEdit && <Button secondary label="Update class remarks" disabled={editing !== null}
               onPress={() => { setEditing("class"); setMessage(""); }} />}</>}
         </View>
+        {!editable && onEdit && (report.classRemark.canEdit || report.subjects.some(x => x.canEdit)) &&
+          <Button icon="create-outline" label="Edit in Student reports" onPress={onEdit} />}
         <Button secondary icon="refresh-outline" label="Refresh report" disabled={editing !== null} onPress={refresh} />
-        <Button secondary icon="print-outline" label="Print report" disabled={editing !== null} onPress={() => { void documentAction(false); }} />
-        <Button secondary icon="download-outline" label="Save report PDF" disabled={editing !== null} onPress={() => { void documentAction(true); }} />
+        {canPrint && <>
+          <Button secondary icon="print-outline" label="Print report" disabled={editing !== null} onPress={() => { void documentAction(false); }} />
+          <Button secondary icon="download-outline" label="Save report PDF" disabled={editing !== null} onPress={() => { void documentAction(true); }} /></>}
       </>}
   </ScrollView>;
 }

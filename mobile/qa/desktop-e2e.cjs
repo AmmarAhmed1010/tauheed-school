@@ -64,23 +64,26 @@ async function main() {
   }
   async function login(role) {
     await waitFor("!!document.querySelector('input[type=password]')");
-    await fill("input[type=email]", role.toLowerCase() + "@qa.invalid");
+    await fill("#school-email", role.toLowerCase() + "@qa.invalid");
     await fill("input[type=password]", "QaSchool123456!");
     await click("Sign in");
-    await waitFor("!!document.querySelector('.workspace-desktop-trigger')");
+    await waitFor("!!document.querySelector('.workspace-nav')");
   }
   async function logout() {
     if (await evaluate("!!document.querySelector('[aria-label=\"Sign out\"]')")) await clickSelector('[aria-label="Sign out"]');
     else await click("Sign out");
     await waitFor("!!document.querySelector('input[type=password]')");
   }
+  // Sections are in the top bar, or under More when they do not fit.
   async function section(label) {
-    await clickSelector(".workspace-desktop-trigger");
-    const expression = "[...document.querySelectorAll('.workspace-desktop-panel button')].find(e=>e.textContent.trim()===" + JSON.stringify(label) + ")";
-    await waitFor("!!(" + expression + ")");
+    const expression = "[...document.querySelectorAll('.workspace-nav button')].find(e=>e.textContent.trim()===" + JSON.stringify(label) + ")";
+    if (!(await evaluate("!!(" + expression + ")"))) {
+      await evaluate("[...document.querySelectorAll('.workspace-nav button')].find(e=>e.textContent.trim()==='More').click()");
+      await waitFor("!!(" + expression + ")");
+    }
     await evaluate("(" + expression + ").click()");
     await sleep(650);
-    await waitFor("!document.querySelector('.workspace-desktop-panel') && !document.querySelector('[role=alert]')");
+    await waitFor("!document.querySelector('[role=alert]')");
   }
   try {
     await waitFor("location.origin===" + JSON.stringify(origin) + " && document.readyState==='complete' && document.body.innerText.length>20");

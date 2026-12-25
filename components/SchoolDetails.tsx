@@ -1,4 +1,5 @@
 "use client";
+import { formatPhone } from "@/lib/phone";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -182,12 +183,12 @@ export function ClassDetail({ data, id, onBack, onAction }: Base) {
               </div>
               <dl className="sd-info">
                 <div>
-                  <dt>Guardian</dt>
+                  <dt>Parent/Guardian name</dt>
                   <dd>{selected.guardian}</dd>
                 </div>
                 <div>
-                  <dt>Guardian phone</dt>
-                  <dd>{selected.phone}</dd>
+                  <dt>Parent/Guardian number</dt>
+                  <dd>{formatPhone(selected.phone)}</dd>
                 </div>
                 <div>
                   <dt>Status</dt>

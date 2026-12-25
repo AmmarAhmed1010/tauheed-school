@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 // than on the minute, which is close enough for a backstop.
 //
 // Fee vouchers are deliberately not generated here. School Admin issues a
-// month's vouchers from "Generate monthly vouchers" and prints the class in one
+// month's vouchers from "Generate missing vouchers" on Fees and prints the class in one
 // go. When to bill is a decision, not something to do unasked at night.
 function authorized(req: NextRequest) {
   const secret = process.env.CRON_SECRET;

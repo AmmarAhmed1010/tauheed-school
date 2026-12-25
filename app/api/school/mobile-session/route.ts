@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { authenticate, configured, json, refreshMobileSession, signIn } from "@/lib/supabase-server";
+import { signInEmail } from "@/lib/school-logins";
 
 // This endpoint returns bearer credentials only. It never sets browser cookies.
 export const dynamic = "force-dynamic";
@@ -12,7 +13,8 @@ export async function POST(req: NextRequest) {
       session = await refreshMobileSession(body.refreshToken);
     } else if (typeof body.email === "string" && typeof body.password === "string" &&
       body.email.length <= 320 && body.password.length <= 128) {
-      session = await signIn(body.email, body.password);
+      const address = await signInEmail(body.email);
+      session = address ? await signIn(address, body.password) : null;
     } else return json({ error: "Enter valid sign-in details." }, 400);
     if (!session) return json({ error: "Sign-in failed. Check your credentials." }, 401);
     const identity = await authenticate(new NextRequest(req.url, {

@@ -3,18 +3,20 @@ import { useState, type ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
 import { useRecordQuery, useSearchText } from "@/lib/records-client";
 import { balance, currency, dateLabel, feeStatus, overdue, paid, today, type Branch } from "@/lib/management";
-import type { ClassDetail, ClassItem, ClassItems, FeeCollection, FeeDetail, Receipt, RecordRole, SearchPage, SearchRecord, StudentDetail } from "@/lib/school-records-types";
+import type { ClassDetail, ClassItem, ClassItems, FeeCollection, FeeDetail, Receipt, RecordRole, SearchPage, StudentDetail } from "@/lib/school-records-types";
 import type { Fee } from "@/lib/management";
 import { Badge } from "./SchoolBadge";
 import { RecordModal } from "./RecordModal";
 import { RecordFeedback, SearchInput } from "./RecordControls";
 import { ClassRecordForm, PaymentRecordForm, ReversePaymentForm, StudentRecordForm, SubjectRecordForm } from "./RecordForms";
 import { StudentReportView } from "./StudentReports";
+import { TimetableGrid } from "./TimetableGrid";
 import { TermResultsPanel } from "./TermResults";
 import { StudentIdCard } from "./StudentIdCard";
 import { PaymentReceipt } from "./PaymentReceipt";
 import { PrintDocument } from "./PrintDocument";
 import { VoucherDocument } from "./VoucherDocument";
+import { formatPhone } from "@/lib/phone";
 
 export function StudentRecordDialog({ id, role, campus, onClose, onChanged, scanNext }: {
   id: string; role: RecordRole; campus: string; onClose: () => void; onChanged: () => void; scanNext?: ReactNode;
@@ -35,20 +37,20 @@ export function StudentRecordDialog({ id, role, campus, onClose, onChanged, scan
           <Badge text={student.status} /><dl>
             <div><dt>Student ID</dt><dd>{student.id}</dd></div>
             <div><dt>Class</dt><dd>{query.data.class.name}</dd></div><div><dt>Roll number</dt><dd>{student.roll}</dd></div>
-            <div><dt>Guardian</dt><dd>{student.guardian}</dd></div><div><dt>Guardian phone</dt><dd>{student.phone || "Not provided"}</dd></div>
+            <div><dt>Parent/Guardian</dt><dd>{student.guardian}</dd></div><div><dt>Parent/Guardian number</dt><dd>{formatPhone(student.phone) || "Not provided"}</dd></div>
             {role === "Management" && <><div><dt>Monthly fee</dt><dd>{student.monthlyFee === null || student.monthlyFee === undefined
                 ? "Not set — needed before vouchers are generated" : currency(student.monthlyFee)}</dd></div>
               <div><dt>Admission date</dt><dd>{student.admissionDate ? dateLabel(student.admissionDate) : "Not recorded"}</dd></div>
               <div><dt>Contact email</dt><dd>{student.email || "Not provided"}</dd></div>
               <div><dt>Notes</dt><dd>{student.note || "None"}</dd></div></>}
           </dl>
-          {role !== "IT" && <StudentReportView id={id} />}
-          {role === "Management" && <TermResultsPanel key={id} studentId={id} />}
+          {role !== "IT" && <StudentReportView id={id} role={role} canPrint={role === "Management"} />}
+          {role === "Management" && <TermResultsPanel key={"results:" + id} studentId={id} />}
           {role === "Management" && <section className="fee-accordion">
             <button type="button" className="secondary" aria-expanded={feesOpen} onClick={() => setFeesOpen(open => !open)}>Fee details</button>
             {feesOpen && <StudentFeeDetails id={id} />}
           </section>}
-          <StudentIdCard key={id} student={student} className={query.data.class.name} canEdit={role === "Management"} />
+          <StudentIdCard key={"card:" + id} student={student} className={query.data.class.name} canEdit={role === "Management"} />
           <div className="dialog-actions">{role === "Management" && <button className="primary" onClick={() => setEdit(true)}>Edit student</button>}
             <button className="secondary" onClick={query.refresh}>Refresh record</button></div>
         </div>)}
@@ -132,7 +134,7 @@ export function FeeRecordDialog({ id, onClose, onChanged, scanNext }: { id: stri
           onReload={reload} onSaved={result => { setPayment(false); setReceipt(result.receipt || null); setMessage("Payment recorded."); query.refresh(); collection.refresh(); onChanged(); }} />}
         {(receipt ? [receipt, ...(collection.data?.receipts || []).filter(r => r.number !== receipt.number)] : collection.data?.receipts || [])
           .map(item => <PaymentReceipt key={item.number} receipt={item} />)}
-        <StudentReportView id={query.data.student.id} />
+        <StudentReportView id={query.data.student.id} role="Management" />
         {printing && <PrintDocument onDone={() => setPrinting(false)}>
           <VoucherDocument fee={fee} student={query.data.student} className={query.data.className} />
         </PrintDocument>}
@@ -153,16 +155,12 @@ export function ClassRecordDialog({ id, branches, role, onClose, onChanged }: {
   const [subjectNew, setSubjectNew] = useState(false);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
-  const [reportStudent, setReportStudent] = useState<SearchRecord | null>(null);
   const { query: text, ready } = useSearchText(search);
   const roster = useRecordQuery<SearchPage>("class-students", { id, q: text, limit: 20, offset }, tab === "Students" && ready && !edit);
   const subjects = useRecordQuery<ClassItems>("class-subjects", { id }, tab === "Subjects" && !edit);
   const timetable = useRecordQuery<ClassItems>("class-timetable", { id }, tab === "Timetable" && !edit);
   const classroom = query.data?.record;
   function reload() { if (!edit || window.confirm("Discard this draft and load the latest class?")) query.refresh(); }
-  if (reportStudent) return <RecordModal title={`${reportStudent.name}’s report`} onClose={onClose}>
-    <StudentReportView id={reportStudent.id} onBack={() => setReportStudent(null)} />
-  </RecordModal>;
   return <RecordModal title={classroom?.name || "Class details"} onClose={onClose}>
     <RecordFeedback {...query} onRetry={query.refresh}>
       {classroom && query.data && (edit ? <ClassRecordForm key={query.data.revision} record={classroom} branches={branches} revision={query.data.revision}
@@ -184,8 +182,8 @@ export function ClassRecordDialog({ id, branches, role, onClose, onChanged }: {
             <SearchInput label="Search class students" value={search} onChange={value => { setSearch(value); setOffset(0); }} placeholder="Name, student ID or roll number" />
             <RecordFeedback loading={!ready || roster.loading} error={roster.error} onRetry={roster.refresh}>
               {roster.data?.items.map(student => <article className="records-compact-row" key={student.id}><span><strong>{student.name}</strong><small>Roll {student.roll}</small></span><Badge text={student.status || "Active"} />
-                {role !== "IT" && <button className="secondary" onClick={() => setReportStudent(student)}>
-                  {role === "Teacher" && student.status === "Active" ? `Update ${student.name}’s report` : `View ${student.name}’s report`}</button>}</article>)}
+                {role !== "IT" && <a className="secondary report-edit-link" href={`#${role.toLowerCase()}/student-reports?student=${encodeURIComponent(student.id)}&name=${encodeURIComponent(student.name)}`}>
+                  {role === "Teacher" && student.status === "Active" ? "Write report" : "Open report"}</a>}</article>)}
               {roster.data?.items.length === 0 && <p>No matching students in this class.</p>}
               <div className="records-pagination"><button className="secondary" disabled={!offset} onClick={() => setOffset(n => Math.max(0, n - 20))}>Previous</button>
                 <span>Page {Math.floor(offset / 20) + 1}</span><button className="secondary" disabled={!roster.data?.hasMore} onClick={() => setOffset(n => n + 20)}>Next</button></div>
@@ -204,10 +202,8 @@ export function ClassRecordDialog({ id, branches, role, onClose, onChanged }: {
             {subjects.data?.items.length === 0 && <p>No subjects assigned.</p>}
           </RecordFeedback>}
           {tab === "Timetable" && <RecordFeedback {...timetable} onRetry={timetable.refresh}>
-            {timetable.data?.items.map(item => <article className="records-compact-row" key={item.id}><span><strong>{item.subject}</strong>
-              <small>{["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][item.weekday || 0]} · {item.start}–{item.end} · {item.room}</small>
-              <small>{item.teacherName}</small></span></article>)}
-            {timetable.data?.items.length === 0 && <p>No lessons scheduled.</p>}
+            {timetable.data && <TimetableGrid caption={`${classroom.name} weekly timetable`} lessons={timetable.data.items.map(item => ({ id: item.id,
+              subject: item.subject || item.name || "Lesson", weekday: item.weekday || 0, start: item.start || "", end: item.end || "", room: item.room, teacher: item.teacherName }))} />}
           </RecordFeedback>}
         </div>)}
     </RecordFeedback>

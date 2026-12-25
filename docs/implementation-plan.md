@@ -64,7 +64,8 @@ every existing `sum(amount)` balance stays correct with no change. This needed
 the `check (amount > 0)` from migration 002 relaxed to `amount <> 0`; the
 constraint name is resolved from the catalogue rather than assumed. Generation
 was scheduled nightly here; migration 014 removed that. School Admin issues a
-month's vouchers from "Generate monthly vouchers" and prints the class in one
+month's vouchers from "Generate missing vouchers" on Fees, at each student's own
+monthly fee, and prints the class in one
 go, so when to bill stays a decision rather than something done unasked.
 
 `monthly_fee`, `admission_date` and `due_date` are in the `school_sync_relation`

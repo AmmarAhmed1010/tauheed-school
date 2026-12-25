@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Account, Role } from "../../types/school";
 import { roleName } from "../../types/school";
-import { Avatar, BrandMark, Button, Icon, s } from "../../ui/kit";
+import { Avatar, BrandMark, Icon, s } from "../../ui/kit";
 import { MobileSheet } from "../../ui/MobileSheet";
 import { colors as C } from "../../ui/theme";
 import type { Section } from "./sections";
@@ -25,7 +25,7 @@ export const descriptions: Record<Section, string> = {
   calendar: "School events and important dates.",
   teachers: "Browse and manage teacher records.",
   students: "Find student records and class assignments.",
-  reports: "View student attendance and update assigned teacher remarks.",
+  reports: "Write and update remarks for your students' reports.",
   classes: "View classes, subjects and timetables.",
   attendance: "Review dated class attendance registers.",
   approvals: "Review requests awaiting a decision.",
@@ -36,6 +36,7 @@ export const descriptions: Record<Section, string> = {
   leave: "View leave requests and their decisions.",
   timetable: "View scheduled lessons and rooms.",
   profile: "View and update your contact details.",
+  accounts: "Find any login: the mobile number and password to pass on.",
 };
 export function WorkspaceHeader({ account, onAccount }: { account: Account; onAccount: () => void }) {
   return <View style={c.header}>
@@ -89,19 +90,6 @@ export function WorkspaceNav({ role, tabs, section, navigate }: {
       </ScrollView>
     </MobileSheet>}
   </>;
-}
-export function AccountSheet({ account, busy, onClose, onRefresh, onSignOut }: {
-  account: Account; busy: boolean; onClose: () => void; onRefresh: () => void; onSignOut: () => void;
-}) {
-  return <MobileSheet title="Account" onClose={onClose}>
-    <ScrollView contentContainerStyle={c.menuContent}>
-      <View style={[s.row, { paddingVertical: 12 }]}><Avatar name={account.name || roleName(account.role)} size={52} />
-        <View style={{ flex: 1 }}><Text style={s.heading}>{account.name || roleName(account.role)}</Text>
-          <Text style={s.small}>{roleName(account.role)} · Tauheed School</Text></View></View>
-      <Button secondary icon="refresh-outline" label="Refresh school records" busy={busy} onPress={onRefresh} />
-      <Button secondary icon="log-out-outline" label="Sign out" disabled={busy} onPress={onSignOut} />
-    </ScrollView>
-  </MobileSheet>;
 }
 export function ChildPicker({ childrenList, selected, onSelect }: {
   childrenList: { id: string; name: string }[]; selected?: { id: string; name: string }; onSelect: (id: string) => void;

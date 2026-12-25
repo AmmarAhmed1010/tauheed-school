@@ -1,7 +1,9 @@
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Avatar, Icon, Pill, s } from "../../ui/kit";
-import { colors as C, IconName, sectionTints } from "../../ui/theme";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Avatar, Icon, Pill, s, StatTiles } from "../../ui/kit";
+import { colors as C, IconName, sectionTints, space } from "../../ui/theme";
+import { useSchool } from "../../state/SchoolProvider";
+import { familyFeed, type FamilyFeedItem } from "../../services/api";
 import { balance, localDay, SchoolData } from "../../types/school";
 import { Row } from "./records";
 import { Section } from "./sections";
@@ -12,7 +14,7 @@ export const sectionTitles: Record<Section, string> = {
   students: "Students", classes: "Classes", attendance: "Attendance", approvals: "Approvals",
   notifications: "Notices", homework: "Homework", exams: "Exams", results: "Results",
   reports: "Student reports",
-  leave: "Leave requests", timetable: "Timetable", profile: "My profile",
+  leave: "Leave requests", timetable: "Timetable", profile: "My profile", accounts: "Accounts",
 };
 export const sectionIcons: Record<Section, IconName> = {
   overview: "person-outline", fees: "wallet-outline", calendar: "calendar-outline",
@@ -20,12 +22,12 @@ export const sectionIcons: Record<Section, IconName> = {
   attendance: "checkmark-done-outline", approvals: "shield-checkmark-outline",
   notifications: "megaphone-outline", homework: "book-outline", exams: "document-text-outline",
   results: "ribbon-outline", leave: "calendar-outline", timetable: "time-outline", profile: "person-circle-outline",
-  reports: "document-text-outline",
+  reports: "document-text-outline", accounts: "key-outline",
 };
 const tintIndex: Record<Section, number> = {
   overview: 0, fees: 0, calendar: 2, teachers: 1, students: 1, classes: 1, attendance: 0,
   approvals: 2, notifications: 2, homework: 1, exams: 3, results: 0, leave: 3, timetable: 2, profile: 0,
-  reports: 0,
+  reports: 0, accounts: 2,
 };
 export function SectionIntro({ section, title }: { section: Section; title?: string }) {
   return <View style={v.intro}>
@@ -51,7 +53,7 @@ export const listTitles: Record<Section, string> = {
   attendance: "Attendance registers", approvals: "Requests", notifications: "School notices",
   homework: "Assignments", exams: "Exam schedule", results: "Published results",
   reports: "Student reports",
-  leave: "Leave requests", timetable: "Scheduled lessons", profile: "Contact details",
+  leave: "Leave requests", timetable: "Scheduled lessons", profile: "Contact details", accounts: "School logins",
 };
 function DateTile({ date }: { date: string }) {
   const [, month, day] = date.split("-").map(Number);
@@ -166,9 +168,88 @@ export function ParentOverview({ child, data, navigate }: {
     </View>}
   </>;
 }
+// Headline numbers at the top of the busier sections.
+export function SectionStats({ section, data, teacherId }: { section: Section; data: SchoolData; teacherId?: string }) {
+  const active = data.students.filter(x => x.status === "Active");
+  if (section === "students") return <StatTiles items={[
+    { label: "Active students", value: active.length, icon: "people-outline" },
+    { label: "Classes", value: data.classes.length, icon: "grid-outline" },
+    { label: "Inactive", value: data.students.length - active.length, icon: "pause-circle-outline" }]} />;
+  if (section === "classes") {
+    const mine = teacherId ? data.classes.filter(c => c.teacherId === teacherId || data.subjects.some(x => x.classId === c.id && x.teacherId === teacherId)) : data.classes;
+    const pupils = active.filter(x => mine.some(c => c.id === x.classId)).length;
+    return <StatTiles items={[{ label: "Classes", value: mine.length, icon: "grid-outline" },
+      { label: "Active students", value: pupils, icon: "people-outline" },
+      { label: "Average class size", value: mine.length ? Math.round(pupils / mine.length) : 0, icon: "stats-chart-outline" }]} />;
+  }
+  if (section === "attendance") {
+    const today = localDay();
+    const taken = data.registers.filter(r => r.date === today);
+    const marks = taken.flatMap(r => Object.values(r.marks));
+    const present = marks.filter(m => m === "Present" || m === "Late").length;
+    return <StatTiles items={[{ label: "Registers today", value: taken.length + " / " + data.classes.length, icon: "checkmark-done-outline" },
+      { label: "Present today", value: marks.length ? Math.round(present / marks.length * 100) + "%" : "—", icon: "happy-outline", tone: "good" },
+      { label: "Absent today", value: marks.filter(m => m === "Absent").length, icon: "alert-circle-outline", tone: marks.some(m => m === "Absent") ? "alert" : undefined }]} />;
+  }
+  if (section === "approvals") {
+    const pending = data.requests.filter(r => r.status === "Pending").length;
+    return <StatTiles items={[{ label: "Waiting for a decision", value: pending, icon: "hourglass-outline", tone: pending ? "warn" : undefined },
+      { label: "Approved", value: data.requests.filter(r => r.status === "Approved").length, icon: "checkmark-circle-outline", tone: "good" },
+      { label: "Declined", value: data.requests.filter(r => r.status === "Declined").length, icon: "close-circle-outline" }]} />;
+  }
+  return null;
+}
+// The week one day at a time, which reads better on a phone than a grid.
+export function DayTimetable({ rows, data, onPress }: { rows: Row[]; data: SchoolData; onPress: (row: Row) => void }) {
+  const today = new Date(localDay() + "T12:00:00Z").getUTCDay() || 7;
+  const lessons = rows.flatMap(row => { const lesson = data.academic.lessons.find(l => l.id === row.id); return lesson ? [{ row, lesson }] : []; });
+  const days = [...new Set(lessons.map(x => x.lesson.weekday))].sort((a, b) => a - b);
+  if (!lessons.length) return null;
+  return <View style={{ gap: space.lg }}>{days.map(day => {
+    const items = lessons.filter(x => x.lesson.weekday === day).sort((a, b) => a.lesson.start.localeCompare(b.lesson.start));
+    return <View key={day} style={{ gap: space.sm }}>
+      <View style={v.summaryTop}><Text accessibilityRole="header" style={s.heading}>{weekdays[day] || "Day"}</Text>
+        {day === today && <Pill text="Today" />}</View>
+      <View style={viewStyles.recordGroup}>{items.map(({ row, lesson }, index) => <Pressable key={row.id} accessibilityRole="button"
+        accessibilityLabel={[weekdays[day], lesson.start, lesson.subject, lesson.room].join(", ")} onPress={() => onPress(row)}
+        style={({ pressed }) => [v.record, index < items.length - 1 && v.divider, pressed && v.recordPressed]}>
+        <View style={v.timeTile}><Text style={v.timeText}>{lesson.start}</Text><Text style={v.dateMonth}>{lesson.end}</Text></View>
+        <View style={v.recordText}><Text style={v.recordTitle}>{lesson.subject}</Text>
+          <Text style={s.small}>{[data.classes.find(c => c.id === lesson.classId)?.name, data.teachers.find(t => t.id === lesson.teacherId)?.name, lesson.room].filter(Boolean).join(" · ")}</Text></View>
+      </Pressable>)}</View>
+    </View>;
+  })}</View>;
+}
+// A parent's own updates: attendance marks, leave decisions, fees and notices.
+export function FamilyFeed() {
+  const { withToken } = useSchool();
+  const [items, setItems] = useState<FamilyFeedItem[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    withToken(familyFeed).then(result => { if (live) setItems(result.items || []); })
+      .catch(e => { if (live) setError(e instanceof Error ? e.message : "Could not load updates."); });
+    return () => { live = false; };
+  }, [withToken]);
+  const icon = (item: FamilyFeedItem): IconName => /attend/i.test(item.tab || item.kind || item.title) ? "checkmark-done-outline"
+    : /fee|voucher|payment/i.test(item.tab || item.kind || item.title) ? "wallet-outline"
+    : /leave/i.test(item.tab || item.kind || item.title) ? "calendar-outline" : "megaphone-outline";
+  return <View style={{ gap: space.sm }}>
+    <Text accessibilityRole="header" style={s.heading}>Latest updates</Text>
+    {error ? <Text style={s.error}>{error}</Text> : !items ? <ActivityIndicator color={C.primary} /> :
+      !items.length ? <Text style={s.subtitle}>No updates yet.</Text> :
+      <View style={viewStyles.recordGroup}>{items.map((item, index) => <View key={item.id}
+        style={[v.record, index < items.length - 1 && v.divider]}>
+        <View style={[v.recordIcon, { backgroundColor: C.soft }]}><Icon name={icon(item)} size={21} color={C.deep} /></View>
+        <View style={v.recordText}><Text style={v.recordTitle}>{item.title}</Text>
+          {!!item.content && <Text style={s.subtitle}>{item.content}</Text>}
+          <Text style={s.small}>{item.date}</Text></View>
+      </View>)}</View>}
+  </View>;
+}
 export const viewStyles = StyleSheet.create({
   recordGroup: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 18, overflow: "hidden" },
-  detailContent: { paddingHorizontal: 20, paddingVertical: 16, gap: 14 },
+  detailContent: { paddingHorizontal: space.page, paddingVertical: space.lg, gap: space.md + 2 },
 });
 const v = StyleSheet.create({
   intro: { gap: 4 },

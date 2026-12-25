@@ -5,17 +5,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useSchool } from "../../state/SchoolProvider";
 import { balance } from "../../types/school";
-import { Button, Pill, SearchField, s } from "../../ui/kit";
+import { BackRow, Button, Pill, SearchField, s } from "../../ui/kit";
 import { MobileSheet } from "../../ui/MobileSheet";
-import { colors as C } from "../../ui/theme";
+import { colors as C, space } from "../../ui/theme";
 import { available, firstSection, Section } from "../../features/workspace/sections";
 import { forChild, Row, rowsFor } from "../../features/workspace/records";
 import { Action } from "../../features/workspace/mutations";
 import { actionTitles, ActionSheet } from "../../features/workspace/ActionSheet";
 import { documentHtml, printDocument, saveDocument } from "../../features/workspace/documents";
 import { StudentIdCard } from "../../features/workspace/StudentIdCard";
-import { AccountSheet, ChildPicker, WorkspaceHeader, WorkspaceNav } from "../../features/workspace/WorkspaceChrome";
-import { EmptyRecords, FeeSummary, listTitles, ParentOverview, RecordDetails, RecordRow, SectionIntro, TodayLessons, viewStyles } from "../../features/workspace/SectionViews";
+import { ChildPicker, WorkspaceHeader, WorkspaceNav } from "../../features/workspace/WorkspaceChrome";
+import { DayTimetable, EmptyRecords, FamilyFeed, FeeSummary, listTitles, ParentOverview, RecordDetails, RecordRow, SectionIntro, SectionStats, TodayLessons, viewStyles } from "../../features/workspace/SectionViews";
+import { AccountsView } from "../../features/workspace/AccountsView";
 import { StudentReport } from "../../features/workspace/StudentReport";
 
 export default function Workspace() {
@@ -28,7 +29,6 @@ export default function Workspace() {
   const [reportId, setReportId] = useState("");
   const [action, setAction] = useState<Action | null>(null);
   const [target, setTarget] = useState<string | undefined>();
-  const [accountOpen, setAccountOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   if (!school.ready) return <View style={[s.page, { justifyContent: "center", alignItems: "center" }]}>
     <ActivityIndicator color={C.primary} size="large" /></View>;
@@ -57,12 +57,6 @@ export default function Workspace() {
     router.replace({ pathname: "/workspace/[section]", params: { section: next, ...(activeChild ? { child: activeChild.id } : {}) } });
   }
   function openAction(next: Action, id?: string) { setSelected(null); setTarget(id); setAction(next); }
-  function signOut() {
-    Alert.alert("Sign out?", "Your session will be removed from this device.",
-      [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => {
-        setAccountOpen(false); void school.signOut().then(() => router.replace("/"));
-      } }]);
-  }
   async function refresh() {
     setRefreshing(true);
     try { await school.reload(); } finally { setRefreshing(false); }
@@ -87,7 +81,11 @@ export default function Workspace() {
     student: "Admit student", class: "Add class", attendance: "Mark attendance", notice: "Publish notice",
     homework: "Set homework", exam: "Schedule exam", teacherLeave: "Request leave", leave: "Request leave",
     profile: "Update contact details" };
+  const home = firstSection(account.role);
+  // Sections without a list of their own draw everything in the header.
+  const custom = section === "overview" || section === "accounts" || section === "timetable";
   const listHeader = <View style={w.headerContent}>
+    {section !== home && <BackRow label={account.role === "Parent" ? "Back to overview" : "Back to home"} onPress={() => navigate(home)} />}
     <SectionIntro section={section} title={account.role === "Teacher" && section === "classes" ? "My classes" :
       account.role === "Teacher" && section === "students" ? "My students" : undefined} />
     {account.role === "Parent" && <ChildPicker childrenList={children} selected={activeChild}
@@ -96,8 +94,12 @@ export default function Workspace() {
       <Text style={w.noticeText}>Offline · Live changes unavailable</Text>
     </View>}
     {!!school.error && !action && <Text accessibilityRole="alert" style={s.error}>{school.error}</Text>}
-    {section === "overview" ? <ParentOverview child={activeChild} data={visible} navigate={navigate} /> : <>
+    {section === "overview" ? <ParentOverview child={activeChild} data={visible} navigate={navigate} /> :
+      section === "accounts" ? <AccountsView /> : <>
       {section === "fees" && <FeeSummary data={visible} />}
+      {account.role !== "Parent" && <SectionStats section={section} data={visible}
+        teacherId={account.role === "Teacher" ? account.person_id || undefined : undefined} />}
+      {account.role === "Parent" && section === "notifications" && <FamilyFeed />}
       {account.role === "Teacher" && section === "classes" && account.person_id &&
         <TodayLessons data={visible} teacherId={account.person_id} onOpenClass={id => {
           const row = allRows.find(item => item.id === id);
@@ -109,27 +111,30 @@ export default function Workspace() {
       {section !== "profile" && <SearchField value={search} onChangeText={setSearch} placeholder="Search this section" />}
       <View style={w.listHeading}><Text accessibilityRole="header" style={s.heading}>{listTitles[section]}</Text>
         <Text style={s.small}>{rows.length} {rows.length === 1 ? "record" : "records"}</Text></View>
+      {section === "timetable" && <DayTimetable rows={rows} data={visible} onPress={setSelected} />}
+      {section === "timetable" && !rows.length && <EmptyRecords section={section} search={search} onClear={() => setSearch("")} />}
     </>}
   </View>;
   return <SafeAreaView style={s.page} edges={["top", "bottom"]}>
-    <WorkspaceHeader account={account} onAccount={() => setAccountOpen(true)} />
-    <FlatList ref={list} key={section} data={section === "overview" ? [] : rows} keyExtractor={r => r.id}
+    <WorkspaceHeader account={account} onAccount={() => router.push("/account")} />
+    <FlatList ref={list} key={section} data={custom ? [] : rows} keyExtractor={r => r.id}
       contentContainerStyle={w.listContent} keyboardShouldPersistTaps="handled" initialNumToRender={15}
       maxToRenderPerBatch={15} windowSize={7} refreshing={refreshing} onRefresh={() => { void refresh(); }}
       ListHeaderComponent={listHeader}
-      ListEmptyComponent={section === "overview" ? undefined : <EmptyRecords section={section} search={search} onClear={() => setSearch("")} />}
+      ListEmptyComponent={custom ? undefined : <EmptyRecords section={section} search={search} onClear={() => setSearch("")} />}
       renderItem={({ item, index }) => <View style={[w.listItem, index === 0 && w.firstItem, index === rows.length - 1 && w.lastItem]}>
         <RecordRow row={item} section={section} data={visible} last={index === rows.length - 1} onPress={() => setSelected(item)} />
       </View>} />
     <WorkspaceNav role={account.role} tabs={tabs} section={section} navigate={navigate} />
-    {accountOpen && <AccountSheet account={account} busy={school.busy} onClose={() => setAccountOpen(false)}
-      onRefresh={() => { void refresh(); }} onSignOut={signOut} />}
     {(selected || action) && <MobileSheet title={reportId || section === "reports" ? `${selected?.title || "Student"}’s report` : action ? actionTitles[action] : selected?.title || "Details"}
       subtitle={action ? undefined : selected?.subtitle} onClose={() => {
         if (!school.busy) { setAction(null); setSelected(null); setReportId(""); }
       }}>
       {reportId || (section === "reports" && selected) ? <StudentReport key={reportId || selected!.id} id={reportId || selected!.id}
-        onBack={reportId ? () => setReportId("") : undefined} /> : action ? <ActionSheet key={action + (target || "")} action={action}
+        onBack={reportId ? () => setReportId("") : undefined}
+        // Remarks are written in Student reports only; only the School Admin prints.
+        editable={section === "reports"} canPrint={account.role === "Management"}
+        onEdit={account.role === "Teacher" && section !== "reports" ? () => navigate("reports") : undefined} /> : action ? <ActionSheet key={action + (target || "")} action={action}
         target={target || (action === "leave" ? activeChild?.id : undefined)}
         data={data} account={account} busy={school.busy} error={school.error} onClose={() => setAction(null)} onSave={school.save} /> :
       selected && <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={viewStyles.detailContent}>
@@ -153,8 +158,7 @@ export default function Workspace() {
         {["Management", "IT"].includes(account.role) && section === "students" &&
           <Button label="Edit student" onPress={() => openAction("editStudent", selected.id)} />}
         {["Management", "Teacher"].includes(account.role) && section === "students" &&
-          <Button secondary icon="document-text-outline" label={account.role === "Teacher" && selected.status === "Active"
-            ? `Update ${selected.title}’s report` : `View ${selected.title}’s report`} onPress={() => setReportId(selected.id)} />}
+          <Button secondary icon="document-text-outline" label={`View ${selected.title}’s report`} onPress={() => setReportId(selected.id)} />}
         {account.role === "Management" && section === "classes" && <>
           <Button label="Edit class" onPress={() => openAction("editClass", selected.id)} />
           <Button secondary label="Add subject" onPress={() => openAction("subject", selected.id)} />
@@ -179,8 +183,8 @@ export default function Workspace() {
   </SafeAreaView>;
 }
 const w = StyleSheet.create({
-  listContent: { paddingHorizontal: 20, paddingBottom: 24 },
-  headerContent: { paddingTop: 20, gap: 16, marginBottom: 12 },
+  listContent: { paddingHorizontal: space.page, paddingBottom: space.xxl },
+  headerContent: { paddingTop: space.page, gap: space.lg, marginBottom: space.md },
   listHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
   listItem: { backgroundColor: C.surface, borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.line },
   firstItem: { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },

@@ -16,13 +16,20 @@
         "foregroundImage": "./assets/tauheed-foreground.png"
       },
       "package": "app.tauheed.school.mobile",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-secure-store",
       "expo-router",
       "expo-status-bar",
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "03914b19-9a20-4472-ad4c-c92bd61360a6"
+      }
+    },
+    "owner": "tauheedschool"
   }
 }

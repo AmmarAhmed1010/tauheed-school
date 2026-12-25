@@ -2,7 +2,7 @@ import type { Branch, ClassRoom, Fee, Mark, Student } from "./management";
 import type { StudentReport } from "./student-report";
 
 export type RecordRole = "Management" | "IT" | "Teacher";
-export type RecordKind = "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
+export type RecordKind = "family-feed" | "bootstrap" | "notifications" | "fee-summary" | "students" | "classes" | "fees" | "teachers" |
   "student" | "fee" | "class" | "class-students" | "class-subjects" | "class-timetable" | "attendance" | "student-report" | "scan" | "fee-collection" | "student-fees" | "photo" |
   "report-publications" | "published-report" | "term-results" | "notices" | "notice-audience";
 export type RecordAction = "student.create" | "student.update" | "class.create" | "class.update" | "subject.save" | "fees.issue" | "fees.generate" | "fee.pay" | "fee.reverse" | "attendance.save" | "report.save" | "report.publish" |
@@ -16,6 +16,9 @@ export type DashboardNotice = { id: string; title: string; content: string; date
   // show it on that child's record rather than in the family-wide list.
   studentIds?: string[] };
 export type DashboardNotifications = { items: DashboardNotice[] };
+export type FamilyFeedItem = DashboardNotice & { createdAt: string; tab?: string; kind?: string };
+export type FamilyFeed = { items: FamilyFeedItem[] };
+export type LoginNotice = { phone?: string; display?: string; password?: string; created?: boolean; linked?: boolean; message: string };
 export type SearchRecord = { id: string; name: string; roll?: string; classId?: string; className?: string; campusName?: string;
   branchId?: string; teacherName?: string; studentCount?: number; status?: string; studentId?: string;
   month?: string; amount?: number; paid?: number; balance?: number; monthlyFee?: number | null; dueDate?: string | null };
@@ -49,4 +52,5 @@ export type NoticeTargetKind = typeof noticeTargetKinds[number];
 export type NoticeTarget = { kind: NoticeTargetKind; refId: string; name?: string };
 export type NoticeAudience = { noticeId: string; title: string; status: string; targets: NoticeTarget[] };
 export type ScanResult = { kind: "student" | "fee"; id: string };
-export type CommandResult = { revision: number; id: string; created: number; replayed?: boolean; receipt?: Receipt };
+export type CommandResult = { revision: number; id: string; created: number; replayed?: boolean; receipt?: Receipt;
+  missingFee?: number; login?: LoginNotice | null };

@@ -1,4 +1,5 @@
 import { Account, balance, localDay, Mark, SchoolData } from "../../types/school";
+import { normalizePhone, phoneRule } from "../../services/phone";
 export type Action = "attendance" | "approve" | "decline" | "payment" | "notice" | "event" | "leave" |
   "teacherLeave" | "teacher" | "student" | "class" | "fees" | "editTeacher" |
   "editStudent" | "editClass" | "subject" | "lesson" | "homework" | "grade" | "exam" |
@@ -13,6 +14,8 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
   const d = JSON.parse(JSON.stringify(data)) as SchoolData;
   const v = (key: string) => (values[key] || "").trim();
   const need = (key: string) => { if (!v(key)) throw new Error(`Enter ${key}.`); return v(key); };
+  // Parent and teacher numbers are logins, so they must be Pakistani mobiles.
+  const mobile = (key = "phone") => { const phone = normalizePhone(v(key)); if (!phone) throw new Error(phoneRule); return phone; };
   const day = localDay();
   const admin = account.role === "Management";
   if (["notice", "event", "payment", "teacher", "student", "class", "fees",
@@ -85,13 +88,13 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
     if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || [...d.teachers, ...d.students].some(p => p.email?.toLowerCase() === email)))
       throw new Error("Enter a unique valid email.");
     d.teachers.unshift({ id: id(), name: need("name"), subject: need("subject"), branchId, email,
-      phone: v("phone"), status: "Active", note: "" });
+      phone: mobile(), status: "Active", note: "" });
   } else if (action === "student") {
     const classId = need("classId"), roll = need("roll");
     if (!d.classes.some(c => c.id === classId) || d.students.some(s => s.classId === classId && s.roll.toLowerCase() === roll.toLowerCase()))
       throw new Error("Choose a class and unique roll number.");
     d.students.unshift({ id: id(), name: need("name"), classId, roll, guardian: need("guardian"),
-      phone: need("phone"), status: "Active", note: "" });
+      phone: mobile(), status: "Active", note: "" });
   } else if (action === "class") {
     const branchId = need("branchId"), name = need("name"), teacherId = v("teacherId");
     if (!d.branches.some(b => b.id === branchId && b.active) ||
@@ -106,14 +109,15 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
     if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       d.teachers.some(x => x.id !== t.id && x.email?.toLowerCase() === email)))
       throw new Error("Enter a unique valid email.");
-    Object.assign(t, { name: need("name"), subject: need("subject"), email: v("email"), phone: v("phone"), status: v("status") });
+    const phone = v("phone") === t.phone ? t.phone : mobile();
+    Object.assign(t, { name: need("name"), subject: need("subject"), email: v("email"), phone, status: v("status") });
   } else if (action === "editStudent") {
     const s = d.students.find(s => s.id === v("id"));
     if (!s || !d.classes.some(c => c.id === v("classId")) || !["Active", "Inactive"].includes(v("status")) ||
       d.students.some(x => x.id !== s.id && x.classId === v("classId") && x.roll.toLowerCase() === v("roll").toLowerCase()))
       throw new Error("Choose a valid class, status and unique roll number.");
     Object.assign(s, { name: need("name"), classId: need("classId"), roll: need("roll"),
-      guardian: need("guardian"), phone: need("phone"), status: v("status") });
+      guardian: need("guardian"), phone: v("phone") === s.phone ? s.phone : mobile(), status: v("status") });
   } else if (action === "editClass") {
     const c = d.classes.find(c => c.id === v("id"));
     if (!c || (v("teacherId") && !d.teachers.some(t => t.id === v("teacherId") && t.branchId === c.branchId && t.status !== "Inactive")))
@@ -146,7 +150,7 @@ export function mutate(data: SchoolData, account: Account, action: Action, value
     if (!t) throw new Error("Teacher profile unavailable.");
     const email = v("email");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email.");
-    t.phone = need("phone"); t.email = email;
+    t.phone = v("phone") === t.phone ? t.phone : mobile(); t.email = email;
   } else if (action === "homework" || action === "exam") {
     const classId = need("classId"), maxMarks = Number(need("maxMarks")), due = need("date");
     validDate(due);

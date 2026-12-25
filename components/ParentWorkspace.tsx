@@ -12,6 +12,8 @@ import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
 import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
 import { DashboardNotifications } from "./DashboardNotifications";
+import { SectionBack } from "./PageView";
+import { TimetableGrid } from "./TimetableGrid";
 
 // The spec puts the library out of scope for parents.
 const tabs = ["Overview", "Attendance", "Homework", "Timetable", "Report", "Results", "Fees", "Leave", "Notices"] as const;
@@ -56,7 +58,6 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
     .sort((a, b) => b.date.localeCompare(a.date)) || [];
   const homework = data?.academic.homework.filter(h => h.classId === child?.classId) || [];
   const requests = data?.requests.filter(r => (r.requesterRole === "Parent" || r.requesterRole === "Student") && r.requesterId === child?.id) || [];
-  const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   function rows(items: { key: string; title: string; detail: string }[]) {
     return items.length ? <div className="parent-records">{items.map(r => <article key={r.key}>
       <strong>{r.title}</strong><p>{r.detail}</p>
@@ -79,7 +80,9 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
       <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sign out</button></div></header>
     <WorkspaceNavigation sections={parentSections} primary={["Overview", "Attendance", "Homework", "Timetable"]}
       current={tab} onNavigate={name => { setTab(name as Tab); setError(""); }} />
+    <div id="page-slot" />
     <div className="parent-body">
+      {tab !== "Overview" && <SectionBack label="Back to overview" onBack={() => { setTab("Overview"); setError(""); window.scrollTo({ top: 0 }); }} />}
       {tab === "Overview" ? <>
         <section className="workspace-hero"><div><span>{M.dateLabel(M.today())}</span>
           <h1>{displayName ? `Welcome, ${displayName}` : "Welcome to your dashboard"}</h1>
@@ -112,8 +115,8 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
             return { key: h.id, title: h.title, detail: h.subject + " · Due " + M.dateLabel(h.due) + " · " +
               h.instructions + (sub?.score !== undefined ? " · Marks " + sub.score + "/" + h.maxMarks + " " + sub.feedback : "") };
           }))}
-          {tab === "Timetable" && rows(lessons.map(l => ({ key: l.id, title: l.subject,
-            detail: (dayNames[l.weekday - 1] || "Day " + l.weekday) + " · " + l.start + "–" + l.end + " · " + l.room })))}
+          {tab === "Timetable" && <TimetableGrid caption={`${child.name}'s weekly timetable`} lessons={lessons.map(l => ({ id: l.id, subject: l.subject,
+            weekday: l.weekday, start: l.start, end: l.end, room: l.room, teacher: data?.teachers.find(t => t.id === l.teacherId)?.name }))} />}
           {tab === "Report" && <ParentReportTab key={child.id} studentId={child.id} />}
           {tab === "Results" && <ParentTermResults key={child.id} studentId={child.id} />}
           {tab === "Fees" && (fees.length ? <div className="parent-records">{fees.map(f => <article key={f.id}>

@@ -25,8 +25,9 @@ export default function SignIn() {
       <View style={a.form}>
         <View style={{ gap: 5 }}><Text accessibilityRole="header" style={s.title}>Sign in</Text>
           <Text style={s.subtitle}>Access your school account.</Text></View>
-        <Field label="Email address" placeholder="you@school.edu" value={email} onChangeText={setEmail}
-          autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />
+        <Field label="Mobile number or email" placeholder="0300-1234567" value={email} onChangeText={setEmail}
+          autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
+        <Text style={s.small}>Parents and teachers sign in with the mobile number the school has on record.</Text>
         <View style={s.field}><Text style={s.label}>Password</Text>
           <View style={a.passwordBox}>
             <TextInput accessibilityLabel="Password" placeholder="Enter your password" placeholderTextColor={C.muted}

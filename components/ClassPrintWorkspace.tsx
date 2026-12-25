@@ -29,8 +29,9 @@ async function mapLimited<T, R>(items: T[], fn: (item: T) => Promise<R>) {
   return result;
 }
 
-export function ClassPrintWorkspace({ mode }: { mode: "reports" | "vouchers" }) {
-  const [classroom, setClassroom] = useState<SearchRecord | null>(null);
+export function ClassPrintWorkspace({ mode, classroom: fixed }: { mode: "reports" | "vouchers"; classroom?: SearchRecord }) {
+  const [chosen, setClassroom] = useState<SearchRecord | null>(null);
+  const classroom = fixed || chosen;
   const [month, setMonth] = useState("");
   const [reports, setReports] = useState<StudentReport[]>([]);
   const [vouchers, setVouchers] = useState<VoucherPrint[]>([]);
@@ -70,13 +71,18 @@ export function ClassPrintWorkspace({ mode }: { mode: "reports" | "vouchers" }) 
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load preview."); }
     finally { setBusy(false); }
   }
-  async function generate(amount: number) {
+  // Each voucher uses the student's own monthly fee. Students without one are
+  // counted, so the School Admin can set it and generate again.
+  async function generate() {
     if (!classroom) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const page = await fetchRecords<SearchPage>("class-students", { id: classroom.id, limit: 1 });
-      const result = await commandRecords({ revision: page.revision, action: "fees.issue", input: { classId: classroom.id, month, amount } });
-      reset(); setNotice(result.created + " missing vouchers created. Load preview to review.");
+      const result = await commandRecords({ revision: page.revision, action: "fees.generate", input: { classId: classroom.id, month } });
+      reset();
+      const made = result.created === 1 ? "1 voucher created" : `${result.created} vouchers created`;
+      setNotice(`${made} from each student’s monthly fee. Existing vouchers were kept.` + (result.missingFee
+        ? ` ${result.missingFee} ${result.missingFee === 1 ? "student has" : "students have"} no monthly fee set; set it on their student record, then generate again.` : ""));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not generate vouchers."); }
     finally { setBusy(false); }
   }
@@ -89,12 +95,12 @@ export function ClassPrintWorkspace({ mode }: { mode: "reports" | "vouchers" }) 
     </div>);
   return <section className="class-print-workspace records-query-panel">
     <h2>{mode === "reports" ? "Print class reports" : "Print class vouchers"}</h2>
-    <RecordPicker label="Class to print" value={classroom} onChange={value => { setClassroom(value); reset(); }} required />
+    {!fixed && <RecordPicker label="Class to print" value={classroom} onChange={value => { setClassroom(value); reset(); }} required />}
     {mode === "vouchers" && <label className="field">Fee month<input type="month" value={month} onChange={e => { setMonth(e.target.value); reset(); }} /></label>}
-    {mode === "vouchers" && <form onSubmit={e => { e.preventDefault(); const data = new FormData(e.currentTarget); void generate(Number(data.get("amount"))); }}>
-      <label className="field">Fee amount for missing vouchers<input name="amount" type="number" min=".01" step=".01" required /></label>
-      <button className="secondary" disabled={!classroom || !month || busy}>Generate missing vouchers</button>
-    </form>}
+    {mode === "vouchers" && <div className="records-actions">
+      <button type="button" className="secondary" disabled={!classroom || !month || busy} onClick={() => void generate()}>Generate missing vouchers</button>
+      <small className="scope-note">Uses each student’s monthly fee.</small>
+    </div>}
     <div className="records-actions"><button className="primary" disabled={!classroom || (mode === "vouchers" && !month) || busy} onClick={() => void load()}>
       {busy ? "Loading…" : "Load print preview"}</button>
       {loaded && <button className="secondary" disabled={!count || !!overflow.length} onClick={() => setPrinting(true)}>Print class {mode}</button>}</div>

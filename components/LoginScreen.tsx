@@ -31,9 +31,10 @@ export function LoginScreen({ onLogin }: {
       </div>
       <header><h1 id="login-heading">Sign in</h1><p>Access your school account.</p></header>
       <form onSubmit={submit}>
-        <label className="school-login-password-label" htmlFor="school-email">Email address</label>
-        <div className="school-login-password"><input id="school-email" type="email" autoComplete="username" required
-          value={email} onChange={e => setEmail(e.target.value)} placeholder="you@school.edu" /></div>
+        <label className="school-login-password-label" htmlFor="school-email">Mobile number or email</label>
+        <div className="school-login-password"><input id="school-email" type="text" autoComplete="username" required
+          autoCapitalize="none" spellCheck={false} maxLength={320}
+          value={email} onChange={e => { setEmail(e.target.value); setError(""); }} placeholder="0300-1234567" /></div>
         <label className="school-login-password-label" htmlFor="school-password">Password</label>
         <div className="school-login-password"><LockKeyhole size={18} />
           <input id="school-password" name="password" type={visible ? "text" : "password"}

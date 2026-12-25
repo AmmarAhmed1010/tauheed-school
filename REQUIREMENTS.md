@@ -62,7 +62,7 @@ Use Paid, Part Paid, and Unpaid as payment statuses. Show Overdue when a balance
 ### 4. Student
 
 - List students with name, class, roll number, guardian, status, and monthly fee. Search by name or roll number and filter by class or status.
-- The admission form asks for student name, class, roll number, guardian name, guardian phone, admission date, and monthly fee. Father name, family email, and notes are optional.
+- The admission form asks for student name, class, roll number, Parent/Guardian name, Parent/Guardian number (a Pakistani mobile, which becomes the parent's login), admission date, and monthly fee. Father name, family email, and notes are optional.
 - Require a valid class and a roll number unique within that class. Start new students as Active. Validate the fee in PKR before saving.
 - Student details show class, guardian contacts, linked parents, attendance, fees, and published results. Admins can update records and status.
 - Link one or more active students to a parent account in Account settings. Show an unlinked state until the account is linked.

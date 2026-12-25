@@ -56,7 +56,7 @@ async function main() {
   if (action === "tap") return tap(args[0], +(args[1] || 0));
   if (action === "text") return input(args[0]);
   if (action === "login") {
-    await tap("Email address"); input(args[0]);
+    await tap("Mobile number or email"); input(args[0]);
     adb("shell", "input", "swipe", "160", "310", "160", "85", "500"); await sleep(700);
     await tap("Password"); input("QaSchool123456!");
     adb("shell", "input", "keyevent", "66"); await sleep(3000); return list();

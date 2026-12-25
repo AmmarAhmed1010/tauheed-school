@@ -17,6 +17,7 @@
     "check:notices": "node --experimental-strip-types scripts/check-notices.mjs",
     "check:push": "node --experimental-strip-types scripts/check-push.mjs",
     "check:reports": "node --experimental-strip-types scripts/check-student-reports.mjs",
+    "check:logins": "node --experimental-strip-types scripts/check-logins.mjs",
     "preview:records": "node --experimental-strip-types scripts/preview-records.mjs",
     "check": "tsc --noEmit && node --experimental-strip-types scripts/check-management.mjs && node --experimental-strip-types scripts/check-portals.mjs && node --experimental-strip-types scripts/check-presentation.mjs && node --experimental-strip-types scripts/check-expanded-demo.mjs && node --experimental-strip-types scripts/check-school-identity.mjs && node scripts/check-school-server.cjs"
   },

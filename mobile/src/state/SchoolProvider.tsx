@@ -12,7 +12,12 @@ type SchoolState = {
   signIn: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   reload: () => Promise<void>;
-  save: (data: SchoolData) => Promise<boolean>;
+  save: (data: SchoolData, loginPasswords?: Record<string, string>) => Promise<boolean>;
+  // Logins made by the last save, for the admin to pass on; cleared when read.
+  logins: api.LoginNotice[];
+  clearLogins: () => void;
+  withToken: <T,>(action: (token: string) => Promise<T>) => Promise<T>;
+  renamed: (name: string) => void;
   getReport: (id: string) => Promise<import("../types/student-report").StudentReport>;
   saveReport: (command: api.ReportCommand) => Promise<void>;
 };
@@ -25,6 +30,7 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [snapshot, setSnapshot] = useState<api.Snapshot | null>(null);
   const [error, setError] = useState("");
+  const [logins, setLogins] = useState<api.LoginNotice[]>([]);
   const session = useRef<api.Session | null>(null);
   const inFlight = useRef(false);
   const generation = useRef(0);
@@ -156,11 +162,12 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
   async function reload() {
     await run(async () => setSnapshot(await authenticated(api.getData)));
   }
-  async function save(data: SchoolData) {
+  async function save(data: SchoolData, loginPasswords?: Record<string, string>) {
     if (!account || !snapshot) return false;
     return run(async () => {
-      const result = await authenticated(token => api.putData(token, { data, revision: snapshot.revision }));
+      const { logins: made, ...result } = await authenticated(token => api.putData(token, { data, revision: snapshot.revision, loginPasswords }));
       setSnapshot(result);
+      setLogins(made || []);
     });
   }
   const getReport = useCallback((id: string) => authenticated(token => api.getStudentReport(token, id)), [authenticated]);
@@ -173,7 +180,9 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
       if (generation.current === started && !inFlight.current) setSnapshot(data);
     } catch { /* The regular refresh will retry when connected. */ }
   }, [authenticated]);
-  return <Context.Provider value={{ ready, busy, account, snapshot, error, signIn, signOut, reload, save, getReport, saveReport }}>
+  return <Context.Provider value={{ ready, busy, account, snapshot, error, signIn, signOut, reload, save, getReport, saveReport,
+    logins, clearLogins: () => setLogins([]), withToken: authenticated,
+    renamed: (name: string) => setAccount(previous => previous ? { ...previous, name } : previous) }}>
     {children}
   </Context.Provider>;
 }

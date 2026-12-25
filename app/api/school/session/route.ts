@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { authenticate, clearSession, configured, json, sameOrigin, setSession, signIn } from "@/lib/supabase-server";
 import { relaySchool, shouldRelaySchool } from "@/lib/school-dev-relay";
+import { signInEmail } from "@/lib/school-logins";
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   if (shouldRelaySchool(req)) return relaySchool(req, "session");
@@ -18,9 +19,11 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
     if (typeof email !== "string" || typeof password !== "string" || email.length > 320 || password.length > 128)
-      return json({ error: "Enter a valid email and password." }, 400);
-    const session = await signIn(email, password);
-    if (!session) return json({ error: "Invalid email or password." }, 401);
+      return json({ error: "Enter your mobile number or email, and your password." }, 400);
+    // Parents and teachers type a mobile number; staff may still use an email.
+    const address = await signInEmail(email);
+    const session = address ? await signIn(address, password) : null;
+    if (!session) return json({ error: "Incorrect mobile number, email or password." }, 401);
     const res = json({ ok: true });
     setSession(res, session);
     return res;

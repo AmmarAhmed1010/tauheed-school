@@ -1,15 +1,17 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClipboardCheck } from "lucide-react";
+import { BookMarked, ClipboardCheck, GraduationCap } from "lucide-react";
 import { useRecordQuery } from "@/lib/records-client";
 import { dateLabel, today, type Mark } from "@/lib/management";
 import type { AttendanceData, SearchRecord } from "@/lib/school-records-types";
 import { attendanceLabels, AttendanceLegend } from "./SchoolBadge";
 import { RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
 import { useRecordCommand } from "./RecordForms";
+import { StatTiles } from "./StatTiles";
+import type { Bootstrap } from "@/lib/school-records-types";
 
-export function AttendanceWorkspace({ campus, onDirtyChange, onChanged }: {
-  campus: string; onDirtyChange: (dirty: boolean) => void; onChanged: () => void;
+export function AttendanceWorkspace({ campus, onDirtyChange, onChanged, summary }: {
+  campus: string; onDirtyChange: (dirty: boolean) => void; onChanged: () => void; summary?: Bootstrap["summary"];
 }) {
   const [classroom, setClassroom] = useState<SearchRecord | null>(null);
   const [day, setDay] = useState(today());
@@ -17,18 +19,25 @@ export function AttendanceWorkspace({ campus, onDirtyChange, onChanged }: {
   const dirty = useRef(false);
   const updateDirty = useCallback((value: boolean) => { dirty.current = value; onDirtyChange(value); }, [onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
-  function open() {
-    if (!classroom || !day || day > today()) return;
+  function open(chosen = classroom) {
+    if (!chosen || !day || day > today()) return;
+    const classroom = chosen;
     if (active?.classroom.id === classroom.id && active.day === day) return;
     if (dirty.current && !window.confirm("Discard unsaved attendance marks and open another register?")) return;
     updateDirty(false); setActive({ classroom, day });
   }
   return <>
     <div className="pagehead"><div><h1>Attendance</h1><p>Choose a class and date, then open its register.</p></div></div>
+    {summary && <StatTiles label="Attendance today" items={[
+      { label: "Registers saved today", value: `${summary.registers} / ${summary.classes}`, icon: ClipboardCheck,
+        tone: summary.classes && summary.registers >= summary.classes ? "good" : "warn" },
+      { label: "Classes", value: summary.classes, icon: BookMarked },
+      { label: "Active students", value: summary.students, icon: GraduationCap },
+    ]} />}
     <section className="records-query-panel records-attendance-controls" aria-label="Choose attendance register">
-      <RecordPicker label="Class" value={classroom} onChange={setClassroom} campus={campus} required />
+      <RecordPicker label="Class" value={classroom} onChange={value => { setClassroom(value); if (value && !dirty.current) open(value); }} campus={campus} required />
       <label className="field">Register date<input type="date" value={day} max={today()} onChange={event => setDay(event.target.value)} /></label>
-      <button type="button" className="primary" disabled={!classroom || !day || day > today()} onClick={open}>Open register</button>
+      <button type="button" className="primary" disabled={!classroom || !day || day > today()} onClick={() => open()}>Open register</button>
     </section>
     {active ? <AttendanceRegister key={active.classroom.id + active.day} classId={active.classroom.id} className={active.classroom.name}
       day={active.day} onDirtyChange={updateDirty} onChanged={onChanged} />

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./styles.css";
 import "./workspace.css";
 import "./records.css";
+import "./pages.css";
 
 export const metadata: Metadata = {
   title: "Tauheed School",

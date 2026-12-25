@@ -249,7 +249,7 @@ export function addStudent(data: ManagementData, input: Omit<Student, "id">) {
   need(input.name, "the student name");
   need(input.roll, "a roll number");
   need(input.guardian, "the guardian name");
-  need(input.phone, "a guardian phone number");
+  need(input.phone, "the Parent/Guardian number");
   if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))
     throw Error("Enter a valid email address.");
   if (input.email && [...d.students, ...d.teachers].some(p => p.email?.trim().toLowerCase() === input.email!.trim().toLowerCase()))

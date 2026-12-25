@@ -1,5 +1,6 @@
 import { noticeTargetKinds, type RecordAction, type RecordCommand } from "./school-records-types.ts";
 import { classRatingAreas, reportRatings } from "./student-report.ts";
+import { normalizePhone, phoneRule } from "./phone.ts";
 
 const actions: RecordAction[] = ["student.create", "student.update", "class.create", "class.update", "subject.save", "fees.issue", "fees.generate", "fee.pay", "fee.reverse", "attendance.save", "report.save", "report.publish",
   "result.save", "result.publish", "result.delete", "notice.audience"];
@@ -10,11 +11,11 @@ export function validateRecordCommand(value: unknown): RecordCommand {
     !body.input || typeof body.input !== "object" || Array.isArray(body.input)) throw Error("Invalid record command.");
   const input = body.input;
   const allowed: Record<RecordAction, string[]> = {
-    "student.create": ["id", "name", "classId", "roll", "guardian", "phone", "fatherName", "email", "note", "status", "monthlyFee", "admissionDate"],
-    "student.update": ["id", "name", "classId", "roll", "guardian", "phone", "fatherName", "email", "note", "status", "monthlyFee", "admissionDate"],
+    "student.create": ["id", "name", "classId", "roll", "guardian", "phone", "fatherName", "email", "note", "status", "monthlyFee", "admissionDate", "parentPassword"],
+    "student.update": ["id", "name", "classId", "roll", "guardian", "phone", "fatherName", "email", "note", "status", "monthlyFee", "admissionDate", "parentPassword"],
     "class.create": ["id", "name", "branchId", "teacherId"], "class.update": ["id", "name", "branchId", "teacherId"],
     "subject.save": ["id", "name", "classId", "teacherId", "books"],
-    "fees.issue": ["classId", "month", "amount"], "fees.generate": ["month"],
+    "fees.issue": ["classId", "month", "amount"], "fees.generate": ["month", "classId"],
     "fee.pay": ["id", "requestId", "amount", "date", "reference"],
     "fee.reverse": ["paymentId", "requestId", "reason"],
     "report.publish": ["classId", "term"],
@@ -38,6 +39,12 @@ export function validateRecordCommand(value: unknown): RecordCommand {
   }
   if (body.action.startsWith("student.")) {
     for (const key of ["name", "classId", "roll", "guardian", "phone"]) text(key);
+    // The parent/guardian number is the parent's login, so it is stored in one form.
+    const phone = normalizePhone(input.phone);
+    if (!phone) throw Error(phoneRule);
+    input.phone = phone;
+    if (input.parentPassword !== undefined && input.parentPassword !== "" && (typeof input.parentPassword !== "string" ||
+      input.parentPassword.length < 6 || input.parentPassword.length > 128)) throw Error("Parent passwords need 6 to 128 characters.");
     for (const key of ["email", "fatherName"]) text(key, false);
     text("note", false, 2000);
     if (input.status !== undefined && !["Active", "Inactive"].includes(String(input.status))) throw Error("Choose a valid student status.");
@@ -60,7 +67,10 @@ export function validateRecordCommand(value: unknown): RecordCommand {
   }
   if (body.action === "fees.issue") { text("classId"); text("month"); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.month))) throw Error("Choose a valid month."); }
   if (["fee.pay", "attendance.save"].includes(body.action)) dateField("date");
-  if (body.action === "fees.generate" && !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.month))) throw Error("Choose a valid month.");
+  if (body.action === "fees.generate") {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.month))) throw Error("Choose a valid month.");
+    text("classId", false);
+  }
   if (body.action === "report.publish") {
     text("classId");
     if (!/^\d{4}-T[1-3]$/.test(String(input.term))) throw Error("Choose a valid term.");

@@ -4,6 +4,7 @@ import { GraduationCap } from "lucide-react";
 import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
 import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
 import { landingSection } from "./OnDemandWorkspace";
+import { LoginNoticeHost } from "./LoginNotice";
 
 type Account = { role: LoginRole; person_id: string | null; student_ids?: string[]; name?: string };
 const loadWorkspace = () => import("./OnDemandWorkspace").then(module => ({ default: module.OnDemandWorkspace }));
@@ -119,11 +120,13 @@ export function SchoolApp() {
     {settings && <Suspense fallback={<div className="school-sync-status" role="status">Opening settings…</div>}>
       <AccountSettings manage={role === "Management"} displayName={account.name}
         onNameChange={name => setAccount(previous => previous ? { ...previous, name } : previous)}
+        onAccounts={() => { setSettings(false); window.location.hash = "management/accounts"; }}
         onClose={() => setSettings(false)} />
     </Suspense>}
     {sync.message && <div className="school-sync-status" role="status">
       {sync.message} {!sync.busy && <button onClick={() => setSync({ message: "", busy: false })}>Dismiss</button>}
     </div>}
     {sync.busy && <div className="school-sync-blocker" aria-label="Saving changes" />}
+    {role === "Management" && <LoginNoticeHost />}
   </>;
 }

@@ -14,8 +14,8 @@ export function makeFixture(role: Role): SchoolData {
       { id: "t1", name: "Ayesha Khan", subject: "Mathematics", branchId: "b1", email: "", phone: "", status: "Active", note: "" },
       { id: "t2", name: "Hamza Ali", subject: "Science", branchId: "b1", email: "", phone: "", status: "Active", note: "" }
     ],
-    classes: [{ id: "c1", name: "Grade 6A", branchId: "b1", teacherId: "t1" },
-      { id: "c2", name: "Grade 7B", branchId: "b1", teacherId: "t2" }],
+    classes: [{ id: "c1", name: "Class 6A", branchId: "b1", teacherId: "t1" },
+      { id: "c2", name: "Class 7B", branchId: "b1", teacherId: "t2" }],
     students: ["Sara Ahmed", "Omar Khan", "Maryam Shah", "Zain Ali"].map((name, i) => ({
       id: `s${i + 1}`, name, classId: i < 3 ? "c1" : "c2", roll: String(i + 1),
       status: "Active", guardian: "", phone: "", note: ""

@@ -1,4 +1,5 @@
 "use client";
+import { formatPhone } from "@/lib/phone";
 import { hostedSnapshot, schoolStorage as schoolRecords } from "@/lib/hosted-client";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -227,8 +228,8 @@ function portalRows(
         fields: [
           ["Class", cl(s.classId)],
           ["Roll number", s.roll],
-          ["Guardian", s.guardian],
-          ["Guardian phone", s.phone],
+          ["Parent/Guardian name", s.guardian],
+          ["Parent/Guardian number", formatPhone(s.phone)],
         ],
       }));
   if (page === "Homework")
@@ -982,8 +983,8 @@ function Profile({
             ],
             ["Roll number", student.roll],
             ["Father name", student.fatherName || "Not provided"],
-            ["Guardian", student.guardian],
-            ["Guardian phone", student.phone],
+            ["Parent/Guardian name", student.guardian],
+            ["Parent/Guardian number", formatPhone(student.phone)],
             ["Status", student.status],
           ]
         : [];

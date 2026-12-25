@@ -1,23 +1,74 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { useRecordQuery } from "@/lib/records-client";
-import type { PublishedReport, ReportPublications, SearchRecord } from "@/lib/school-records-types";
+import { useRecordQuery, useSearchText } from "@/lib/records-client";
+import type { PublishedReport, RecordRole, ReportPublications, SearchPage, SearchRecord } from "@/lib/school-records-types";
 import { attendanceRate, classRatingAreas, reportRatings, termChoices, termLabel, type ClassRemark, type ReportRating, type StudentReport, type SubjectRemark } from "@/lib/student-report";
-import { RecordFeedback, RecordPicker } from "./RecordControls";
+import { ClassPicker, RecordFeedback, RecordPicker, SearchInput } from "./RecordControls";
 import { useRecordCommand } from "./RecordForms";
 import { ClassPrintWorkspace } from "./ClassPrintWorkspace";
+import { RecordModal } from "./RecordModal";
+import { StudentRemarks } from "./StudentRemarks";
+import { Badge } from "./SchoolBadge";
+import { ChevronRight } from "lucide-react";
 
-export function StudentReportsWorkspace() {
+// Where reports are written: choose a class, then a student's report or the
+// class-wide remarks. Other screens show reports read-only and link here.
+export function StudentReportsWorkspace({ role }: { role: RecordRole }) {
+  const [classroom, setClassroom] = useState<SearchRecord | null>(null);
+  const [view, setView] = useState<"Students" | "Remarks" | "Print">("Students");
   const [student, setStudent] = useState<SearchRecord | null>(null);
-  return <><div className="pagehead"><div><h1>Student reports</h1><p>Choose a student to view attendance and teacher remarks.</p></div></div>
-    <ClassPrintWorkspace mode="reports" />
-    <section className="records-query-panel"><RecordPicker label="Find a student" kind="students" required value={student} onChange={setStudent} /></section>
-    {student && <StudentReportView key={student.id} id={student.id} />}
+  const [found, setFound] = useState<SearchRecord | null>(null);
+  useEffect(() => {
+    // A link from a student or class page opens that student's report here.
+    const params = new URLSearchParams(window.location.hash.split("?")[1]);
+    const id = params.get("student");
+    if (id) setStudent({ id, name: params.get("name") || "Student" });
+  }, []);
+  const views = role === "Management" ? ["Students", "Remarks", "Print"] as const : ["Students", "Remarks"] as const;
+  return <><div className="pagehead"><div><h1>Student reports</h1><p>Choose a class, then open a student’s report or enter remarks for the whole class.</p></div></div>
+    <section className="records-query-panel">
+      <ClassPicker label="Class" required value={classroom} onChange={value => { setClassroom(value); setView("Students"); }} />
+      {classroom && <div className="choice-tabs view-tabs" role="tablist" aria-label="Report view">{views.map(name =>
+        <button type="button" role="tab" key={name} aria-selected={view === name} onClick={() => setView(name)}>
+          {name === "Students" ? "Student reports" : name === "Remarks" ? "Class remarks" : "Print class reports"}</button>)}</div>}
+    </section>
+    {!classroom && <section className="records-query-panel"><RecordPicker label="Or find a student" kind="students" value={found}
+      onChange={value => { setFound(null); if (value) setStudent(value); }} /></section>}
+    {classroom && view === "Students" && <ClassRoster key={classroom.id} classId={classroom.id} onOpen={setStudent} />}
+    {classroom && view === "Remarks" && <StudentRemarks key={classroom.id} classId={classroom.id} className={classroom.name} />}
+    {classroom && view === "Print" && <ClassPrintWorkspace key={classroom.id} mode="reports" classroom={classroom} />}
+    {student && <RecordModal title={student.name && student.name !== "Student" ? `${student.name}’s report` : "Student report"}
+      backLabel="Back to reports" onClose={() => setStudent(null)}>
+      <StudentReportView key={student.id} id={student.id} editable canPrint={role === "Management"} />
+    </RecordModal>}
   </>;
 }
 
-export function StudentReportView({ id, onBack }: { id: string; onBack?: () => void }) {
+function ClassRoster({ classId, onOpen }: { classId: string; onOpen: (student: SearchRecord) => void }) {
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const { query, ready } = useSearchText(search);
+  const roster = useRecordQuery<SearchPage>("class-students", { id: classId, q: query, limit: 20, offset }, ready);
+  return <section className="records-query-panel" aria-label="Students in this class">
+    <SearchInput label="Search this class" value={search} onChange={value => { setSearch(value); setOffset(0); }} placeholder="Name or roll number" />
+    <RecordFeedback loading={!ready || roster.loading} error={roster.error} onRetry={roster.refresh}>
+      <div className="report-roster">{roster.data?.items.map(item => <button type="button" key={item.id} className="records-compact-row" onClick={() => onOpen(item)}>
+        <span><strong>{item.name}</strong><small>Roll {item.roll}</small></span><Badge text={item.status || "Active"} /><ChevronRight size={18} aria-hidden="true" />
+      </button>)}</div>
+      {roster.data?.items.length === 0 && <p>No matching students in this class.</p>}
+      {roster.data && (offset > 0 || roster.data.hasMore) && <div className="records-pagination">
+        <button type="button" className="secondary" disabled={!offset} onClick={() => setOffset(n => Math.max(0, n - 20))}>Previous</button>
+        <span>Page {Math.floor(offset / 20) + 1}</span>
+        <button type="button" className="secondary" disabled={!roster.data.hasMore} onClick={() => setOffset(n => n + 20)}>Next</button></div>}
+    </RecordFeedback>
+  </section>;
+}
+
+// Read-only outside Student reports; there a teacher or the School Admin edits.
+export function StudentReportView({ id, onBack, editable = false, canPrint = true, role }: {
+  id: string; onBack?: () => void; editable?: boolean; canPrint?: boolean; role?: RecordRole;
+}) {
   const query = useRecordQuery<StudentReport>("student-report", { id });
   const [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -38,7 +89,10 @@ export function StudentReportView({ id, onBack }: { id: string; onBack?: () => v
         <header className="student-report-head"><div><p className="scope-note">Student report</p><h2>{data.studentName}</h2>
           <p>{data.className} · Roll {data.roll}</p></div>
           <div className="records-actions no-print"><button type="button" className="secondary" disabled={editing !== null} onClick={query.refresh}>Refresh report</button>
-            <button type="button" className="secondary" disabled={editing !== null} onClick={() => setPrinting(true)}>Print report</button></div></header>
+            {canPrint && <button type="button" className="secondary" disabled={editing !== null} onClick={() => setPrinting(true)}>Print report</button>}
+            {!editable && role && role !== "IT" && (data.classRemark.canEdit || data.subjects.some(subject => subject.canEdit)) &&
+              <a className="primary report-edit-link" href={`#${role.toLowerCase()}/student-reports?student=${encodeURIComponent(id)}&name=${encodeURIComponent(data.studentName)}`}>Edit in Student reports</a>}
+          </div></header>
         {message && <p role="status" className="records-notice">{message}</p>}
         <section className="student-report-section"><h3>Attendance</h3><p>All recorded days in {data.className}</p>
           <div className="student-report-stats">{[["Attendance rate", attendanceRate(data.attendance) === null ? "—" : `${attendanceRate(data.attendance)}%`],
@@ -49,17 +103,17 @@ export function StudentReportView({ id, onBack }: { id: string; onBack?: () => v
           {!data.subjects.length && <p>No subjects assigned to this class.</p>}
           {data.subjects.map(subject => <div className="student-report-entry" key={subject.subjectId}>
             <div className="student-report-entry-head"><div><strong>{subject.name}</strong><small>{subject.teacherName || "Unassigned teacher"}</small></div>
-              {subject.canEdit && editing !== `subject:${subject.subjectId}` && <button type="button" className="secondary no-print" disabled={editing !== null} onClick={() => { setEditing(`subject:${subject.subjectId}`); setMessage(""); }}>Update remark</button>}</div>
+              {editable && subject.canEdit && editing !== `subject:${subject.subjectId}` && <button type="button" className="secondary no-print" disabled={editing !== null} onClick={() => { setEditing(`subject:${subject.subjectId}`); setMessage(""); }}>Update remark</button>}</div>
             {editing === `subject:${subject.subjectId}` ? <ReportEditor key={subject.subjectId + subject.version} section="subject" studentId={id} item={subject}
               onCancel={() => setEditing(null)} onReload={() => { setEditing(null); query.refresh(); }}
               onSaved={() => { setEditing(null); setMessage("Subject remark saved."); query.refresh(); }} />
               : <><p>{subject.rating || "No rating yet"}</p>{subject.comment && <p className="student-report-comment">{subject.comment}</p>}</>}
           </div>)}
         </section>
-        <ReportPublishing studentId={id} />
+        {editable && <ReportPublishing studentId={id} />}
         <section className="student-report-section"><div className="student-report-entry-head"><div><h3>Class teacher remarks</h3>
           <small>{data.classRemark.teacherName || "No class teacher assigned"}</small></div>
-          {data.classRemark.canEdit && editing !== "class" && <button type="button" className="secondary no-print" disabled={editing !== null} onClick={() => { setEditing("class"); setMessage(""); }}>Update class remarks</button>}</div>
+          {editable && data.classRemark.canEdit && editing !== "class" && <button type="button" className="secondary no-print" disabled={editing !== null} onClick={() => { setEditing("class"); setMessage(""); }}>Update class remarks</button>}</div>
           {editing === "class" ? <ReportEditor key={data.classRemark.version} section="class" studentId={id} item={data.classRemark}
             onCancel={() => setEditing(null)} onReload={() => { setEditing(null); query.refresh(); }}
             onSaved={() => { setEditing(null); setMessage("Class remarks saved."); query.refresh(); }} /> : <>

@@ -2,9 +2,11 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { commandRecords, RecordRequestError } from "@/lib/records-client";
 import type { Branch, ClassRoom, Student } from "@/lib/management";
-import { currency, month, today } from "@/lib/management";
+import { currency, today } from "@/lib/management";
 import type { ClassItem, CommandResult, RecordCommand, SearchRecord } from "@/lib/school-records-types";
 import { RecordPicker } from "./RecordControls";
+import { announceLogin, PhoneField } from "./LoginNotice";
+import { defaultPassword } from "@/lib/phone";
 
 export function useRecordCommand() {
   const locked = useRef(false);
@@ -42,23 +44,29 @@ export function StudentRecordForm({ record, classroom, revision, campus, onSaved
   onSaved: (result: CommandResult) => void; onReload: () => void;
 }) {
   const [selectedClass, setSelectedClass] = useState<SearchRecord | null>(classroom ? { id: classroom.id, name: classroom.name } : null);
+  const [guardian, setGuardian] = useState(record?.guardian || "");
   const action = useRecordCommand();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedClass) { action.setError("Search for and select a class."); return; }
     const values = new FormData(event.currentTarget);
-    const input = Object.fromEntries(["name", "roll", "guardian", "phone", "email", "note", "fatherName", "status"].map(key => [key, String(values.get(key) || "")]));
+    const input = Object.fromEntries(["name", "roll", "guardian", "phone", "email", "note", "fatherName", "status", "parentPassword"].map(key => [key, String(values.get(key) || "")]));
     const saved = await action.send({ revision, action: record ? "student.update" : "student.create", input: { ...input, id: record?.id || "", classId: selectedClass.id,
       monthlyFee: Number(values.get("monthlyFee")), admissionDate: String(values.get("admissionDate") || "") } });
-    if (saved) onSaved(saved);
+    if (saved) { announceLogin(saved.login); onSaved(saved); }
   }
   return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} submitLabel={record ? "Save student" : "Admit student"}>
     <label className="field">Student name<input name="name" defaultValue={record?.name} maxLength={120} required /></label>
     <RecordPicker label="Class" value={selectedClass} onChange={setSelectedClass} campus={campus} required />
     <label className="field">Roll number<input name="roll" defaultValue={record?.roll} maxLength={40} required /></label>
     <label className="field">Father’s name (optional)<input name="fatherName" defaultValue={record?.fatherName} maxLength={120} /></label>
-    <label className="field">Guardian name<input name="guardian" defaultValue={record?.guardian} maxLength={120} required /></label>
-    <label className="field">Guardian phone<input name="phone" type="tel" defaultValue={record?.phone} maxLength={50} required /></label>
+    <label className="field">Parent/Guardian name<input name="guardian" defaultValue={record?.guardian} maxLength={120} required
+      onChange={event => setGuardian(event.target.value)} /></label>
+    <PhoneField label="Parent/Guardian number" name="phone" defaultValue={record?.phone} />
+    <label className="field">Parent login password<small> Optional</small><input name="parentPassword" type="text" autoComplete="off"
+      minLength={6} maxLength={128} placeholder={guardian.trim() ? defaultPassword(guardian) : "Parent name + 1234"} /></label>
+    <p className="scope-note">The number is the parent’s login. A new number creates the login, with the password above or the
+      parent’s name followed by 1234. A number already in use links this student to that parent.</p>
     <label className="field">School contact email (optional)<input name="email" type="email" defaultValue={record?.email} maxLength={200} /></label>
     <label className="field">Monthly fee (PKR)<input name="monthlyFee" type="number" min="0" max="999999999999.99" step="0.01" required
       defaultValue={record?.monthlyFee ?? ""} /></label>
@@ -87,29 +95,9 @@ export function ClassRecordForm({ record, branches, revision, campus, onSaved, o
     if (saved) onSaved(saved);
   }
   return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} submitLabel={record ? "Save class" : "Create class"}>
-    <label className="field">Class name<input name="name" defaultValue={record?.name} required maxLength={120} /></label>
+    <label className="field">Class name<input name="name" defaultValue={record?.name} required maxLength={120} placeholder="e.g. Class 6 A" /></label>
     {branch && <RecordPicker label="Class teacher" kind="teachers" value={teacher} onChange={setTeacher} campus={branch} />}
     <p className="scope-note">Students, subjects and timetable entries stay attached to this class.</p>
-  </FormFrame>;
-}
-
-export function IssueFeesForm({ revision, campus, onSaved, onReload }: {
-  revision: number; campus: string; onSaved: (result: CommandResult) => void; onReload: () => void;
-}) {
-  const [classroom, setClassroom] = useState<SearchRecord | null>(null);
-  const action = useRecordCommand();
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!classroom) { action.setError("Search for and select a class."); return; }
-    const values = new FormData(event.currentTarget);
-    const saved = await action.send({ revision, action: "fees.issue", input: { classId: classroom.id, month: String(values.get("month")), amount: Number(values.get("amount")) } });
-    if (saved) onSaved(saved);
-  }
-  return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} submitLabel="Issue fee vouchers">
-    <p className="scope-note">Create missing vouchers for active students in one class. Existing vouchers and payments stay unchanged.</p>
-    <RecordPicker label="Class" value={classroom} onChange={setClassroom} campus={campus} required />
-    <label className="field">Fee month<input name="month" type="month" defaultValue={month()} required /></label>
-    <label className="field">Monthly fee per student (PKR)<input name="amount" type="number" min="0.01" max="999999999999.99" step="0.01" required /></label>
   </FormFrame>;
 }
 
@@ -156,22 +144,6 @@ export function ReversePaymentForm({ paymentId, amount, revision, onSaved, onRel
     <label className="field">Reason for the reversal<textarea name="reason" maxLength={500} required /></label>
     <p className="scope-note">The original payment and its receipt are kept. A matching reversal is added to the history.</p>
     <button type="button" className="secondary" onClick={onCancel}>Cancel reversal</button>
-  </FormFrame>;
-}
-
-export function GenerateVouchersForm({ revision, onSaved, onReload }: {
-  revision: number; onSaved: (result: CommandResult) => void; onReload: () => void;
-}) {
-  const action = useRecordCommand();
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    const saved = await action.send({ revision, action: "fees.generate", input: { month: String(values.get("month")) } });
-    if (saved) onSaved(saved);
-  }
-  return <FormFrame {...action} onReload={onReload} onSubmit={event => void submit(event)} title="Generate monthly vouchers" submitLabel="Generate vouchers">
-    <p className="scope-note">Creates one voucher for every active student with a saved monthly fee. Running it again creates nothing further.</p>
-    <label className="field">Fee month<input name="month" type="month" defaultValue={month()} required /></label>
   </FormFrame>;
 }
 

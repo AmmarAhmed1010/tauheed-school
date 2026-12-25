@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { ChevronRight, LayoutGrid, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { ChevronRight, MoreHorizontal, type LucideIcon } from "lucide-react";
 
 export type WorkspaceSection = { name: string; icon: LucideIcon };
 
@@ -20,6 +19,7 @@ const descriptions: Record<string, string> = {
   Homework: "Assignments, marks and feedback", "Exam management": "Exams and subject marks",
   "Result cards": "Published results and report cards", "Leave requests": "Your requests and decisions",
   "Student reports": "Student attendance and teacher remarks",
+  Accounts: "Parent, teacher and staff logins",
   "My profile": "Your details and contact information", Library: "Books, loans and returns",
   Books: "School books and reading lists",
   Expenses: "School expenses and costs", Exams: "Exam schedules and results",
@@ -33,44 +33,14 @@ export function WorkspaceNavigation({ sections, primary, current, onNavigate }: 
   sections: WorkspaceSection[]; primary: string[]; current: string; onNavigate: (name: string) => void;
 }) {
   const [more, setMore] = useState(false);
-  const [desktopHeader, setDesktopHeader] = useState<Element | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const desktopMenu = useRef<HTMLDivElement>(null);
   const items = primary.flatMap(name => sections.filter(section => section.name === name));
   const secondary = sections.filter(section => !primary.includes(section.name));
   const rest = secondary;
-  useEffect(() => {
-    const localPreview = process.env.NODE_ENV === "development" &&
-      new URLSearchParams(window.location.search).get("desktop-preview") === "1";
-    if (!("__TAURI_INTERNALS__" in window) && !localPreview) return;
-    const header = document.querySelector(".topbar .top-right, .parent-header > div:last-child");
-    if (header) setDesktopHeader(header);
-  }, []);
-  useEffect(() => {
-    if (!desktopHeader || !more) return;
-    function dismiss(event: PointerEvent) {
-      if (!desktopMenu.current?.contains(event.target as Node)) setMore(false);
-    }
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [desktopHeader, more]);
   function navigate(name: string) { setMore(false); onNavigate(name); }
   function escape(event: KeyboardEvent) {
     if (event.key === "Escape") { setMore(false); trigger.current?.focus(); }
   }
-  if (desktopHeader) return createPortal(
-    <div className="workspace-desktop-sections" ref={desktopMenu} onKeyDown={escape}>
-      <button type="button" ref={trigger} className="workspace-desktop-trigger" aria-expanded={more}
-        aria-controls="desktop-school-sections" onClick={() => setMore(!more)}>
-        <LayoutGrid size={19} aria-hidden="true" /> Sections
-      </button>
-      {more && <nav id="desktop-school-sections" className="workspace-desktop-panel" aria-label="School sections">
-        {items.concat(rest).map(section => <button type="button" key={section.name}
-          aria-current={current === section.name ? "page" : undefined} onClick={() => navigate(section.name)}>
-          <section.icon size={19} aria-hidden="true" />{sectionLabel(section.name)}
-        </button>)}
-      </nav>}
-    </div>, desktopHeader);
   return <nav className="workspace-nav" aria-label="School sections" onKeyDown={escape}>
     <div className="workspace-nav-inner">
       {items.map(section => <button type="button" key={section.name}

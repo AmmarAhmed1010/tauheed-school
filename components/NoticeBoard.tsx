@@ -41,7 +41,7 @@ export function NoticeBoardWorkspace({ role }: { role: RecordRole }) {
             onClick={() => { setEditing(item.id); setMessage(""); }}>Set audience</button>}
         </article>)}</div>)}
     </RecordFeedback>
-    {editing && <RecordModal title="Notice audience" onClose={() => setEditing(null)}>
+    {editing && <RecordModal compact title="Notice audience" onClose={() => setEditing(null)}>
       <AudienceBuilder key={editing} noticeId={editing}
         onSaved={said => { setEditing(null); setMessage(said); query.refresh(); }} />
     </RecordModal>}
