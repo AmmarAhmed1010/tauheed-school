@@ -1,0 +1,4 @@
+# Firebase's Android client key in google-services.json. Google ships it inside
+# every app build; it identifies the project and is limited to the app's package
+# name, so it is not a secret. Only this exact finding is ignored.
+6f922496f666d1c5ea907f7548ff8980384ba3d7:mobile/google-services.json:gcp-api-key:18
