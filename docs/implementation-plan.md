@@ -287,6 +287,25 @@ take a lease that grows with the attempt count. And a failure was recorded with
 possible; failures now use `school_push_fail`, and a message is abandoned once
 it is twelve hours old.
 
+Testing the live site end to end then found two more, neither of which any unit
+test could have caught, because both depended on how the real data is shaped.
+Migration 015 fixes them.
+
+The attendance trigger saw only the new rows on an update, so it could not tell
+a changed mark from an unchanged one. The snapshot path rewrites whole relations
+on every save, which makes every mark an update, so filing a leave request
+queued one notification per register in the school: ten at once, on a workspace
+with ten registers. It now compares against the old rows. The audience was the
+whole register too, so correcting one child's mark reached the parents of every
+absent child in it; it is now the one student.
+
+Leave decisions had never reached anybody. The trigger matched an account's
+`person_id` against the request's `person` column, which holds a display name,
+not an id. The check suite passed because its fixture used 'ct' for both the
+teacher's id and name. Leave is filed by a parent for a child rather than by a
+teacher, so the decision now answers whoever filed it, resolved from
+`requester_role` and `requester_id`.
+
 Both Absent and Late push to parents, since both are actionable for a parent.
 
 ## Phase 7 — Tests — done

@@ -10,7 +10,7 @@ try {
     "202612200006_student_reports.sql", "202612200007_scan_payments_print.sql", "202612200008_parent_access.sql",
     "202612200009_fee_schedule.sql", "202612200010_report_publication.sql", "202612200011_term_results.sql",
     "202612200012_notice_targets.sql", "202612200013_push_devices.sql",
-    "202612200014_instant_push.sql"])
+    "202612200014_instant_push.sql", "202612200015_push_targeting.sql"])
     await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
 
   const ids = { parent: "00000000-0000-0000-0000-00000000000a", other: "00000000-0000-0000-0000-00000000000b",
@@ -65,10 +65,22 @@ try {
   await db.exec("update school_attendance_marks set status='Late' where id='r:s2'");
   await db.exec("update school_attendance_marks set status='Late' where id='r:s2'");
   assert.equal(await pending(), 1, "a repeat of the same event does not notify twice");
+  // The message belongs to Zainab, so it reaches Zainab's parent and nobody
+  // else. Addressing the whole register notified every absent child's parent
+  // whenever any one mark was touched.
+  await register(ids.other, "ExponentPushToken[b]");
   batch = await due();
-  assert.deepEqual([...batch[0].tokens].sort(), ["ExponentPushToken[a]"],
-    "the other parent has no device registered");
+  assert.deepEqual(batch[0].tokens, ["ExponentPushToken[b]"], "only the marked child's own parent");
+  await db.query("select school_forget_push_device('main',$1::uuid,'ExponentPushToken[b]')", [ids.other]);
   await db.query("select school_push_settle('main',$1::bigint[],null)", [[batch[0].id]]);
+
+  // The snapshot path rewrites whole relations on every save, so a save that
+  // has nothing to do with attendance still updates every mark. That must not
+  // notify anybody: this is what flooded parents on the live site.
+  await db.exec("update school_attendance_marks set status=status");
+  assert.equal(await pending(), 0, "rewriting unchanged marks notifies nobody");
+  await db.exec("update school_attendance_marks set register_id=register_id");
+  assert.equal(await pending(), 0, "and neither does touching another column");
 
   // A publication notifies whoever the notice targets, resolved at send time.
   await db.query(`insert into school_notices(school_id,id,sort_index,title,content,audience,date,status)
@@ -92,15 +104,29 @@ try {
   assert.deepEqual(batch[0].tokens, ["ExponentPushToken[a]"]);
   await db.query("select school_push_settle('main',$1::bigint[],null)", [[batch[0].id]]);
 
-  // A leave decision reaches the teacher who asked.
-  await db.query(`insert into school_requests(school_id,id,sort_index,name,branch_id,person,from_date,to_date,reason,status,requester_role)
-    values('main','q',0,'Class teacher','b','ct',$1,$1,'Unwell','Pending','Teacher')`, [day]);
+  // A leave decision reaches whoever filed it. `person` holds a display name,
+  // which is why this fixture spells it out: matching the account against that
+  // column looked right here, where the fixture's id and name were both 'ct',
+  // and never matched a single real request.
+  await db.query(`insert into school_requests(school_id,id,sort_index,name,branch_id,person,from_date,to_date,reason,status,requester_role,requester_id)
+    values('main','q',0,'Class teacher','b','Class teacher',$1,$1,'Unwell','Pending','Teacher','ct')`, [day]);
   assert.equal(await pending(), 0, "a pending request notifies nobody");
   await db.exec("update school_requests set status='Approved' where id='q'");
   batch = await due();
   assert.equal(batch.length, 1);
   assert.deepEqual(batch[0].tokens, ["ExponentPushToken[t]"]);
   assert.match(batch[0].body, /approved/);
+  await db.query("select school_push_settle('main',$1::bigint[],null)", [[batch[0].id]]);
+
+  // The case the school actually has: a parent files leave for a child, so the
+  // decision answers the parent. Students have no logins of their own.
+  await db.query(`insert into school_requests(school_id,id,sort_index,name,branch_id,person,from_date,to_date,reason,status,requester_role,requester_id)
+    values('main','q2',0,'Student leave','b','Hammad',$1,$1,'Appointment','Pending','Parent','s')`, [day]);
+  assert.equal(await pending(), 0, "a pending request notifies nobody");
+  await db.exec("update school_requests set status='Rejected' where id='q2'");
+  batch = await due();
+  assert.deepEqual(batch[0].tokens, ["ExponentPushToken[a]"], "the parent who filed it hears back");
+  assert.equal(batch[0].title, "Student leave rejected");
   await db.query("select school_push_settle('main',$1::bigint[],null)", [[batch[0].id]]);
 
   // The lease. Every write drains the outbox, so two requests can drain at the
