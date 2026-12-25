@@ -308,6 +308,16 @@ teacher, so the decision now answers whoever filed it, resolved from
 
 Both Absent and Late push to parents, since both are actionable for a parent.
 
+A third fault survived both of those, and a second pass over the live site found
+it: saving the same register twice notified every absent child's family twice.
+`attendance.save` deleted every mark for the class and inserted them again, so
+the second save read as a fresh set of absences and the trigger had nothing to
+compare against. Migration 015 had closed this door for updates; this was the
+same fault reached through the other one. Migration 016 upserts the marks
+instead, so a re-save is an update the trigger can compare. A teacher who saves,
+spots one wrong mark and saves again now notifies only the family of the child
+whose mark actually changed.
+
 ## Phase 7 — Tests — done
 
 Web application only, per the agreed scope.

@@ -10,7 +10,8 @@ try {
     "202612200006_student_reports.sql", "202612200007_scan_payments_print.sql", "202612200008_parent_access.sql",
     "202612200009_fee_schedule.sql", "202612200010_report_publication.sql", "202612200011_term_results.sql",
     "202612200012_notice_targets.sql", "202612200013_push_devices.sql",
-    "202612200014_instant_push.sql", "202612200015_push_targeting.sql"])
+    "202612200014_instant_push.sql", "202612200015_push_targeting.sql",
+    "202612200016_attendance_upsert.sql"])
     await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
 
   const ids = { parent: "00000000-0000-0000-0000-00000000000a", other: "00000000-0000-0000-0000-00000000000b",
@@ -73,6 +74,20 @@ try {
   assert.deepEqual(batch[0].tokens, ["ExponentPushToken[b]"], "only the marked child's own parent");
   await db.query("select school_forget_push_device('main',$1::uuid,'ExponentPushToken[b]')", [ids.other]);
   await db.query("select school_push_settle('main',$1::bigint[],null)", [[batch[0].id]]);
+
+  // Saving the same register again must not notify anybody either. The write
+  // used to delete every mark and insert it afresh, which read as a brand new
+  // absence for every child in the class.
+  const save = marks => db.query(`select school_write_records('main','Teacher','ct',null,
+    (select revision from school_workspaces where id='main'),'attendance.save',$1::jsonb)`,
+    [JSON.stringify({ classId: 'c', date: day, marks })]);
+  await save({ s: 'Absent', s2: 'Present' });
+  const afterFirst = await pending();
+  await save({ s: 'Absent', s2: 'Present' });
+  assert.equal(await pending(), afterFirst, "saving the same register again notifies nobody");
+  await save({ s: 'Absent', s2: 'Late' });
+  assert.equal(await pending(), afterFirst + 1, "but a mark that changes does notify");
+  await db.query("select school_push_settle('main',(select coalesce(array_agg(id),'{}') from school_push_outbox where settled_at is null),null)");
 
   // The snapshot path rewrites whole relations on every save, so a save that
   // has nothing to do with attendance still updates every mark. That must not
