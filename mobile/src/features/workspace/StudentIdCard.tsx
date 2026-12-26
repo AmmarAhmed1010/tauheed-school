@@ -1,27 +1,26 @@
-import React, { useMemo } from "react";
-import { Alert, Platform, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Alert, PixelRatio, Platform, StyleSheet, Text, View } from "react-native";
 import { Button, Icon } from "../../ui/kit";
 import { colors as C } from "../../ui/theme";
 import type { SchoolData } from "../../types/school";
-import { studentQr } from "./student-qr";
+import { scanBarcode } from "./scan-barcode";
 import { printDocument, saveDocument, studentIdDocument } from "./documents";
 
-function QrCode({ id }: { id: string }) {
-  const qr = useMemo(() => studentQr(id), [id]);
-  const unit = 4;
-  const runs: React.ReactNode[] = [];
-  for (let y = 0; y < qr.size; y++) {
-    for (let x = 0; x < qr.size;) {
-      if (!qr.modules[y * qr.size + x]) { x++; continue; }
-      const start = x;
-      while (x < qr.size && qr.modules[y * qr.size + x]) x++;
-      runs.push(<View key={y + ":" + start} style={{ position: "absolute", backgroundColor: "black",
-        left: (start + qr.quiet) * unit, top: (y + qr.quiet) * unit, width: (x - start) * unit, height: unit }} />);
-    }
-  }
-  return <View accessible accessibilityLabel="Student ID QR code" style={{
-    width: qr.dimension * unit, height: qr.dimension * unit, backgroundColor: "white", alignSelf: "center"
-  }}>{runs}</View>;
+// The student's Code 128 barcode, the same one the website prints. Each bar
+// unit is a whole number of screen pixels so the bars stay sharp.
+function Barcode({ code }: { code: string }) {
+  const barcode = useMemo(() => scanBarcode(code), [code]);
+  const [space, setSpace] = useState(0);
+  const ratio = PixelRatio.get();
+  const unit = space ? Math.max(1, Math.floor(space * ratio / barcode.width)) / ratio : 0;
+  return <View style={styles.barcodeBox} onLayout={event => setSpace(event.nativeEvent.layout.width)}>
+    {unit > 0 && <View accessible accessibilityLabel={`Student barcode ${code}`}
+      style={{ width: barcode.width * unit, height: 56, backgroundColor: "white" }}>
+      {barcode.bars.map(bar => <View key={bar.x} style={{ position: "absolute", top: 0, bottom: 0, backgroundColor: "black",
+        left: bar.x * unit, width: bar.width * unit }} />)}
+    </View>}
+    <Text style={styles.code}>{code}</Text>
+  </View>;
 }
 
 export function StudentIdCard({ student, className }: { student: SchoolData["students"][number]; className: string }) {
@@ -42,7 +41,8 @@ export function StudentIdCard({ student, className }: { student: SchoolData["stu
       <Text style={styles.name}>{student.name}</Text>
       <Text style={styles.label}>Class · {className}</Text>
       <Text style={styles.label}>Roll · {student.roll}</Text>
-      <QrCode id={student.id} />
+      {student.scanCode ? <Barcode code={student.scanCode} />
+        : <Text style={styles.label}>The barcode appears once the student is saved.</Text>}
       <Text style={styles.id}>Student ID · {student.id}</Text>
     </View>
     <Button secondary icon="print-outline" label="Print ID card" onPress={() => { void output("print"); }} />
@@ -58,5 +58,7 @@ const styles = StyleSheet.create({
   school: { fontSize: 18, fontWeight: "800", color: C.ink },
   name: { fontSize: 21, fontWeight: "800", color: C.ink, marginTop: 8 },
   label: { fontSize: 14, color: C.ink },
+  barcodeBox: { alignSelf: "stretch", alignItems: "center", gap: 4, marginTop: 8 },
+  code: { fontSize: 13, letterSpacing: 1.5, color: C.ink, fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace" },
   id: { fontSize: 11, color: C.muted, borderTopWidth: 1, borderColor: "#d5d1ee", paddingTop: 8 }
 });

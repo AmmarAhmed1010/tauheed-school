@@ -117,14 +117,26 @@
 .fee-accordion > button { justify-content: space-between; }
 .fee-accordion > button::after { content: "+"; }
 .fee-accordion > button[aria-expanded="true"]::after { content: "−"; }
-.thermal-receipt { box-sizing: border-box; max-width: 100%; background: white; color: black; padding: 3mm; border: 1px solid #999; font: 10pt/1.3 monospace; overflow-wrap: anywhere; }
-.thermal-receipt header { display: grid; text-align: center; border-bottom: 1px dashed black; padding-bottom: 2mm; }
-.thermal-receipt header strong { font-size: 13pt; }
-.thermal-receipt dl { margin: 2mm 0; }
-.thermal-receipt dl div { display: flex; justify-content: space-between; gap: 2mm; }
-.thermal-receipt dd { margin: 0; text-align: right; }
+/* Thermal receipt: pure black, solid weights and no hairlines, because a
+   thermal head prints only black dots. The preview frame is an outline so the
+   on-screen size matches the printed size used to measure the page length. */
+.thermal-receipt { box-sizing: border-box; max-width: 100%; margin: 2mm; padding: 2mm 0 4mm; background: white; color: #000; outline: 1px solid #999; outline-offset: 2mm; font: 10pt/1.3 Arial, "Helvetica Neue", Helvetica, sans-serif; overflow-wrap: anywhere; }
+.thermal-receipt.thermal-58 { font-size: 8.5pt; }
+.thermal-receipt header { display: grid; gap: .4mm; text-align: center; padding-bottom: 2mm; }
+.thermal-receipt .thermal-school { font-size: 1.45em; letter-spacing: .02em; }
+.thermal-receipt .thermal-title { margin-top: 1.5mm; font-size: 1.2em; }
+.thermal-receipt .thermal-flag { margin-top: 1mm; padding: .6mm 0; border: .35mm solid #000; font-weight: 700; }
+.thermal-receipt dl { margin: 0; padding: 1.5mm 0; border-top: .35mm dashed #000; display: grid; gap: .5mm; }
+.thermal-receipt dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+.thermal-receipt dt { flex: none; }
+.thermal-receipt dd { margin: 0; text-align: right; font-weight: 700; }
+.thermal-receipt .thermal-strong { font-size: 1.2em; font-weight: 700; }
+.thermal-receipt .thermal-words { margin: 0; padding: 1.5mm 0; border-top: .35mm dashed #000; font-weight: 700; text-align: center; }
+.thermal-receipt .thermal-barcode { display: grid; justify-items: center; gap: .5mm; padding-top: 2mm; border-top: .35mm dashed #000; }
+.thermal-receipt .thermal-barcode .scan-barcode { max-width: 100%; }
+.thermal-receipt .thermal-barcode small { font: inherit; letter-spacing: .1em; }
+.thermal-receipt footer { margin-top: 2mm; text-align: center; font-size: .85em; }
 .receipt-total { border-top: 1px solid currentColor; padding-top: 2mm; font-weight: bold; }
-.thermal-receipt p { margin: 2mm 0; }
 .print-preview-scroll { overflow: auto; padding: 10px; background: #e8e9ed; }
 .class-voucher-page, .class-report-page { box-sizing: border-box; width: 190mm; height: 270mm; background: white; color: black; margin: 0 auto 12px; }
 .class-voucher-page { display: grid; grid-template-rows: 1fr 1fr; }
@@ -135,6 +147,9 @@
 .voucher-document p { margin: 3mm 0; }
 .voucher-document .scan-barcode { width: 80mm; height: 14mm; }
 .voucher-document small { display: block; font-family: monospace; }
+.portal-voucher-code { display: grid; justify-items: start; gap: 4px; margin: 14px 0; }
+.portal-voucher-code .scan-barcode { width: min(100%, 80mm); height: 14mm; }
+.portal-voucher-code small { font-family: monospace; }
 .class-report-page { padding: 3mm; }
 .class-report-page .student-report { display: block; padding: 0; font: 10pt/1.25 Arial, sans-serif; color: black; }
 .class-report-page .student-report-head, .class-report-page .student-report-section { background: white; color: black; border: 1px solid #aaa; padding: 3mm; margin: 0 0 2mm; border-radius: 0; }
@@ -148,16 +163,19 @@
 .print-document-root { display: none; }
 @page school-a4 { size: A4; margin: 10mm; }
 @page school-card { size: 85.6mm 54mm; margin: 0; }
-@page school-receipt80 { size: 80mm 200mm; margin: 3mm; }
-@page school-receipt58 { size: 58mm 200mm; margin: 3mm; }
+/* The page length is replaced with the measured receipt length when printing. */
+@page school-receipt80 { size: 80mm 200mm; margin: 0; }
+@page school-receipt58 { size: 58mm 200mm; margin: 0; }
 @media print {
+  /* A thermal head prints any tint as grey dots, so the page stays white. */
+  html, body.printing-document { background: #fff !important; }
   body.printing-document > * { display: none !important; }
   body.printing-document > .print-document-root { display: block !important; color: black; background: white; page: school-a4; }
   body.print-card > .print-document-root { page: school-card; }
   body.print-receipt80 > .print-document-root { page: school-receipt80; }
   body.print-receipt58 > .print-document-root { page: school-receipt58; }
   .print-document-root .school-id-card { width: 85.6mm; height: 54mm; border: 0; }
-  .print-document-root .thermal-receipt { border: 0; padding: 0; }
+  .print-document-root .thermal-receipt { outline: 0; margin: 0 auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-document-root .class-voucher-page, .print-document-root .class-report-page { margin: 0; break-after: page; }
   .print-document-root .class-voucher-page:last-child, .print-document-root .class-report-page:last-child { break-after: auto; }
   .print-document-root .scan-barcode { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

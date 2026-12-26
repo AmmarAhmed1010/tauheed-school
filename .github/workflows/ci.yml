@@ -52,6 +52,7 @@ jobs:
       - run: npm run check:notices
       - run: npm run check:push
       - run: npm run check:reports
+      - run: npm run check:receipts
       - run: node --test scripts/ci/*.test.mjs
       - run: npm run build
 

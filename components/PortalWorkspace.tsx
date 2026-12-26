@@ -37,6 +37,7 @@ import { Attendance, Badge, Modal } from "./ManagementWorkspace";
 import type { LoginRole } from "./LoginScreen";
 import { WorkspaceCards } from "./WorkspaceNavigation";
 import { SectionBack } from "./PageView";
+import { ScanBarcode } from "./ScanBarcode";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "My classes", icon: BookMarked },
@@ -1466,6 +1467,13 @@ function PortalDetail({
         )}
         {r.kind === "fee" && fee && (
           <>
+            {fee.scanCode && (
+              // The office scans this code to open the voucher at the counter.
+              <div className="portal-voucher-code">
+                <ScanBarcode code={fee.scanCode} />
+                <small>Voucher no. {fee.scanCode}</small>
+              </div>
+            )}
             <h3>Payment history</h3>
             {fee.payments.length ? (
               fee.payments.map((p) => (

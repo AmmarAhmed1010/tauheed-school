@@ -6,10 +6,10 @@ export type SchoolData = {
   branches: { id: string; name: string; address: string; active: boolean }[];
   teachers: { id: string; name: string; subject: string; branchId: string; email: string; phone: string; status: string; note: string }[];
   classes: { id: string; name: string; branchId: string; teacherId: string }[];
-  students: { id: string; name: string; classId: string; roll: string; status: string; guardian: string; phone: string; note: string; email?: string; fatherName?: string }[];
+  students: { id: string; name: string; classId: string; roll: string; status: string; guardian: string; phone: string; note: string; email?: string; fatherName?: string; scanCode?: string }[];
   subjects: { id: string; name: string; classId: string; teacherId: string; books: string }[];
   registers: { id: string; classId: string; date: string; marks: Record<string, Mark> }[];
-  fees: { id: string; studentId: string; month: string; amount: number; payments: { id: string; amount: number; date: string; reference: string }[] }[];
+  fees: { id: string; studentId: string; month: string; amount: number; scanCode?: string; payments: { id: string; amount: number; date: string; reference: string }[] }[];
   expenses: unknown[];
   books: { id: string; title: string; author: string; copies: number; isbn: string }[];
   loans: unknown[];

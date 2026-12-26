@@ -35,7 +35,9 @@ export type FeeSummary = { issued: number; paid: number; balance: number; vouche
 export type RecordCommand = { revision: number; action: RecordAction; input: Record<string, unknown> };
 export type Receipt = { number: string; paymentId: string; feeId: string; voucher: string; studentName: string; className: string; roll: string;
   month: string; amount: number; reference: string; date: string; recordedAt: string; cashier: string; balance: number; otherDues: number;
-  schoolAddress?: string; schoolPhone?: string; schoolEmail?: string };
+  schoolAddress?: string; schoolPhone?: string; schoolEmail?: string;
+  // Saved on receipts from migration 019 onwards.
+  campus?: string; studentCode?: string; fatherName?: string; guardian?: string; feeAmount?: number; paidBefore?: number; dueDate?: string | null };
 export type FeeCollection = { otherDues: number; receipts: Receipt[]; reversals: string[] };
 export type ReportPublication = { term: string; publishedAt: string; publisherName: string };
 export type ReportPublications = { items: ReportPublication[]; canPublish: boolean; classId: string };

@@ -8,6 +8,9 @@ import { RecordPicker } from "./RecordControls";
 import { announceLogin, PhoneField } from "./LoginNotice";
 import { defaultPassword } from "@/lib/phone";
 
+// Printed on the receipt as the payment method, followed by any reference.
+const paymentMethods = ["Cash", "Bank deposit", "Online transfer", "Cheque"];
+
 export function useRecordCommand() {
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -110,8 +113,10 @@ export function PaymentRecordForm({ feeId, balance, revision, onSaved, onReload 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
+    const note = String(values.get("reference") || "").trim();
     const saved = await action.send({ revision, action: "fee.pay", input: {
-      id: feeId, requestId: requestId.current, amount: Number(amount), date: String(values.get("date")), reference: String(values.get("reference")),
+      id: feeId, requestId: requestId.current, amount: Number(amount), date: String(values.get("date")),
+      reference: String(values.get("method")) + (note ? " · " + note : ""),
     } });
     if (saved) onSaved(saved);
   }
@@ -121,7 +126,10 @@ export function PaymentRecordForm({ feeId, balance, revision, onSaved, onReload 
       value={amount} onChange={event => setAmount(event.target.value)} /></label>
     <button type="button" className="secondary" onClick={() => setAmount(String(balance))}>Pay the full balance</button>
     <label className="field">Payment date<input name="date" type="date" defaultValue={today()} max={today()} required /></label>
-    <label className="field">Payment method or receipt reference<input name="reference" maxLength={300} required /></label>
+    <label className="field">Payment method<select name="method" defaultValue="Cash">
+      {paymentMethods.map(method => <option key={method}>{method}</option>)}</select></label>
+    <label className="field">Reference number (optional)<input name="reference" maxLength={200}
+      placeholder="Bank slip, transaction or cheque number" /></label>
     <p className="scope-note">A part payment leaves the remaining balance on this voucher.</p>
   </FormFrame>;
 }

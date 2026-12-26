@@ -131,9 +131,11 @@ export function FeeRecordDialog({ id, onClose, onChanged, scanNext }: { id: stri
             onCancel={() => setReversing(null)} />}
         </div>
         {payment && <PaymentRecordForm key={query.data.revision} feeId={id} balance={balance(fee)} revision={query.data.revision}
-          onReload={reload} onSaved={result => { setPayment(false); setReceipt(result.receipt || null); setMessage("Payment recorded."); query.refresh(); collection.refresh(); onChanged(); }} />}
-        {(receipt ? [receipt, ...(collection.data?.receipts || []).filter(r => r.number !== receipt.number)] : collection.data?.receipts || [])
-          .map(item => <PaymentReceipt key={item.number} receipt={item} />)}
+          onReload={reload} onSaved={result => { setPayment(false); setReceipt(result.receipt || null);
+            setMessage(result.receipt ? "Payment recorded. The receipt is ready to print." : "Payment recorded."); query.refresh(); collection.refresh(); onChanged(); }} />}
+        {(receipt ? [receipt, ...(collection.data?.receipts || []).filter(r => r.number !== receipt.number).reverse()] : [...collection.data?.receipts || []].reverse())
+          .map(item => <PaymentReceipt key={item.number} receipt={item} fresh={item.number === receipt?.number} autoPrint={item.number === receipt?.number}
+            reversed={(collection.data?.reversals || []).includes(item.paymentId)} />)}
         <StudentReportView id={query.data.student.id} role="Management" />
         {printing && <PrintDocument onDone={() => setPrinting(false)}>
           <VoucherDocument fee={fee} student={query.data.student} className={query.data.className} />
