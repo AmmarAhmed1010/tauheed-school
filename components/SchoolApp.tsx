@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { GraduationCap } from "lucide-react";
 import { LoginScreen, validRole, type LoginRole } from "./LoginScreen";
 import { clearHosted, loadHosted, refreshHosted } from "@/lib/hosted-client";
-import { landingSection } from "./OnDemandWorkspace";
 import { LoginNoticeHost } from "./LoginNotice";
 
 type Account = { role: LoginRole; person_id: string | null; student_ids?: string[]; name?: string };
@@ -46,10 +45,9 @@ export function SchoolApp() {
     else { clearHosted(); await loadWorkspace(); }
     setAccount(a);
     const prefix = window.location.hash.slice(1).split("/")[0];
-    // IT has no dashboard, so each role lands on its own first section.
+    // Each role lands on its home cards.
     if (prefix !== a.role.toLowerCase())
-      window.location.hash = `${a.role.toLowerCase()}/${landingSection(a.role === "Parent" ? "Management" : a.role)
-        .toLowerCase().replaceAll(" ", "-")}`;
+      window.location.hash = `${a.role.toLowerCase()}/dashboard`;
   }
   useEffect(() => {
     let active = true;

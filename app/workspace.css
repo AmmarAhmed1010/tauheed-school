@@ -66,23 +66,6 @@
   .management .primary:hover, .parent-workspace .primary:hover, .management-dialog .primary:hover { background: var(--school-deep); border-color: var(--school-deep); }
   .management .secondary:hover, .parent-workspace .secondary:hover, .management-dialog .secondary:hover { background: var(--school-soft); }
 
-  .workspace-nav { background: white; border-bottom: 1px solid var(--school-line); position: relative; z-index: 20; }
-  .workspace-nav-inner { display: flex; align-items: stretch; gap: 8px; max-width: 1200px; margin: auto; padding: 10px 32px; }
-  .workspace-nav-inner > button, .workspace-more > button:first-child {
-    display: flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 18px; min-height: 50px;
-    border: 0; border-radius: 14px; background: transparent; color: var(--school-muted); font-size: 14px; font-weight: 650;
-  }
-  .workspace-nav button[aria-current="page"], .workspace-nav button.is-current, .workspace-nav button:hover { color: var(--school-primary); background: var(--school-soft); }
-  .workspace-more { position: relative; margin-left: auto; }
-  .workspace-menu-dismiss { position: fixed; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; z-index: 21; cursor: default; }
-  .workspace-nav .workspace-menu-dismiss:hover { background: transparent; }
-  .workspace-more-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 22; width: 300px; max-width: calc(100vw - 24px);
-    max-height: min(65vh, 560px); overflow-y: auto; background: white; border: 1px solid var(--school-line); border-radius: 20px; padding: 12px;
-    box-shadow: 0 12px 36px #1835321a; }
-  .workspace-more-panel > strong { display: block; font-size: 15px; padding: 10px; }
-  .workspace-more-panel > button { display: flex; align-items: center; width: 100%; gap: 12px; border: 0; border-radius: 12px;
-    background: white; padding: 14px 12px; min-height: 52px; text-align: left; color: var(--school-ink); font-size: 15px; }
-  .workspace-more-panel > button > svg:last-child { margin-left: auto; }
   .workspace-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; overflow: hidden;
     background: var(--school-deep); border-radius: 24px; color: white; padding: 28px 32px; margin-bottom: 32px; }
   .workspace-hero > div > span { color: #d2eee4; font-size: 14px; }
@@ -239,8 +222,6 @@
 @media screen and (max-width: 900px) {
   .workspace-card-grid, .sv-directory-grid, .sv-fee-grid, .sv-task-grid, .sv-notice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .management .content, .parent-body { padding: 24px; }
-  .workspace-nav-inner { padding: 10px 24px; gap: 4px; }
-  .workspace-nav-inner > button, .workspace-more > button:first-child { padding: 10px 12px; }
   .workspace-overview { gap: 12px; }
   .workspace-overview article { padding: 18px 14px; }
   .parent-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -254,10 +235,6 @@
   .management-brand b { font-size: 17px; }
   .management .icon { min-width: 42px; height: 42px; }
   .management-campus select { max-width: 140px; }
-  .workspace-nav-inner { padding: 6px 8px; gap: 0; }
-  .workspace-nav-inner > button, .workspace-more > button:first-child { flex-direction: column; flex: 1; gap: 4px; min-height: 64px; padding: 8px 4px; border-radius: 12px; font-size: 11px; }
-  .workspace-more { flex: 1; margin-left: 0; }
-  .workspace-more > button:first-child { width: 100%; }
   .workspace-hero { padding: 22px; border-radius: 22px; margin-bottom: 26px; }
   .workspace-hero h2 { font-size: 26px; }
   .workspace-hero p { font-size: 14px; }
@@ -293,7 +270,7 @@
   .parent-tabs button { padding: 16px; min-height: 72px; }
 }
 
-@media print { .workspace-nav, .workspace-sections, .workspace-extra, .workspace-hero { display: none !important; } }
+@media print { .workspace-sections, .workspace-extra, .workspace-hero { display: none !important; } }
 
 .workspace-desktop-name { display: none; }
 .workspace-name-action { border: 0; background: transparent; padding: 4px; cursor: pointer; text-decoration: underline; }

@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import * as M from "@/lib/management";
 import { SchoolRecords, ExpenseChart } from "./SchoolVisuals";
-import { sectionLabel, WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
+import { sectionLabel, WorkspaceCards } from "./WorkspaceNavigation";
 import { ClassDetail } from "./SchoolDetails";
 import { bookCover } from "@/lib/library-catalog";
 import { roleLabel, type LoginRole } from "./LoginScreen";
@@ -551,9 +551,6 @@ export function ManagementWorkspace({
             </button>
           </div>
         </header>
-        <WorkspaceNavigation sections={rolePages} current={page} onNavigate={go}
-          primary={role === "IT" ? ["Dashboard", "Teachers", "Students", "Attendance", "Approval center"]
-            : ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]} />
         </>}
         <div className="content">
           {page === "Dashboard" && <h1 className="sr-only">Home</h1>}

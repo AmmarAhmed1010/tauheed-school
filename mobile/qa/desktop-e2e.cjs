@@ -67,21 +67,21 @@ async function main() {
     await fill("#school-email", role.toLowerCase() + "@qa.invalid");
     await fill("input[type=password]", "QaSchool123456!");
     await click("Sign in");
-    await waitFor("!!document.querySelector('.workspace-nav')");
+    await waitFor("!!document.querySelector('.topbar, .parent-header')");
   }
   async function logout() {
     if (await evaluate("!!document.querySelector('[aria-label=\"Sign out\"]')")) await clickSelector('[aria-label="Sign out"]');
     else await click("Sign out");
     await waitFor("!!document.querySelector('input[type=password]')");
   }
-  // Sections are in the top bar, or under More when they do not fit.
+  // Sections open from the home cards; Back returns to them.
   async function section(label) {
-    const expression = "[...document.querySelectorAll('.workspace-nav button')].find(e=>e.textContent.trim()===" + JSON.stringify(label) + ")";
-    if (!(await evaluate("!!(" + expression + ")"))) {
-      await evaluate("[...document.querySelectorAll('.workspace-nav button')].find(e=>e.textContent.trim()==='More').click()");
-      await waitFor("!!(" + expression + ")");
+    const card = "[...document.querySelectorAll('.workspace-card')].find(e=>e.querySelector('strong')?.textContent.trim()===" + JSON.stringify(label) + ")";
+    if (!(await evaluate("!!(" + card + ")"))) {
+      await evaluate("([...document.querySelectorAll('button')].find(e=>/^Back to (home|overview)$/.test(e.textContent.trim()))||document.querySelector('[aria-label=\"Go to home\"]')).click()");
+      await waitFor("!!(" + card + ")");
     }
-    await evaluate("(" + expression + ").click()");
+    await evaluate("(" + card + ").click()");
     await sleep(650);
     await waitFor("!document.querySelector('[role=alert]')");
   }

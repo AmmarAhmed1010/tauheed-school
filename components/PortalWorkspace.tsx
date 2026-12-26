@@ -35,7 +35,8 @@ import {
 } from "./SchoolVisuals";
 import { Attendance, Badge, Modal } from "./ManagementWorkspace";
 import type { LoginRole } from "./LoginScreen";
-import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
+import { WorkspaceCards } from "./WorkspaceNavigation";
+import { SectionBack } from "./PageView";
 const teacherPages = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "My classes", icon: BookMarked },
@@ -645,12 +646,10 @@ export function PortalWorkspace({
             <button className="icon" aria-label="Sign out" onClick={onLogout}><LogOut size={21} /></button>
           </div>
         </header>
-        <WorkspaceNavigation sections={menu} primary={role === "Teacher"
-          ? ["Dashboard", "My classes", "Attendance", "Homework"]
-          : ["Dashboard", "Timetable", "Homework", "Attendance"]} current={page} onNavigate={go} />
         </>}
         <div className="content">
           {page === "Dashboard" && <h1 className="sr-only">Home</h1>}
+          {page !== "Dashboard" && !embedded && <SectionBack onBack={() => go("Dashboard")} />}
           {page !== "Dashboard" && !(page === "My classes" && selected) && (
             <>
               <div className="pagehead">

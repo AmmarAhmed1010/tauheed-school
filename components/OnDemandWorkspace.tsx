@@ -6,7 +6,7 @@ import { useRecordQuery } from "@/lib/records-client";
 import { loadHosted } from "@/lib/hosted-client";
 import { dateLabel, today } from "@/lib/management";
 import type { Bootstrap, RecordRole } from "@/lib/school-records-types";
-import { sectionLabel, WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
+import { sectionLabel, WorkspaceCards } from "./WorkspaceNavigation";
 import { RecordDirectory, emptyDirectory, type DirectoryKind, type DirectoryState } from "./RecordDirectory";
 import { RecordFeedback } from "./RecordControls";
 import { SignedInName } from "./SignedInName";
@@ -41,12 +41,10 @@ const teacherSections = [
   { name: "Notice board", icon: Bell }, { name: "My profile", icon: Users },
   { name: "Reports", icon: Users }, { name: "Books", icon: Library }, { name: "Request management", icon: ShieldCheck },
 ];
-// IT has no dashboard, so its landing page is the first of its tabs rather than
-// role/dashboard. Student remarks is where IT enters teachers' remarks class by
-// class on a tablet.
-export const itSectionNames = ["Teachers", "Students", "Attendance", "Student remarks", "Approval center"];
-const itSections = itSectionNames.map(name => managementSections.find(section => section.name === name) || { name, icon: NotebookPen });
-export const landingSection = (role: RecordRole) => role === "IT" ? itSectionNames[0] : "Dashboard";
+// IT's home has a card for each of its sections. Student remarks is where IT
+// enters teachers' remarks class by class on a tablet.
+const itSectionNames = ["Teachers", "Students", "Attendance", "Student remarks", "Approval center"];
+const itSections = ["Dashboard", ...itSectionNames].map(name => managementSections.find(section => section.name === name) || { name, icon: NotebookPen });
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
 // Pages served by the records API. Everything else falls through to the legacy
 // whole-workspace screens.
@@ -59,10 +57,10 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   const sections = role === "Teacher" ? teacherSections : role === "IT" ? itSections : managementSections;
   const sectionsKey = sections.map(section => section.name).join("|");
   const [page, setPage] = useState(() => {
-    if (typeof window === "undefined") return landingSection(role);
+    if (typeof window === "undefined") return "Dashboard";
     const [prefix, path] = window.location.hash.slice(1).split("?")[0].split("/");
     return (prefix === role.toLowerCase() && sections.find(section => slug(section.name) === path)?.name)
-      || landingSection(role);
+      || "Dashboard";
   });
   const [initialRecordId, setInitialRecordId] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.hash.split("?")[1]).get("record") || "");
@@ -120,6 +118,9 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
     : role === "IT" ? itSectionNames
       : ["My classes", "My students", "Student reports", "Attendance", "Homework", "Leave requests", "Calendar", "Notice board", "My profile"];
   const main = mainNames.flatMap(name => sections.filter(section => section.name === name));
+  // Sections without a main card still get one, under More tools, so every
+  // section is reachable from home.
+  const extra = sections.filter(section => section.name !== "Dashboard" && !mainNames.includes(section.name));
   return <div className="shell management records-workspace">
     <a className="management-skip" href="#records-main">Skip to content</a>
     <main className="main" id="records-main">
@@ -133,10 +134,8 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
         <button type="button" className="icon" aria-label="Account settings" onClick={() => { if (canLeave()) onSettings(); }}><Settings size={20} /></button>
         <button type="button" className="icon" aria-label="Sign out" onClick={() => { if (canLeave()) { dirty.current = false; onLogout(); } }}><LogOut size={20} /></button>
       </div></header>
-      <WorkspaceNavigation sections={sections} primary={role === "Management" ? ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]
-        : role === "IT" ? itSectionNames : ["Dashboard", "My classes", "Attendance", "Homework"]} current={page} onNavigate={navigate} />
       <div id="page-slot" />
-      {page !== "Dashboard" && role !== "IT" && <div className="section-back-row"><SectionBack onBack={() => navigate("Dashboard")} /></div>}
+      {page !== "Dashboard" && <div className="section-back-row"><SectionBack onBack={() => navigate("Dashboard")} /></div>}
       {!primary ? <RecordFeedback loading={!bootstrap.data && bootstrap.loading} error={!bootstrap.data ? bootstrap.error : ""} onRetry={bootstrap.refresh}>
         {bootstrap.data && <LegacySection role={role} personId={personId} displayName={displayName} revision={bootstrap.data.revision}
           onSettings={onSettings} onLogout={onLogout} />}
@@ -150,7 +149,8 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
             {!signedInName && <button type="button" onClick={() => { if (canLeave()) onSettings(); }}>Set your name</button>}
           </div><GraduationCap size={118} strokeWidth={1.1} aria-hidden="true" /></section>
           <DashboardNotifications key={`${data.revision}:${refreshCount}`} role={role} pending={data.summary.pending} onNavigate={navigate} />
-          <WorkspaceCards sections={main} onNavigate={navigate} />
+          <WorkspaceCards sections={main} onNavigate={navigate} title={role === "Teacher" ? "Your sections" : "School sections"} />
+          {!!extra.length && <WorkspaceCards sections={extra} onNavigate={navigate} title="More tools" />}
           <section className="workspace-overview" aria-label="School summary">
             <article><GraduationCap size={24} /><div><strong>{data.summary.students}</strong><span>Active students</span></div></article>
             <article><BookMarked size={24} /><div><strong>{data.summary.classes}</strong><span>Classes</span></div></article>

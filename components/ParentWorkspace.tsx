@@ -10,7 +10,7 @@ import { RecordFeedback } from "./RecordControls";
 import { hostedSnapshot, saveHosted } from "@/lib/hosted-client";
 import * as M from "@/lib/management";
 import { ensureAcademic, type SchoolData } from "@/lib/academic";
-import { WorkspaceCards, WorkspaceNavigation } from "./WorkspaceNavigation";
+import { WorkspaceCards } from "./WorkspaceNavigation";
 import { DashboardNotifications } from "./DashboardNotifications";
 import { SectionBack } from "./PageView";
 import { TimetableGrid } from "./TimetableGrid";
@@ -78,8 +78,6 @@ export function ParentWorkspace({ onSettings, onLogout, displayName }: {
     <header className="parent-header"><div><GraduationCap size={26} /><strong>Tauheed School</strong><span>{displayName || "Name not set"} · Parent portal</span></div>
       <div>{onSettings && <button className="secondary" onClick={onSettings}><Settings size={16} /> Settings</button>}
       <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sign out</button></div></header>
-    <WorkspaceNavigation sections={parentSections} primary={["Overview", "Attendance", "Homework", "Timetable"]}
-      current={tab} onNavigate={name => { setTab(name as Tab); setError(""); }} />
     <div id="page-slot" />
     <div className="parent-body">
       {tab !== "Overview" && <SectionBack label="Back to overview" onBack={() => { setTab("Overview"); setError(""); window.scrollTo({ top: 0 }); }} />}

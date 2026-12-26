@@ -123,8 +123,8 @@
 /* Full-page record views. While one is open, the section underneath is hidden
    (and kept, so Back returns to it as it was). */
 @media screen {
-  .main:has(> #page-slot > .page-view) > :not(.topbar):not(.workspace-nav):not(#page-slot),
-  .parent-workspace:has(> #page-slot > .page-view) > :not(.parent-header):not(.workspace-nav):not(#page-slot),
+  .main:has(> #page-slot > .page-view) > :not(.topbar):not(#page-slot),
+  .parent-workspace:has(> #page-slot > .page-view) > :not(.parent-header):not(#page-slot),
   body:has(> .page-view-floating) > :not(.page-view):not(script) { display: none !important; }
   #page-slot:empty { display: none; }
   #page-slot > .page-view:not(:last-child) { display: none; }
