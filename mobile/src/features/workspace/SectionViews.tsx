@@ -15,6 +15,7 @@ export const sectionTitles: Record<Section, string> = {
   notifications: "Notices", homework: "Homework", exams: "Exams", results: "Results",
   reports: "Student reports",
   leave: "Leave requests", timetable: "Timetable", profile: "My profile", accounts: "Accounts",
+  remarks: "Student remarks",
 };
 export const sectionIcons: Record<Section, IconName> = {
   overview: "person-outline", fees: "wallet-outline", calendar: "calendar-outline",
@@ -22,12 +23,12 @@ export const sectionIcons: Record<Section, IconName> = {
   attendance: "checkmark-done-outline", approvals: "shield-checkmark-outline",
   notifications: "megaphone-outline", homework: "book-outline", exams: "document-text-outline",
   results: "ribbon-outline", leave: "calendar-outline", timetable: "time-outline", profile: "person-circle-outline",
-  reports: "document-text-outline", accounts: "key-outline",
+  reports: "document-text-outline", accounts: "key-outline", remarks: "create-outline",
 };
 const tintIndex: Record<Section, number> = {
   overview: 0, fees: 0, calendar: 2, teachers: 1, students: 1, classes: 1, attendance: 0,
   approvals: 2, notifications: 2, homework: 1, exams: 3, results: 0, leave: 3, timetable: 2, profile: 0,
-  reports: 0, accounts: 2,
+  reports: 0, accounts: 2, remarks: 1,
 };
 export function SectionIntro({ section, title }: { section: Section; title?: string }) {
   return <View style={v.intro}>
@@ -54,6 +55,7 @@ export const listTitles: Record<Section, string> = {
   homework: "Assignments", exams: "Exam schedule", results: "Published results",
   reports: "Student reports",
   leave: "Leave requests", timetable: "Scheduled lessons", profile: "Contact details", accounts: "School logins",
+  remarks: "Classes",
 };
 function DateTile({ date }: { date: string }) {
   const [, month, day] = date.split("-").map(Number);

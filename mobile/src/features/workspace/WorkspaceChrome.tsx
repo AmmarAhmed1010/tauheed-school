@@ -37,6 +37,7 @@ export const descriptions: Record<Section, string> = {
   timetable: "View scheduled lessons and rooms.",
   profile: "View and update your contact details.",
   accounts: "Find any login: the mobile number and password to pass on.",
+  remarks: "Tap the class you are in, then enter each teacher's remarks for the whole class.",
 };
 export function WorkspaceHeader({ account, onAccount }: { account: Account; onAccount: () => void }) {
   return <View style={c.header}>

@@ -64,6 +64,6 @@ export function rowsFor(section: Section, d: SchoolData, profileId?: string): Ro
     });
     case "timetable": return d.academic.lessons.map(l => ({ id: l.id, title: l.subject,
       subtitle: classroom(l.classId) + " · " + l.start + " – " + l.end, detail: (days[l.weekday] || "Day") + " · " + l.room }));
-    case "accounts": return [];
+    case "accounts": case "remarks": return [];
   }
 }

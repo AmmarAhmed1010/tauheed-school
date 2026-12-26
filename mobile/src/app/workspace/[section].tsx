@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,6 +18,7 @@ import { ChildPicker, WorkspaceHeader, WorkspaceNav } from "../../features/works
 import { DayTimetable, EmptyRecords, FamilyFeed, FeeSummary, listTitles, ParentOverview, RecordDetails, RecordRow, SectionIntro, SectionStats, TodayLessons, viewStyles } from "../../features/workspace/SectionViews";
 import { AccountsView } from "../../features/workspace/AccountsView";
 import { StudentReport } from "../../features/workspace/StudentReport";
+import { confirmDiscard, RemarksView } from "../../features/workspace/RemarksView";
 
 export default function Workspace() {
   const school = useSchool();
@@ -30,6 +31,9 @@ export default function Workspace() {
   const [action, setAction] = useState<Action | null>(null);
   const [target, setTarget] = useState<string | undefined>();
   const [refreshing, setRefreshing] = useState(false);
+  // Student remarks reports unsaved entries so switching section asks first.
+  const remarksDirty = useRef(false);
+  const setRemarksDirty = useCallback((dirty: boolean) => { remarksDirty.current = dirty; }, []);
   if (!school.ready) return <View style={[s.page, { justifyContent: "center", alignItems: "center" }]}>
     <ActivityIndicator color={C.primary} size="large" /></View>;
   if (!school.account || !school.snapshot) return <Redirect href="/" />;
@@ -53,6 +57,10 @@ export default function Workspace() {
   const rows = allRows.filter(r => (r.title + " " + r.subtitle + " " + (r.status || "")).toLowerCase().includes(search.trim().toLowerCase()));
   function navigate(next: Section) {
     if (next === section) { list.current?.scrollToOffset({ offset: 0, animated: true }); return; }
+    if (remarksDirty.current) {
+      confirmDiscard("Discard unsaved remarks and leave this page?", () => { remarksDirty.current = false; navigate(next); });
+      return;
+    }
     setSearch(""); setSelected(null); setAction(null); setReportId("");
     router.replace({ pathname: "/workspace/[section]", params: { section: next, ...(activeChild ? { child: activeChild.id } : {}) } });
   }
@@ -83,7 +91,7 @@ export default function Workspace() {
     profile: "Update contact details" };
   const home = firstSection(account.role);
   // Sections without a list of their own draw everything in the header.
-  const custom = section === "overview" || section === "accounts" || section === "timetable";
+  const custom = section === "overview" || section === "accounts" || section === "remarks" || section === "timetable";
   const listHeader = <View style={w.headerContent}>
     {section !== home && <BackRow label={account.role === "Parent" ? "Back to overview" : "Back to home"} onPress={() => navigate(home)} />}
     <SectionIntro section={section} title={account.role === "Teacher" && section === "classes" ? "My classes" :
@@ -95,7 +103,7 @@ export default function Workspace() {
     </View>}
     {!!school.error && !action && <Text accessibilityRole="alert" style={s.error}>{school.error}</Text>}
     {section === "overview" ? <ParentOverview child={activeChild} data={visible} navigate={navigate} /> :
-      section === "accounts" ? <AccountsView /> : <>
+      section === "accounts" ? <AccountsView /> : section === "remarks" ? <RemarksView onDirtyChange={setRemarksDirty} /> : <>
       {section === "fees" && <FeeSummary data={visible} />}
       {account.role !== "Parent" && <SectionStats section={section} data={visible}
         teacherId={account.role === "Teacher" ? account.person_id || undefined : undefined} />}

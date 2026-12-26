@@ -179,12 +179,32 @@
   .remarks-save { position: sticky; bottom: var(--space-4); z-index: 5; display: flex; align-items: center; gap: var(--space-3);
     padding: var(--space-3) var(--space-4); background: white; border: 1px solid var(--school-line); border-radius: 16px; box-shadow: 0 10px 30px #1835321f; }
   .remarks-save > span { flex: 1; color: var(--school-muted); font-weight: 600; }
+  /* IT checklist: every set of remarks a class needs, whom to ask, progress */
+  .remarks-checklist-title { margin: 0; color: var(--school-ink); font-size: 20px; }
+  .remarks-checklist { display: grid; gap: var(--space-3); }
+  .remarks-checklist-note { margin: 0; font-size: 15px; }
+  .remarks-check { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 72px; padding: var(--space-4) var(--space-5);
+    text-align: left; font: inherit; color: inherit; background: white; border: 1px solid var(--school-line); border-radius: 16px; cursor: pointer; }
+  .remarks-check:hover:not(:disabled) { border-color: var(--school-primary); }
+  .remarks-check:disabled { cursor: default; opacity: .6; }
+  .remarks-check-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; color: var(--school-primary); background: #eef6f3; }
+  .remarks-check.is-done .remarks-check-icon { color: white; background: var(--school-primary); }
+  .remarks-check-copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .remarks-check-copy strong { color: var(--school-ink); font-size: 16px; }
+  .remarks-check-copy small { color: var(--school-muted); font-size: 13px; }
+  .remarks-check-count { color: var(--school-muted); font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .remarks-check.is-done .remarks-check-count { color: var(--school-primary); }
+  .remarks-entry-head { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+  .remarks-entry-head > button { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .remarks-entry-head h2 + .scope-note { margin: 2px 0 0; }
 }
 @media screen and (max-width: 700px) {
   .remarks-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .remarks-comment { grid-column: auto; }
   .remarks-save { flex-wrap: wrap; }
   .remarks-save > span { flex-basis: 100%; }
+  .remarks-check { flex-wrap: wrap; padding: var(--space-4); }
+  .remarks-check-count { order: 3; flex-basis: 100%; padding-left: 60px; }
 }
 
 /* Timetable grid */

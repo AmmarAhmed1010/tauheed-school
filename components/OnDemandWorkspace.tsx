@@ -1,7 +1,7 @@
 "use client";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BookMarked, BookOpen, CalendarDays, ClipboardCheck, FileText, GraduationCap,
-  Home, KeyRound, Library, LogOut, RefreshCw, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
+  Home, KeyRound, Library, LogOut, NotebookPen, RefreshCw, Settings, ShieldCheck, Users, Wallet } from "lucide-react";
 import { useRecordQuery } from "@/lib/records-client";
 import { loadHosted } from "@/lib/hosted-client";
 import { dateLabel, today } from "@/lib/management";
@@ -13,6 +13,7 @@ import { SignedInName } from "./SignedInName";
 import { DashboardNotifications } from "./DashboardNotifications";
 import { AttendanceWorkspace } from "./AttendanceWorkspace";
 import { StudentReportsWorkspace } from "./StudentReports";
+import { StudentRemarksWorkspace } from "./StudentRemarksWorkspace";
 import { NoticeBoardWorkspace } from "./NoticeBoard";
 import { ScanWorkspace } from "./ScanWorkspace";
 import { AccountsWorkspace } from "./AccountsWorkspace";
@@ -40,21 +41,22 @@ const teacherSections = [
   { name: "Notice board", icon: Bell }, { name: "My profile", icon: Users },
   { name: "Reports", icon: Users }, { name: "Books", icon: Library }, { name: "Request management", icon: ShieldCheck },
 ];
-// IT has exactly four tabs and no dashboard, so its landing page is the first of
-// them rather than role/dashboard.
-export const itSectionNames = ["Teachers", "Students", "Attendance", "Approval center"];
+// IT has no dashboard, so its landing page is the first of its tabs rather than
+// role/dashboard. Student remarks is where IT enters teachers' remarks class by
+// class on a tablet.
+export const itSectionNames = ["Teachers", "Students", "Attendance", "Student remarks", "Approval center"];
+const itSections = itSectionNames.map(name => managementSections.find(section => section.name === name) || { name, icon: NotebookPen });
 export const landingSection = (role: RecordRole) => role === "IT" ? itSectionNames[0] : "Dashboard";
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
 // Pages served by the records API. Everything else falls through to the legacy
 // whole-workspace screens.
-const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Scan records", "Notice board", "Accounts"]);
+const primaryPages = new Set(["Dashboard", "Fee collection", "Students", "Classes", "My students", "My classes", "Attendance", "Student reports", "Student remarks", "Scan records", "Notice board", "Accounts"]);
 const roleName = (role: RecordRole) => role === "Management" ? "School Admin" : role;
 
 export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displayName }: {
   role: RecordRole; personId: string | null; onSettings: () => void; onLogout: () => void; displayName?: string;
 }) {
-  const sections = role === "Teacher" ? teacherSections : role === "IT"
-    ? managementSections.filter(section => itSectionNames.includes(section.name)) : managementSections;
+  const sections = role === "Teacher" ? teacherSections : role === "IT" ? itSections : managementSections;
   const sectionsKey = sections.map(section => section.name).join("|");
   const [page, setPage] = useState(() => {
     if (typeof window === "undefined") return landingSection(role);
@@ -69,8 +71,10 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   const [refreshCount, setRefreshCount] = useState(0);
   const dirty = useRef(false);
   const lastHash = useRef("");
-  const setDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
-  const canLeave = useCallback(() => !dirty.current || window.confirm("Discard unsaved attendance marks and leave this register?"), []);
+  const leaveMessage = useRef("");
+  const setDirty = useCallback((value: boolean) => { dirty.current = value; leaveMessage.current = "Discard unsaved attendance marks and leave this register?"; }, []);
+  const setRemarksDirty = useCallback((value: boolean) => { dirty.current = value; leaveMessage.current = "Discard unsaved remarks and leave this page?"; }, []);
+  const canLeave = useCallback(() => !dirty.current || window.confirm(leaveMessage.current), []);
   useEffect(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData) return;
@@ -113,7 +117,7 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
   const signedInName = displayName || (role === "Teacher" ? data?.personName || undefined : undefined);
   const kind: DirectoryKind | null = ["Students", "My students"].includes(page) ? "students" : ["Classes", "My classes"].includes(page) ? "classes" : page === "Fee collection" ? "fees" : null;
   const mainNames = role === "Management" ? ["Fee collection", "Calendar", "Teachers", "Students", "Classes", "Attendance", "Approval center", "Notice board", "Student reports", "Accounts"]
-    : role === "IT" ? ["Teachers", "Students", "Attendance", "Approval center"]
+    : role === "IT" ? itSectionNames
       : ["My classes", "My students", "Student reports", "Attendance", "Homework", "Leave requests", "Calendar", "Notice board", "My profile"];
   const main = mainNames.flatMap(name => sections.filter(section => section.name === name));
   return <div className="shell management records-workspace">
@@ -130,9 +134,9 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
         <button type="button" className="icon" aria-label="Sign out" onClick={() => { if (canLeave()) { dirty.current = false; onLogout(); } }}><LogOut size={20} /></button>
       </div></header>
       <WorkspaceNavigation sections={sections} primary={role === "Management" ? ["Dashboard", "Fee collection", "Attendance", "Students", "Classes"]
-        : role === "IT" ? ["Dashboard", "Students", "Attendance", "Teachers"] : ["Dashboard", "My classes", "Attendance", "Homework"]} current={page} onNavigate={navigate} />
+        : role === "IT" ? itSectionNames : ["Dashboard", "My classes", "Attendance", "Homework"]} current={page} onNavigate={navigate} />
       <div id="page-slot" />
-      {page !== "Dashboard" && <div className="section-back-row"><SectionBack onBack={() => navigate("Dashboard")} /></div>}
+      {page !== "Dashboard" && role !== "IT" && <div className="section-back-row"><SectionBack onBack={() => navigate("Dashboard")} /></div>}
       {!primary ? <RecordFeedback loading={!bootstrap.data && bootstrap.loading} error={!bootstrap.data ? bootstrap.error : ""} onRetry={bootstrap.refresh}>
         {bootstrap.data && <LegacySection role={role} personId={personId} displayName={displayName} revision={bootstrap.data.revision}
           onSettings={onSettings} onLogout={onLogout} />}
@@ -153,6 +157,7 @@ export function OnDemandWorkspace({ role, personId, onSettings, onLogout, displa
             <article><ClipboardCheck size={24} /><div><strong>{data.summary.registers} / {data.summary.classes}</strong><span>Registers saved today</span></div></article>
           </section>
         </> : page === "Scan records" ? <ScanWorkspace role={role} onChanged={bootstrap.refresh} /> : page === "Student reports" ? <StudentReportsWorkspace role={role} />
+          : page === "Student remarks" ? <StudentRemarksWorkspace onDirtyChange={setRemarksDirty} />
           : page === "Notice board" ? <NoticeBoardWorkspace role={role} /> : page === "Accounts" ? <AccountsWorkspace /> : kind ? <RecordDirectory key={kind} kind={kind} role={role} bootstrap={data} campus={campus} state={views[kind]}
           onState={next => setViews(previous => ({ ...previous, [kind]: next }))} onChanged={bootstrap.refresh}
           initialRecordId={initialRecordId} />

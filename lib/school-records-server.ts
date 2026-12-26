@@ -72,8 +72,9 @@ export async function queryRecords(account: Account, kind: RecordKind, params: R
     if (account.role !== "Management") throw new RecordServiceError("School management access required.", 403);
     return procedure("school_notice_audience", { p_school: "main", p_role: account.role, p_notice: params.id || "" });
   }
+  // IT opens reports to enter remarks for the teachers; it cannot publish.
   if (kind === "student-report") {
-    if (!["Management", "Teacher"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
+    if (!["Management", "Teacher", "IT"].includes(account.role)) throw new RecordServiceError("Report access required.", 403);
     return procedure("school_student_report", { ...identity(account), p_student: params.id || "" });
   }
   if (["report-publications", "published-report"].includes(kind) && !["Management", "Teacher"].includes(account.role))
@@ -89,7 +90,7 @@ export async function queryRecords(account: Account, kind: RecordKind, params: R
 export async function writeRecords(account: Account, actor: string, command: RecordCommand) {
   const who = identity(account);
   if (command.action === "report.save") {
-    if (account.role !== "Teacher") throw new RecordServiceError("Teacher access required.", 403);
+    if (!["Teacher", "IT"].includes(account.role)) throw new RecordServiceError("Teacher or IT access required.", 403);
     return procedure("school_save_student_report", { ...who, p_actor: actor, p_version: command.revision, p_input: command.input });
   }
   // The class teacher may publish their own class, so the database decides this

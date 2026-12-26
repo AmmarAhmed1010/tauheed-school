@@ -19,6 +19,7 @@ const descriptions: Record<string, string> = {
   Homework: "Assignments, marks and feedback", "Exam management": "Exams and subject marks",
   "Result cards": "Published results and report cards", "Leave requests": "Your requests and decisions",
   "Student reports": "Student attendance and teacher remarks",
+  "Student remarks": "Enter teachers' remarks class by class",
   Accounts: "Parent, teacher and staff logins",
   "My profile": "Your details and contact information", Library: "Books, loans and returns",
   Books: "School books and reading lists",

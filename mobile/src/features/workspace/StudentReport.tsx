@@ -115,7 +115,7 @@ function Editor({ section, item, studentId, onCancel, onReload, onSaved, save }:
   </View>;
 }
 
-function RatingPicker({ label, value, onChange }: { label: string; value: ReportRating | ""; onChange: (value: ReportRating | "") => void }) {
+export function RatingPicker({ label, value, onChange }: { label: string; value: ReportRating | ""; onChange: (value: ReportRating | "") => void }) {
   return <View style={{ gap: 7 }}><Text style={s.label}>{label}</Text><View style={v.choices}>
     {["", ...ratings].map(option => <Pressable key={option || "none"} accessibilityRole="button"
       accessibilityState={{ selected: value === option }} onPress={() => onChange(option as ReportRating | "")}

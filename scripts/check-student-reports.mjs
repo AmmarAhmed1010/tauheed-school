@@ -11,7 +11,7 @@ try {
   assert.deepEqual(mobileReport.classRatingAreas, classRatingAreas);
   await db.exec("create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key);");
   for (const file of ["202612190001_school.sql", "202612200001_parent_roles.sql", "202612200002_master_schema.sql",
-    "202612200003_master_functions.sql", "202612200004_on_demand_records.sql", "202612200005_single_school.sql", "202612200006_student_reports.sql"])
+    "202612200003_master_functions.sql", "202612200004_on_demand_records.sql", "202612200005_single_school.sql", "202612200006_student_reports.sql", "202612260018_it_student_remarks.sql"])
     await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
   await db.exec(`
     insert into school_workspaces(id) values ('main');
@@ -19,9 +19,10 @@ try {
     insert into school_teachers(school_id,id,sort_index,name,branch_id,status) values
       ('main','ct',0,'Class teacher','b','Active'),('main','math',0,'Math teacher','b','Active'),('main','other',0,'Other teacher','b','Active');
     insert into school_classes(school_id,id,sort_index,name,branch_id,teacher_id) values
-      ('main','c',0,'Class 1','b','ct'),('main','c2',0,'Class 2','b','other');
+      ('main','c',0,'Class 1','b','ct'),('main','c2',0,'Class 2','b','other'),('main','c3',0,'Class 3','b',null);
     insert into school_students(school_id,id,sort_index,name,class_id,roll,status) values
-      ('main','s',0,'Hammad','c','1','Active'),('main','s2',0,'Ali','c2','1','Active');
+      ('main','s',0,'Hammad','c','1','Active'),('main','s2',0,'Ali','c2','1','Active'),
+      ('main','s3',0,'Bilal','c3','1','Active'),('main','s4',0,'Omar','c','2','Inactive');
     insert into school_subjects(school_id,id,sort_index,name,class_id,teacher_id) values
       ('main','m',0,'Mathematics','c','math'),('main','e',0,'English','c','ct');
     insert into school_attendance_registers(school_id,id,sort_index,class_id,date) values
@@ -47,7 +48,6 @@ try {
   assert.equal((await query("Management", null)).classRemark.canEdit, false);
   await assert.rejects(query("Teacher", "other"), /not found/);
   await assert.rejects(query("Teacher", "ct", "s2"), /not found/);
-  await assert.rejects(query("IT", null), /access required/);
   const subject = { studentId: "s", section: "subject", subjectId: "m", rating: "Excellent", comment: "Strong work" };
   const classRemark = { studentId: "s", section: "class", ratings: { cleanliness: "Good", homework: "Excellent", punctuality: "Very good", behavior: "Good", participation: "Satisfactory" }, comment: "Keep it up" };
   assert.equal(validateRecordCommand({ revision: 0, action: "report.save", input: subject }).input, subject);
@@ -65,7 +65,28 @@ try {
   assert.equal(final.subjects.find(s => s.subjectId === "m").rating, "Good");
   assert.deepEqual(final.classRemark.ratings, classRemark.ratings);
   assert.equal((await db.query("select revision from school_workspaces where id='main'")).rows[0].revision, 3);
+  // IT enters every remark for the teachers, in any class, but each stays the
+  // assigned teacher's remark.
+  const it = await query("IT", null);
+  assert.equal(it.classRemark.canEdit, true);
+  assert.ok(it.subjects.every(subject => subject.canEdit), "IT may enter every subject remark");
+  assert.equal((await query("IT", null, "s2")).studentName, "Ali", "IT sees every class");
+  assert.equal((await query("IT", null, "s4")).classRemark.canEdit, false, "Inactive students stay locked");
+  assert.equal((await query("IT", null, "s3")).classRemark.canEdit, false, "No class teacher, nothing to enter");
+  assert.equal((await save(null, 2, { ...subject, rating: "Very good" }, "IT")).revision, 3);
+  assert.equal((await save(null, 1, { ...classRemark, comment: "Entered by IT" }, "IT")).revision, 2);
+  assert.equal((await save(null, 2, subject, "IT")).conflict, true, "IT is told when a teacher saved first");
+  assert.equal((await save("math", 2, subject)).conflict, true, "A teacher is told when IT saved first");
+  const owners = (await db.query("select (select teacher_id from school_subject_remarks where subject_id='m') subject, (select teacher_id from school_class_remarks where student_id='s') class")).rows[0];
+  assert.deepEqual(owners, { subject: "math", class: "ct" }, "Remarks entered by IT stay with the teacher");
+  const audit = (await db.query("select count(*)::int n from school_audit_events where action='report.save' and actor_id=$1", [actor])).rows[0].n;
+  assert.equal(audit, 5, "Every save is audited with the account that made it");
+  await assert.rejects(save(null, 0, { ...classRemark, studentId: "s3" }, "IT"), /class teacher/);
+  await assert.rejects(save(null, 0, { ...subject, studentId: "s4" }, "IT"), /not found/);
+  await assert.rejects(save(null, 0, { ...subject, subjectId: "nope" }, "IT"), /Subject not found/);
+  await assert.rejects(save("ct", 0, classRemark, "Parent"), /teacher access/);
+  assert.equal((await query("Teacher", "math")).subjects.find(s => s.subjectId === "e").canEdit, false, "Teachers keep their own limits");
   assert.equal((await db.query("select has_function_privilege('authenticated','school_student_report(text,text,text,text)','execute') allowed")).rows[0].allowed, false);
   assert.equal((await db.query("select has_table_privilege('authenticated','school_subject_remarks','select') allowed")).rows[0].allowed, false);
-  console.log("Student report permissions, ratings, attendance, independent saves and conflicts passed.");
+  console.log("Student report permissions (teachers and IT), ratings, attendance, independent saves and conflicts passed.");
 } finally { await db.close(); }

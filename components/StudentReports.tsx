@@ -45,7 +45,7 @@ export function StudentReportsWorkspace({ role }: { role: RecordRole }) {
   </>;
 }
 
-function ClassRoster({ classId, onOpen }: { classId: string; onOpen: (student: SearchRecord) => void }) {
+export function ClassRoster({ classId, onOpen }: { classId: string; onOpen: (student: SearchRecord) => void }) {
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const { query, ready } = useSearchText(search);
@@ -66,8 +66,8 @@ function ClassRoster({ classId, onOpen }: { classId: string; onOpen: (student: S
 }
 
 // Read-only outside Student reports; there a teacher or the School Admin edits.
-export function StudentReportView({ id, onBack, editable = false, canPrint = true, role }: {
-  id: string; onBack?: () => void; editable?: boolean; canPrint?: boolean; role?: RecordRole;
+export function StudentReportView({ id, onBack, editable = false, canPrint = true, canPublish = true, role }: {
+  id: string; onBack?: () => void; editable?: boolean; canPrint?: boolean; canPublish?: boolean; role?: RecordRole;
 }) {
   const query = useRecordQuery<StudentReport>("student-report", { id });
   const [editing, setEditing] = useState<string | null>(null);
@@ -110,7 +110,7 @@ export function StudentReportView({ id, onBack, editable = false, canPrint = tru
               : <><p>{subject.rating || "No rating yet"}</p>{subject.comment && <p className="student-report-comment">{subject.comment}</p>}</>}
           </div>)}
         </section>
-        {editable && <ReportPublishing studentId={id} />}
+        {editable && canPublish && <ReportPublishing studentId={id} />}
         <section className="student-report-section"><div className="student-report-entry-head"><div><h3>Class teacher remarks</h3>
           <small>{data.classRemark.teacherName || "No class teacher assigned"}</small></div>
           {editable && data.classRemark.canEdit && editing !== "class" && <button type="button" className="secondary no-print" disabled={editing !== null} onClick={() => { setEditing("class"); setMessage(""); }}>Update class remarks</button>}</div>

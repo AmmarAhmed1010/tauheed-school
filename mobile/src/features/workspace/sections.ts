@@ -3,7 +3,7 @@ import type { IconName } from "../../ui/theme";
 
 export type Section = "overview" | "fees" | "calendar" | "teachers" | "students" |
   "classes" | "attendance" | "approvals" | "notifications" | "homework" |
-  "exams" | "results" | "leave" | "timetable" | "profile" | "reports" | "accounts";
+  "exams" | "results" | "leave" | "timetable" | "profile" | "reports" | "remarks" | "accounts";
 type Tab = { id: Section; label: string; icon: IconName };
 const tabs: Record<Section, Tab> = {
   overview: { id: "overview", label: "Overview", icon: "person-outline" },
@@ -22,11 +22,13 @@ const tabs: Record<Section, Tab> = {
   leave: { id: "leave", label: "Leave", icon: "calendar-outline" },
   timetable: { id: "timetable", label: "Timetable", icon: "time-outline" },
   profile: { id: "profile", label: "My Profile", icon: "person-circle-outline" },
+  remarks: { id: "remarks", label: "Student remarks", icon: "create-outline" },
   accounts: { id: "accounts", label: "Accounts", icon: "key-outline" }
 };
 const byRole: Record<Role, Section[]> = {
   Management: ["fees", "calendar", "teachers", "students", "classes", "attendance", "reports", "approvals", "notifications", "accounts"],
-  IT: ["teachers", "students", "attendance", "approvals"],
+  // IT also enters teachers' remarks, class by class on a tablet.
+  IT: ["teachers", "students", "attendance", "remarks", "approvals"],
   Teacher: ["classes", "students", "reports", "attendance", "homework", "exams", "results", "leave", "calendar", "notifications", "profile"],
   Parent: ["overview", "attendance", "homework", "timetable", "results", "fees", "leave", "notifications"]
 };
