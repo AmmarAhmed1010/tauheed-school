@@ -136,8 +136,8 @@ function applyIt(d: A.SchoolData, proposed: A.SchoolData): A.SchoolData {
       else target.email = "";
     }
   }
-  for (const s of edits(d.students, proposed.students)) {
-    const old = d.students.find(row => row.id === s.id)!;
+  for (const s of edits(before.students, proposed.students)) {
+    const old = before.students.find(row => row.id === s.id)!;
     if (!unchangedExcept(old, s, ["name", "classId", "roll", "guardian", "phone", "status"]) ||
         ![s.name, s.classId, s.roll, s.guardian, s.phone].every(value => text(value)) ||
         !["Active", "Inactive"].includes(s.status) ||

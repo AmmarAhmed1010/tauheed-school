@@ -123,7 +123,11 @@ deletedIt.students = [];
 assert.throws(() => S.applySchool(state, it, deletedIt), /permitted|invalid|cannot/i);
 // Exercise the mobile payloads against the server's authorization and domain rules.
 const { mutate: mobileChange } = require("../mobile/src/features/workspace/mutations.ts");
+// IT never sees the saved monthly fee. Its own copy lacking one used to read as
+// a forbidden edit, which refused every IT save once a student had a fee.
+state.students.forEach(student => { student.monthlyFee = 5000; });
 let itView = S.viewSchool(state, it);
+assert.ok(itView.students.every(student => !("monthlyFee" in student)));
 const itTeacher = itView.teachers.find(t => t.id === "t1");
 save(it, mobileChange(itView, it, "editTeacher", { ...itTeacher, id: itTeacher.id, name: "Updated teacher" }));
 assert.equal(state.teachers.find(t => t.id === "t1").name, "Updated teacher");
@@ -138,6 +142,10 @@ assert.equal(state.requests.find(r => r.id === pending.id).status, "Approved");
 itView = S.viewSchool(state, it);
 save(it, mobileChange(itView, it, "attendance", { classId: "c1", date: M.today(), s1: "Late", s2: "Present" }));
 assert.equal(state.registers.find(r => r.classId === "c1" && r.date === M.today()).marks.s1, "Late");
+assert.ok(state.students.every(student => student.monthlyFee === 5000), "IT saves leave monthly fees alone");
+const feeByIt = structuredClone(S.viewSchool(state, it));
+feeByIt.students[0].monthlyFee = 1;
+assert.throws(() => S.applySchool(state, it, feeByIt), /student change is not permitted/);
 let mobileView = S.viewSchool(state, teacher);
 save(teacher, mobileChange(mobileView, teacher, "homework", {
   classId: "c1", title: "Mobile assignment", subject: "Math", date: M.today(),
