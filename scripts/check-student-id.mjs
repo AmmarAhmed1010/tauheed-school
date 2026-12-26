@@ -13,7 +13,7 @@ function decode(rgba, width, height) {
 }
 function fixture(i) {
   const code = i.toString(36).toUpperCase().padStart(8, "0");
-  return { fee: { id: "fee-" + i, studentId: "student-" + i, scanCode: "V" + code, month: "2026-12", amount: 100, payments: [] },
+  return { fee: { id: "fee-" + i, studentId: "student-" + i, scanCode: "V" + code, month: "2026-12", dueDate: "2026-12-10", amount: 100, payments: [] },
     student: { id: "student-" + i, scanCode: "S" + code, name: "Student " + i, roll: String(i) }, className: "Class 1" };
 }
 assert.throws(() => scanBarcode("student-private-name"));
@@ -45,8 +45,9 @@ try {
     for (let slot = 0; slot < (p === 1 ? 2 : 1); slot++) {
       const row = rows[(p-1)*2+slot];
       assert.ok(text.includes(row.student.name));
-      // PDF drawing places bars at y = top - 6 text lines - 44 points.
-      const y = Math.round((36 + slot * 841.89 / 2 + (17+11)+(14+11)+(11+11)*3+(13+11)) * 2.5);
+      assert.ok(text.includes("Fee voucher · December 2026") && text.includes("Due date: 10 Dec 2026"));
+      // PDF drawing places bars at y = top - 7 text lines - 44 points.
+      const y = Math.round((36 + slot * 841.89 / 2 + (17+11)+(14+11)+(11+11)*4+(13+11)) * 2.5);
       const crop = ctx.getImageData(100, y, 720, 125);
       assert.equal(decode(crop.data, crop.width, crop.height), row.fee.scanCode);
     }

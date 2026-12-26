@@ -348,14 +348,15 @@ function portalRows(
       .map((f) => ({
         id: f.id,
         kind: "fee",
-        title: `${f.month} fee voucher`,
+        title: `${M.monthLabel(f.month)} fee voucher`,
         info: student?.name || "",
         extra: `Balance ${M.currency(M.balance(f))}`,
         status:
           M.balance(f) === 0 ? "Paid" : M.paid(f) > 0 ? "Part paid" : "Unpaid",
         fields: [
           ["Student", student?.name || ""],
-          ["Month", f.month],
+          ["Month", M.monthLabel(f.month)],
+          ["Due date", f.dueDate ? M.dateLabel(f.dueDate) : "Not set"],
           ["Amount", M.currency(f.amount)],
           ["Paid", M.currency(M.paid(f))],
           ["Balance", M.currency(M.balance(f))],

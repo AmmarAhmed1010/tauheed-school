@@ -6,6 +6,12 @@ import { balance, SchoolData } from "../../types/school";
 import type { Section } from "./sections";
 import { barcodeSvg } from "./scan-barcode";
 
+// "2026-12" → "December 2026" and "2026-12-10" → "10 Dec 2026", as the website prints them.
+const monthLabel = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+  ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(month + "-01T12:00:00Z")) : month;
+const dateLabel = (day: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+  .format(new Date(day.slice(0, 10) + "T12:00:00Z"));
+
 const escape = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -34,9 +40,10 @@ export function documentHtml(section: Section, id: string, d: SchoolData) {
     const f = d.fees.find(x => x.id === id);
     if (!f) throw new Error("Voucher not found.");
     const s = student(f.studentId);
-    title = "Fee voucher · " + f.month;
+    title = "Fee voucher · " + monthLabel(f.month);
     lines = ["Student: " + s?.name, "Class: " + className(s?.classId) + " · Roll " + s?.roll,
-      "Amount: PKR " + f.amount, "Outstanding: PKR " + balance(f), "Payments",
+      "Amount: PKR " + f.amount, ...(f.dueDate ? ["Due date: " + dateLabel(f.dueDate)] : []),
+      "Outstanding: PKR " + balance(f), "Payments",
       ...f.payments.map(p => p.date + " · PKR " + p.amount + " · " + p.reference)];
     // The office scans this to open the voucher at the counter.
     if (f.scanCode) barcode = "<div class='code'>" + barcodeSvg(f.scanCode, 0.4, 14) + "<p>Voucher no. " + f.scanCode + "</p></div>";

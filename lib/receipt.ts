@@ -1,5 +1,5 @@
 import type { Receipt } from "./school-records-types";
-import { currency, dateLabel } from "./management.ts";
+import { currency, dateLabel, monthLabel } from "./management.ts";
 
 export type ReceiptWidth = 58 | 80;
 export type ReceiptRow = { label: string; value: string; strong?: boolean };
@@ -28,10 +28,6 @@ const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "shor
   hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" });
 export const receiptTime = (value: string | Date) => dateTime.format(new Date(value));
 
-export function monthName(month: string) {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return month;
-  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
-}
 const day = (value?: string | null) => value && /^\d{4}-\d{2}-\d{2}/.test(value) ? dateLabel(value.slice(0, 10)) : "";
 const money = (n: number) => currency(n).replace(/^PKR /, "Rs ");
 
@@ -53,7 +49,7 @@ export function receiptSections(r: Receipt): ReceiptRow[][] {
       { label: "Recorded", value: r.recordedAt ? receiptTime(r.recordedAt) : "" }]),
     keep([{ label: "Student", value: r.studentName }, parent,
       { label: "Class / roll", value: `${r.className} / ${r.roll}` }, { label: "Student code", value: r.studentCode || "" }]),
-    keep([{ label: "Fee month", value: monthName(r.month) }, { label: "Voucher no.", value: r.voucher },
+    keep([{ label: "Fee month", value: monthLabel(r.month) }, { label: "Voucher no.", value: r.voucher },
       { label: "Due date", value: day(r.dueDate) },
       r.feeAmount !== undefined && r.feeAmount !== null && { label: "Voucher total", value: money(r.feeAmount) },
       r.paidBefore !== undefined && r.paidBefore !== null && { label: "Paid before", value: money(r.paidBefore) },

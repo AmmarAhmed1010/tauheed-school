@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import sharp from "sharp";
 import { BarcodeFormat, BinaryBitmap, DecodeHintType, HybridBinarizer, RGBLuminanceSource, MultiFormatReader } from "@zxing/library";
-import { amountInWords, monthName, receiptFooter, receiptPaper, receiptSections, receiptStatus, receivedBy } from "../lib/receipt.ts";
+import { monthLabel } from "../lib/management.ts";
+import { amountInWords, receiptFooter, receiptPaper, receiptSections, receiptStatus, receivedBy } from "../lib/receipt.ts";
 import { scanBarcode } from "../lib/scan-barcode.ts";
 import { scanBarcode as phoneBarcode, barcodeSvg } from "../mobile/src/features/workspace/scan-barcode.ts";
 
@@ -43,8 +44,9 @@ assert.equal(amountInWords(1234567.89), "Rupees Twelve Lakh Thirty Four Thousand
 assert.equal(amountInWords(2250.1), "Rupees Two Thousand Two Hundred Fifty and Ten Paisa Only");
 assert.equal(amountInWords(999999999999.99),
   "Rupees Ninety Nine Thousand Nine Hundred Ninety Nine Crore Ninety Nine Lakh Ninety Nine Thousand Nine Hundred Ninety Nine and Ninety Nine Paisa Only");
-assert.equal(monthName("2026-12"), "December 2026");
-assert.equal(monthName("Term 1"), "Term 1");
+assert.equal(monthLabel("2026-12"), "December 2026");
+assert.equal(monthLabel("2026-01"), "January 2026");
+assert.equal(monthLabel("Term 1"), "Term 1");
 assert.equal(receivedBy("Historical record"), "School office");
 assert.equal(receivedBy("00000000-0000-0000-0000-000000000001"), "School office");
 assert.equal(receivedBy("Umer Farooq"), "Umer Farooq");

@@ -170,6 +170,12 @@ export function dateLabel(s: string) {
     timeZone: "UTC",
   }).format(new Date(`${s}T12:00:00Z`));
 }
+// "2026-12" → "December 2026", as printed on vouchers and receipts.
+export function monthLabel(month: string) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return month;
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${month}-01T12:00:00Z`));
+}
 function need(s: string, label: string) {
   if (!s.trim()) throw Error(`Enter ${label}.`);
 }

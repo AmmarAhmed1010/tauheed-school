@@ -9,7 +9,7 @@ export type SchoolData = {
   students: { id: string; name: string; classId: string; roll: string; status: string; guardian: string; phone: string; note: string; email?: string; fatherName?: string; scanCode?: string }[];
   subjects: { id: string; name: string; classId: string; teacherId: string; books: string }[];
   registers: { id: string; classId: string; date: string; marks: Record<string, Mark> }[];
-  fees: { id: string; studentId: string; month: string; amount: number; scanCode?: string; payments: { id: string; amount: number; date: string; reference: string }[] }[];
+  fees: { id: string; studentId: string; month: string; amount: number; dueDate?: string | null; scanCode?: string; payments: { id: string; amount: number; date: string; reference: string }[] }[];
   expenses: unknown[];
   books: { id: string; title: string; author: string; copies: number; isbn: string }[];
   loans: unknown[];

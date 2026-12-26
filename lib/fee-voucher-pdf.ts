@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import type { Fee, Student } from "./management";
-import { balance, currency } from "./management.ts";
+import { balance, currency, dateLabel, monthLabel } from "./management.ts";
 import { scanBarcode } from "./scan-barcode.ts";
 
 export type VoucherPrint = { fee: Fee; student: Student; className: string };
@@ -31,9 +31,11 @@ export async function createVoucherBatch(vouchers: VoucherPrint[]) {
         while (face.widthOfTextAtSize(safe, size) > 505) safe = safe.slice(0, -1);
         page.drawText(safe, { x: 44, y, size, font: face, color: black }); y -= size + 11;
       }
-      line("Tauheed School", 17, bold); line("Fee voucher · " + fee.month, 14, bold);
+      line("Tauheed School", 17, bold); line("Fee voucher · " + monthLabel(fee.month), 14, bold);
       line("Student: " + student.name); line("Class: " + className + "     Roll: " + student.roll);
-      line("Amount: " + currency(fee.amount)); line("Outstanding: " + currency(balance(fee)), 13, bold);
+      line("Amount: " + currency(fee.amount));
+      if (fee.dueDate) line("Due date: " + dateLabel(fee.dueDate), 11, bold);
+      line("Outstanding: " + currency(balance(fee)), 13, bold);
       const barcode = scanBarcode(fee.scanCode);
       const scale = 280 / barcode.width;
       for (const bar of barcode.bars) page.drawRectangle({ x: 44 + bar.x * scale, y: y - 44, width: bar.width * scale, height: 42, color: black });
